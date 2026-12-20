@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -160,7 +161,14 @@ func TestPromptBudgetWithManyMCPTools(t *testing.T) {
 				t.Fatal("no request recorded")
 			}
 			c := calls[0]
-			t.Logf("%s with %d MCP tools: %s", h, mcpToolCount, requestBreakdown(c))
+			t.Logf("%s with %d MCP tools: %s; tools %v", h, mcpToolCount, requestBreakdown(c), toolNames(c))
+			if h == "standard" { // a small request is no good if it lost the core tools
+				for _, core := range []string{"bash", "read", "edit"} {
+					if !slices.Contains(toolNames(c), core) {
+						knownBug(t, "standard-mcp-drops-core-tools", "with %d MCP tools connected the standard request no longer offers %s (fixed on fix-context-bloat d7be8f2); tools %v", mcpToolCount, core, toolNames(c))
+					}
+				}
+			}
 			budget := emptyBudget[h] + mcpHeadroom
 			if len(c.Raw) <= budget {
 				return
