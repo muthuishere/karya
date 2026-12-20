@@ -643,7 +643,7 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 	budget, _ := strconv.Atoi(os.Getenv("KARYA_TOOL_BUDGET")) // 0 = 5% of the window
 	tiers := &tn.ToolTierOptions{
 		Core:          coreTools,
-		Deferred:      deferredTools,
+		Deferred:      append(append([]string{}, deferredTools...), standardMCPDeferred(budget, p.planWindow(), e.tk.Load().Tools(), e.usage.get)...),
 		BudgetTokens:  budget,
 		ContextWindow: p.planWindow(),
 		UsageCount:    e.usage.get,

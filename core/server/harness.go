@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -175,6 +176,100 @@ func buildHarness(mode, dir string, planMode func() bool, ownPrompt bool) (tn.Ha
 // names only what the model is given: bash, history, and whatever MCP
 // servers the user connected.
 const freehandPrompt = `You are Karya, a coding agent working in one project folder through bash: run commands, write scripts, read and edit files with it. Set timeout_seconds for slow commands. Any other tool you are given comes from an MCP server the user connected. Your context is yours to manage: when old tool output is no longer needed, call history with drop=[call ids] to replace those results with stubs. Work until the task is done, then answer briefly.`
+
+// toolBudget is KARYA_TOOL_BUDGET, else 5% of the planning window.
+func toolBudget(budget, window int) int {
+	if budget <= 0 {
+		budget = window / 20
+	}
+	return budget
+}
+
+// toolSize is ToolNexus's estimate of a tool definition: JSON bytes / 4.
+func toolSize(t tn.Tool) int {
+	b, _ := json.Marshal(map[string]any{"name": t.Name, "description": t.Description, "inputSchema": t.InputSchema})
+	return (len(b) + 3) / 4
+}
+
+// listedSize is a tool's line in the tool_search index (cut at 120 bytes).
+func listedSize(t tn.Tool) int {
+	desc, _, _ := strings.Cut(strings.TrimSpace(t.Description), "\n")
+	return min((len(t.Name)+len(desc)+8)/4, 40)
+}
+
+// splitMCP shares what is left of a tool budget, after used tokens, among
+// the MCP tools in present: with full, the most used (then smallest) are
+// sent in full while they fit; the next get a line in the tool_search
+// index, the rest only their name. tool_search loads any of them and
+// call_tool runs it. The split is made here and not by ToolNexus's budget,
+// which, once the index alone outgrows the budget, moves every core tool
+// (bash, read, edit) out of the request too.
+func splitMCP(budget, used int, present []tn.Tool, usage func(string) int, full bool) (inFull, deferred []string) {
+	var mcp []tn.Tool
+	for _, t := range present {
+		if t.Source == tn.SourceMCP {
+			mcp = append(mcp, t)
+			used += (len(t.Name) + 2 + 3) / 4 // every name is in the request either way
+		}
+	}
+	uses := func(n string) int {
+		if usage == nil {
+			return 0
+		}
+		return usage(n)
+	}
+	sort.SliceStable(mcp, func(i, j int) bool {
+		if ui, uj := uses(mcp[i].Name), uses(mcp[j].Name); ui != uj {
+			return ui > uj
+		}
+		if si, sj := toolSize(mcp[i]), toolSize(mcp[j]); si != sj {
+			return si < sj
+		}
+		return mcp[i].Name < mcp[j].Name
+	})
+	room := true
+	for _, t := range mcp {
+		if n := toolSize(t); full && room && used+n <= budget {
+			inFull, used = append(inFull, t.Name), used+n
+			continue
+		}
+		if n := listedSize(t); room && used+n <= budget {
+			used += n
+			continue
+		}
+		room = false
+		deferred = append(deferred, t.Name)
+	}
+	return inFull, deferred
+}
+
+// standardMCPDeferred is the standard loop's share of splitMCP: its core
+// tools and the listed lines of the other tools come first, the MCP tools
+// are listed while the rest of the budget holds, then named only.
+func standardMCPDeferred(budget, window int, present []tn.Tool, usage func(string) int) []string {
+	core, deferred := map[string]bool{}, map[string]bool{}
+	for _, n := range coreTools {
+		core[n] = true
+	}
+	for _, n := range deferredTools {
+		deferred[n] = true
+	}
+	used := 1500 // the tool_search and call_tool definitions and the index's text
+	for _, t := range present {
+		switch {
+		case t.Source == tn.SourceMCP:
+		case core[t.Name]:
+			used += toolSize(t)
+		case deferred[t.Name]:
+			used += (len(t.Name) + 5) / 4
+		default:
+			used += listedSize(t)
+		}
+	}
+	b := toolBudget(budget, window)
+	_, names := splitMCP(b-b/8, used, present, usage, false) // an eighth spare: estimates differ
+	return names
+}
 
 // freehandPlanTools are added to a freehand turn in Plan Mode, where bash is
 // blocked: the read-only file tools to investigate with, and the plan tools.
