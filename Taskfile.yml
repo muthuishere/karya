@@ -12,6 +12,16 @@ tasks:
       - cd core && go test ./...
       - cd term && go test ./...
 
+  e2e:
+    desc: "end-to-end tests of the karya binary on every CLI/ACP/MCP/ctl surface and harness (fakes only; KARYA_E2E_LIVE=provider/model,... adds a real-model smoke)"
+    cmds:
+      - cd term && go test ./e2e -count=1 -timeout 15m {{.CLI_ARGS}}
+
+  e2e:known:
+    desc: "the e2e suite with the tests pinned to open bugs (knownBug) run as failures instead of skips"
+    cmds:
+      - cd term && KARYA_E2E_KNOWN=1 go test ./e2e -count=1 -timeout 15m {{.CLI_ARGS}}
+
   install:
     desc: "Build karya into bin/ (signed for macOS, preserving Full Disk Access) and link ~/.local/bin/karya to it"
     cmds:

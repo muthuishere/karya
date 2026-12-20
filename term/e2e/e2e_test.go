@@ -46,6 +46,9 @@ func TestMain(m *testing.M) {
 	case "mcp":
 		fakeMCP()
 		os.Exit(0)
+	case "mcpmany":
+		fakeMCPMany()
+		os.Exit(0)
 	case "textfail":
 		fmt.Fprintln(os.Stderr, "boom: the cli broke")
 		os.Exit(3)
