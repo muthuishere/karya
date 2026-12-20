@@ -316,9 +316,17 @@ func TestDefaultModelContext(t *testing.T) {
 		model    string
 		want     int
 	}{
-		{"anthropic", "claude-sonnet-5-5", 200_000},
+		// Claude 5: max_input_tokens from Anthropic's GET /v1/models (2026-12-20).
+		{"anthropic", "claude-sonnet-5-5", 1_000_000},
+		{"anthropic", "claude-opus-5-5", 1_000_000},
+		{"anthropic", "claude-haiku-5-5", 1_000_000},
+		{"anthropic", "claude-fable-5-2", 1_000_000},
+		{"anthropic", "claude-opus-5", 1_000_000},
+		{"openrouter", "anthropic/claude-sonnet-5-5", 1_000_000},
+		{"bedrock", "Claude-Sonnet-5-5", 1_000_000},
+		{"anthropic", "claude-sonnet-50", 200_000}, // not a 5
 		{"anthropic", "claude-opus-4-6", 200_000},
-		{"openrouter", "anthropic/claude-sonnet-5-5", 200_000},
+		{"anthropic", "claude-haiku-4-5-20251001", 200_000},
 		{"openai", "gpt-5", 200_000},
 		{"openai", "o3-mini", 200_000},
 		{"openai", "o4-mini", 200_000},

@@ -769,6 +769,11 @@ func DefaultModelContext(providerID, modelID string) int {
 		m = rest
 	}
 	switch {
+	// Anthropic's models API (GET /v1/models, max_input_tokens, read
+	// 2026-12-20) lists 1,000,000 for every Claude 5 model (fable, opus,
+	// sonnet, haiku). Older Claude models keep 200k.
+	case claude5(m):
+		return 1_000_000
 	case strings.HasPrefix(m, "claude-"):
 		return 200_000
 	case strings.HasPrefix(m, "gpt-5"), strings.HasPrefix(m, "o3"), strings.HasPrefix(m, "o4"):
@@ -786,6 +791,17 @@ func DefaultModelContext(providerID, modelID string) int {
 	default:
 		return 0
 	}
+}
+
+// claude5 matches the Claude 5 family: claude-<fable|opus|sonnet|haiku>-5,
+// with or without a minor version or date (claude-sonnet-5-5, claude-opus-5).
+func claude5(m string) bool {
+	for _, f := range []string{"fable", "opus", "sonnet", "haiku"} {
+		if rest, ok := strings.CutPrefix(m, "claude-"+f+"-5"); ok && (rest == "" || rest[0] == '-' || rest[0] == '.' || rest[0] == '@') {
+			return true
+		}
+	}
+	return false
 }
 
 // ResolvedBaseURL is BaseURL with each ${NAME} filled by key (env, secrets

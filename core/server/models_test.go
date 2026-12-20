@@ -311,9 +311,9 @@ func TestDefaultModelContextFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 1. Default preset anthropic/claude-sonnet-5-5 has no config or cache -> fallback 200000.
-	if got := eng.ContextWindowFor("s1"); got != 200000 {
-		t.Errorf("anthropic/claude-sonnet-5-5 ContextWindowFor = %d, want 200000", got)
+	// 1. Default preset anthropic/claude-sonnet-5-5 has no config or cache -> fallback 1000000 (Claude 5).
+	if got := eng.ContextWindowFor("s1"); got != 1_000_000 {
+		t.Errorf("anthropic/claude-sonnet-5-5 ContextWindowFor = %d, want 1000000", got)
 	}
 	// 2. Cached /models window beats DefaultModelContext fallback.
 	if _, err := eng.SetModel("s2", "anthropic/claude-sonnet-4-5"); err != nil {
