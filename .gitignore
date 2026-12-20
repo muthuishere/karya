@@ -5,6 +5,9 @@
 .karya/
 .crossmem/
 bin/
+!npm/bin/
+npm/bin/*
+!npm/bin/karya.js
 dist/
 coverage.out
 /karya

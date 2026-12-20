@@ -3,27 +3,39 @@
   "version": "0.1.7",
   "description": "Karya — Go CLI coding agent runtime",
   "license": "MIT",
+  "author": "Muthukumaran Navaneethakrishnan (https://github.com/muthuishere)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/muthuishere/karya.git"
+    "url": "git+https://github.com/muthuishere/karya.git"
   },
   "homepage": "https://github.com/muthuishere/karya#readme",
   "bugs": {
     "url": "https://github.com/muthuishere/karya/issues"
   },
+  "keywords": [
+    "karya",
+    "cli",
+    "coding-agent",
+    "ai",
+    "agent"
+  ],
   "bin": {
     "karya": "bin/karya.js"
   },
   "files": [
-    "bin/",
-    "scripts/",
-    "README.md"
+    "bin/karya.js",
+    "scripts/postinstall.js",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "postinstall": "node scripts/postinstall.js"
   },
   "engines": {
     "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "karya": {
     "repo": "muthuishere/karya",

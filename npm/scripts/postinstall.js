@@ -66,11 +66,15 @@ function download(url, destPath, redirectsLeft = 10) {
           return;
         }
         const out = fs.createWriteStream(destPath);
+        res.on("error", reject);
         res.pipe(out);
         out.on("finish", () => out.close(resolve));
         out.on("error", reject);
       }
     );
+    req.setTimeout(60000, () => {
+      req.destroy(new Error(`timed out downloading ${url}`));
+    });
     req.on("error", reject);
   });
 }
@@ -145,6 +149,9 @@ async function main() {
     if (!isWin) {
       fs.chmodSync(destBin, 0o755);
     }
+    console.log(
+      `karya: installed ${archive} from ${tag} (${key}), sha256 verified`
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

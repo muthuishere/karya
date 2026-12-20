@@ -11,6 +11,8 @@ karya --version
 
 During `postinstall`, this package downloads the matching prebuilt binary and `checksums.txt` from [GitHub Releases](https://github.com/muthuishere/karya/releases), verifies its SHA-256 checksum, and installs it alongside the wrapper.
 
+If your package manager skips install scripts (npm `--ignore-scripts`, npm's `allowScripts` policy, pnpm, bun), the same download and checksum check run the first time you run `karya`.
+
 ## Supported platforms
 
 - macOS: `arm64`, `x64`
