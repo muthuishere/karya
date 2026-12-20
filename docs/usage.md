@@ -230,12 +230,12 @@ Off by default. `/codemode on` or `KARYA_CODE_MODE=on`. See `docs/code-mode.md`.
 
 ## ToolNexus Harnesses (`standard`, `freehand`, `codemode`)
 
-Karya runs on ToolNexus (`v0.32.0`) and supports three selectable harness styles for HTTP API providers (ACP/exec providers always keep their own loop):
+Karya runs on ToolNexus (pre-release `v0.32.1-0.20261220155131-bb057678128f`) and supports three selectable harness styles for HTTP API providers (ACP/exec providers always keep their own loop):
 
 | Harness | Behavior | Runtime requirements |
 |---|---|---|
 | `standard` (default) | Karya's standard tool loop with tiered tool loading, prompt caching, skills, MCP, and sub-agents. | None |
-| `freehand` | Bash for everything. The model is given two tools, `bash` and `history` (it drops its own stale tool output), plus the tools of any MCP server you connected. The prompt is one short paragraph, your rules files, the folder, and where skills and memories are on disk; each request ends with a meter line (context used, cache hit). No sub-agents, threads, skills or memory tools. Permissions, hooks and overflow compaction still apply. In Plan Mode, where bash is blocked, `read`, `grep`, `glob` and the plan tools are added. | `bash` on `PATH` (Unix) |
+| `freehand` | Bash for everything. The model is given one tool, `bash`; Karya's other tools and the tools of any MCP server you connected stay in the library and are reached from bash with `tn-tool list [PREFIX]`, `tn-tool help NAME` and `tn-tool call NAME '<json>'`, so no MCP schema is sent. The prompt is a 169-word behaviour prompt, your rules files, and where skills and memories are on disk. The model's context is `.karya/freehand/<session>/transcript.json`, which it can edit with bash; a `[harness]` note after every turn reports context, tokens, cost and time. Permissions, hooks and overflow compaction still apply, and bash does not get environment variables named like `*KEY*`, `*TOKEN*`, `*SECRET*` or `*PASSWORD*`. In Plan Mode, where bash is blocked, `read`, `grep`, `glob`, `write_plan` and `exit_plan_mode` are added. | `bash` on `PATH`; macOS or Linux (refused on Windows) |
 | `codemode` | Karya's own fast in-process `clicodemode` JS REPL & Poll engine (no Node/Bun subprocess, static check, auto-fallback, full Karya permission gate and hooks). | None (embedded) |
 
 Select a harness (highest precedence first):

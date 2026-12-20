@@ -17,7 +17,7 @@ Each folder gets its own background server (`karya serve`), started automaticall
   - **Existing agent CLI:** Codex, OpenCode, Devin, or a custom CLI via ACP or the exec-provider protocol.
 - **Caveats:**
   - macOS is the primary tested platform; Linux and Windows build and pass `go vet` but see less daily testing.
-  - The `freehand` harness requires `bash` on `PATH` (Unix).
+  - The `freehand` harness requires `bash` on `PATH` and macOS or Linux (it is refused on Windows).
   - Cross-agent session import (`--resume-global`) requires `crossmem` on `PATH`.
   - Building from source requires Go 1.26+.
 
@@ -91,7 +91,7 @@ karya ask --json "summarize the failing tests" | jq -r .final_output
 Switch harnesses per session (`/harness standard|freehand|codemode|reset`), per CLI call (`--harness`), via `KARYA_HARNESS`, or in settings:
 
 - **`standard` (default):** tiered tool loading, prompt caching, skills, MCP servers, and sub-agents (`task` tool with read-only `session_context`).
-- **`freehand`:** minimal prompt with `bash`, `history` (lets the model drop stale tool output), and connected MCP tools.
+- **`freehand`:** a short prompt and one tool, `bash`. Karya's other tools and connected MCP tools are reached from bash with `tn-tool list|help|call`, so no MCP schema is sent; the model edits its own context file (`transcript.json`).
 - **`codemode`:** embedded in-process JavaScript REPL & Poll engine (no Node/Bun subprocess) with static checks, auto-fallback, and full permission/hook enforcement.
 
 ### Session control & editing

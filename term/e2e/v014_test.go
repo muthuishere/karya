@@ -60,8 +60,8 @@ func TestHarnessesRunToolsInTheRealBinary(t *testing.T) {
 		{
 			harness: "freehand",
 			call:    toolCall{"bash", map[string]any{"command": "echo freehand-e2e | tee marker.txt"}},
-			offered: freehandOffered,
-			hidden:  freehandHidden,
+			offered: []string{"bash"}, // other tools are reached from bash through tn-tool
+			hidden:  []string{"history", "edit", "write", "call_tool", "REPL", "task", "thread_spawn", "skill"},
 		},
 		{
 			harness: "codemode",

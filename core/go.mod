@@ -5,7 +5,7 @@ go 1.26.3
 require (
 	github.com/muthuishere/huddle-next v0.1.0
 	github.com/muthuishere/secure-agent v0.1.0
-	github.com/muthuishere/toolnexus/golang v0.32.0
+	github.com/muthuishere/toolnexus/golang v0.32.1-0.20261220155131-bb057678128f
 	golang.org/x/net v0.53.0
 	golang.org/x/term v0.46.0
 )

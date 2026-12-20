@@ -32,9 +32,6 @@ var emptyBudget = map[string]int{"standard": 20_000, "freehand": 4_000, "codemod
 
 const mcpHeadroom = 32_000
 
-// knownBloat (tags_*_test.go) names harnesses whose MCP budget fails in this
-// build for a bug whose fix is waiting on a dependency.
-
 // requestBreakdown is where a request's bytes go.
 func requestBreakdown(c apiCall) string {
 	msgs := 0
@@ -168,10 +165,6 @@ func TestPromptBudgetWithManyMCPTools(t *testing.T) {
 			}
 			budget := emptyBudget[h] + mcpHeadroom
 			if len(c.Raw) <= budget {
-				return
-			}
-			if fix, ok := knownBloat[h]; ok {
-				knownBug(t, fix, "%s first request is %d bytes with %d MCP tools connected, budget %d: %s", h, len(c.Raw), mcpToolCount, budget, requestBreakdown(c))
 				return
 			}
 			t.Errorf("%s first request is %d bytes with %d MCP tools connected, budget %d: %s", h, len(c.Raw), mcpToolCount, budget, requestBreakdown(c))

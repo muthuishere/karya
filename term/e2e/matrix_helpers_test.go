@@ -78,23 +78,34 @@ func harnessOf(c apiCall) string {
 	switch {
 	case slices.Contains(names, "REPL"):
 		return "codemode"
-	case slices.Contains(names, "bash") && !slices.Contains(names, "tool_search") && !slices.Contains(names, "edit"):
-		return "freehand" // bash and history, or bash alone with the tn-tool bridge
+	case isFreehandTools(names):
+		return "freehand"
 	case slices.Contains(names, "tool_search"):
 		return "standard"
 	}
 	return fmt.Sprintf("unknown%v", names)
 }
 
+// isFreehandTools: freehand offers bash alone (every other tool is reached
+// through tn-tool), plus the read-only and plan tools in Plan Mode.
+func isFreehandTools(names []string) bool {
+	if slices.Equal(names, []string{"bash"}) {
+		return true
+	}
+	plan := []string{"bash", "exit_plan_mode", "glob", "grep", "read", "write_plan"}
+	got := slices.Sorted(slices.Values(names))
+	return slices.Equal(got, plan)
+}
+
 // threadHarnessOf names the harness of a sub-agent thread's request. A
-// sub-agent's standard tool set is flat (no tool_search), so it is told
-// apart by edit.
+// sub-agent's standard tool set is flat (no tool_search); a freehand thread
+// offers bash alone.
 func threadHarnessOf(c apiCall) string {
 	names := toolNames(c)
 	switch {
 	case slices.Contains(names, "REPL"):
 		return "codemode"
-	case slices.Contains(names, "bash") && !slices.Contains(names, "edit"):
+	case slices.Equal(names, []string{"bash"}):
 		return "freehand"
 	}
 	return "standard"

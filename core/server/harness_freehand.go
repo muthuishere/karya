@@ -1,13 +1,10 @@
-//go:build tnbridge
-
 package server
 
 // The freehand harness on ToolNexus's tn-tool bridge: the model gets bash
 // (and the Plan Mode tools while Plan Mode is on); MCP and host tools stay
 // connected in the library and are reached from bash with tn-tool list,
-// help and call, so no MCP schema is sent. Needs a ToolNexus with
-// harness/freehand's bridge (not in v0.32.0): build with -tags tnbridge and
-// a go.work or replace that points at it.
+// help and call, so no MCP schema is sent. Windows has no bridge (it needs
+// a POSIX shell and named pipes), so freehand refuses to start there.
 
 import (
 	"context"

@@ -32,7 +32,7 @@ karya ask --json --harness codemode "list the TODOs in core/" | jq -r .final_out
 export KARYA_HARNESS=codemode`;
 const snip3 = `{ "harness": "freehand" }`;
 ---
-<Base title="Harnesses" description="Karya's harness is configurable: standard, freehand (bash and history only) and in-process Code Mode. How each works, how to switch, and when to use which.">
+<Base title="Harnesses" description="Karya's harness is configurable: standard, freehand (bash only, every other tool through tn-tool) and in-process Code Mode. How each works, how to switch, and when to use which.">
   <div class="page-hero">
     <div class="container">
       <div class="eyebrow">Configurable harness</div>
@@ -55,21 +55,21 @@ const snip3 = `{ "harness": "freehand" }`;
     </aside>
     <article class="prose">
       <h2 id="what">What a harness is</h2>
-      <p>A harness is the contract between Karya and the model for a turn: the system prompt, the tool list, and the loop that runs the tools. Karya runs on ToolNexus (v0.32.0) and offers three harness styles for HTTP API providers. You can change it in the middle of a session; the change applies from the next message.</p>
+      <p>A harness is the contract between Karya and the model for a turn: the system prompt, the tool list, and the loop that runs the tools. Karya runs on ToolNexus (pre-release <code>v0.32.1-0.20261220155131-bb057678128f</code>) and offers three harness styles for HTTP API providers. You can change it in the middle of a session; the change applies from the next message.</p>
       <HarnessTabs client:visible />
 
       <h2 id="compare">Side by side</h2>
       <table>
         <thead><tr><th></th><th><code>standard</code></th><th><code>freehand</code></th><th><code>codemode</code></th></tr></thead>
         <tbody>
-          <tr><td>Tools the model sees</td><td>Tiered: core tools loaded, the rest found with <code>tool_search</code></td><td><code>bash</code>, <code>history</code>, connected MCP tools</td><td><code>REPL</code> and <code>Poll</code></td></tr>
-          <tr><td>System prompt</td><td>Full: rules files, skills index, memory, tools</td><td>One short paragraph, rules files, the folder, where skills and memories are on disk</td><td>The session's pinned prompt, plus a short Code Mode section</td></tr>
-          <tr><td>Sub-agents (<code>task</code>)</td><td>Yes, with <code>session_context</code></td><td>No</td><td>Yes, as <code>agent.run(...)</code></td></tr>
-          <tr><td>Skills</td><td>Yes</td><td>Paths only (read them with bash)</td><td><code>skills.search</code>, <code>skills.load</code></td></tr>
-          <tr><td>MCP</td><td>Yes</td><td>Yes</td><td><code>mcp.&lt;server&gt;.&lt;tool&gt;(...)</code></td></tr>
-          <tr><td>Context management</td><td>Automatic compaction, <code>/compact</code></td><td>The model drops stale output with <code>history</code>; overflow compaction as a backstop</td><td>Automatic compaction, <code>/compact</code></td></tr>
+          <tr><td>Tools the model sees</td><td>Tiered: core tools loaded, the rest found with <code>tool_search</code></td><td><code>bash</code> only; every other tool is called from bash with <code>tn-tool</code></td><td><code>REPL</code> and <code>Poll</code></td></tr>
+          <tr><td>System prompt</td><td>Full: rules files, skills index, memory, tools</td><td>A 169-word behaviour prompt, rules files, where skills and memories are on disk</td><td>The session's pinned prompt, plus a short Code Mode section</td></tr>
+          <tr><td>Sub-agents (<code>task</code>)</td><td>Yes, with <code>session_context</code></td><td>Not offered as a tool; reachable through <code>tn-tool</code></td><td>Yes, as <code>agent.run(...)</code></td></tr>
+          <tr><td>Skills</td><td>Yes</td><td>Paths in the prompt (read them with bash)</td><td><code>skills.search</code>, <code>skills.load</code></td></tr>
+          <tr><td>MCP</td><td>Yes</td><td>Yes, through <code>tn-tool</code>: no MCP schema is sent</td><td><code>mcp.&lt;server&gt;.&lt;tool&gt;(...)</code></td></tr>
+          <tr><td>Context management</td><td>Automatic compaction, <code>/compact</code></td><td>The model edits its own <code>transcript.json</code> with bash; overflow compaction as a backstop</td><td>Automatic compaction, <code>/compact</code></td></tr>
           <tr><td>Permissions and hooks</td><td>Yes</td><td>Yes</td><td>Yes, for every call a script makes</td></tr>
-          <tr><td>Runtime needed</td><td>None</td><td><code>bash</code> on <code>PATH</code> (Unix)</td><td>None (embedded, no Node or Bun)</td></tr>
+          <tr><td>Runtime needed</td><td>None</td><td><code>bash</code> on <code>PATH</code>; macOS or Linux (refused on Windows)</td><td>None (embedded, no Node or Bun)</td></tr>
         </tbody>
       </table>
 
@@ -82,17 +82,17 @@ const snip3 = `{ "harness": "freehand" }`;
       </ul>
 
       <h2 id="freehand">freehand</h2>
-      <p>Bash for everything. The model gets two tools and a one-paragraph prompt, and is told that its context is its own to manage.</p>
+      <p>Bash for everything. The model gets one tool, <code>bash</code>, and a short prompt, and is told that its context is a file it can edit.</p>
       <ul>
-        <li><b><code>bash</code></b> runs commands in the folder; a command that exits non-zero is reported as a failed call (and fires <code>PostToolUseFailure</code>). The model sets <code>timeout_seconds</code> for slow commands.</li>
-        <li><b><code>history</code></b> lets the model drop old tool results by call id, replacing them with stubs. Overflow compaction stays on as a backstop for a model that never prunes.</li>
-        <li><b>MCP tools</b> from any server you connected are added, sent in full.</li>
-        <li>Each request ends with a <b>meter line</b>: context used and cache hit.</li>
-        <li><b>Not available:</b> sub-agents, threads, skills or memory tools. The prompt says where skills and memories are on disk so the model can read them with bash.</li>
+        <li><b><code>bash</code></b> runs commands in the folder; a command that exits non-zero is reported as a failed call (and fires <code>PostToolUseFailure</code>). The model sets <code>timeout_s</code> for slow commands. Environment variables named like <code>*KEY*</code>, <code>*TOKEN*</code>, <code>*SECRET*</code> or <code>*PASSWORD*</code> are not passed to it.</li>
+        <li><b>Every other tool</b>, Karya's own and those of any MCP server you connected, stays in the library and is reached from bash: <code>tn-tool list [PREFIX]</code>, <code>tn-tool help NAME</code> for its input schema, <code>tn-tool call NAME '&lt;json&gt;'</code>. No tool schema but bash is sent, so a large MCP server costs nothing until it is used. Permissions and hooks apply to these calls too.</li>
+        <li><b>Its context is a file.</b> After every turn the conversation is written to <code>.karya/freehand/&lt;session&gt;/transcript.json</code>; the model can remove, shorten or reorder anything in it with bash, and its version is what is sent next. Overflow compaction stays on as a backstop for a model that never prunes.</li>
+        <li>After every turn a <b><code>[harness]</code> note</b> reports the turn number, context size, tokens, cost and elapsed time. Rewind and export skip it.</li>
+        <li><b>Skills and memories</b> are not loaded into the prompt; it says where they are on disk so the model can read them with bash.</li>
         <li><b>Plan Mode</b> blocks bash, so <code>read</code>, <code>grep</code>, <code>glob</code>, <code>write_plan</code> and <code>exit_plan_mode</code> are added while it is on.</li>
       </ul>
-      <p>This is the whole freehand behaviour prompt, as shipped in <code>core/server/harness.go</code>:</p>
-      <blockquote>You are Karya, a coding agent working in one project folder through bash: run commands, write scripts, read and edit files with it. Set timeout_seconds for slow commands. Any other tool you are given comes from an MCP server the user connected. Your context is yours to manage: when old tool output is no longer needed, call history with drop=[call ids] to replace those results with stubs. Work until the task is done, then answer briefly.</blockquote>
+      <p>This is the whole freehand behaviour prompt (169 words), as shipped in <code>core/server/harness_freehand.go</code>; <code>&#123;transcript_path&#125;</code> is filled in per session:</p>
+      <blockquote><p>You are Karya, a coding agent working in one project folder through bash: run commands, write scripts, read and edit files with it. Set timeout_s for slow commands; for a long job, start it detached and log to a file (nohup CMD &gt; LOG 2&gt;&amp;1 &amp;), then read the log later.</p><p>Additional host and MCP tools (when connected) are reachable from bash via tn-tool: run tn-tool list [PREFIX] to discover them, tn-tool help NAME for a tool's input schema, and tn-tool call NAME '&lt;json&gt;' to invoke one.</p><p>Your context is the file &#123;transcript_path&#125;, written after every turn. You can edit it with bash to remove, shorten or reorganize anything; if the file changed, your version is what is sent next. Keep it small and relevant. To view an image, add &#123;"type":"image","url":"file:///path/to/image.png"&#125; as a part of an item in that file.</p><p>After every turn a [harness] note reports turn number, context size, tokens, cost and elapsed time. Work until the task is done, then reply briefly without calling a tool.</p></blockquote>
 
       <h2 id="codemode">codemode (Code Mode)</h2>
       <p>The model sees <code>REPL</code> and <code>Poll</code> instead of the full tool list, and writes short JavaScript that calls Karya's tools as functions. The engine is <a href="https://github.com/muthuishere/clicodemode">clicodemode</a> (v0.8.0), embedded in-process.</p>

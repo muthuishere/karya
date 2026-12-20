@@ -32,8 +32,8 @@ github.com/muthuishere/huddle-next v0.1.0 h1:jH+DshBWPxIUNgTnyoWCoDGrrzHgjmOmmmf
 github.com/muthuishere/huddle-next v0.1.0/go.mod h1:aZmAzulFitIRJfdk76d/24fabYyhsrb+b5a9K3chzb0=
 github.com/muthuishere/secure-agent v0.1.0 h1:b577m1rRJnltWrQY/ApDOqh3CUUODXUMHIGXOs8rZu0=
 github.com/muthuishere/secure-agent v0.1.0/go.mod h1:MiJuF4TiAlf9V/vTN5ArY9WYcffLjpjDK/fvlUnNEKQ=
-github.com/muthuishere/toolnexus/golang v0.32.0 h1:p3cyEfXR4IN5B3AzWjdSdZGSNPp0xP0c7x0V3/upiAM=
-github.com/muthuishere/toolnexus/golang v0.32.0/go.mod h1:pZkMvKsq6vVF2UjUpZTeudgLjxavoPE9QRDHNt4hJQw=
+github.com/muthuishere/toolnexus/golang v0.32.1-0.20261220155131-bb057678128f h1:jNtdcjRpg0uAo75mZ9B9HfUw1wBFqntE7vR/gwaRnyM=
+github.com/muthuishere/toolnexus/golang v0.32.1-0.20261220155131-bb057678128f/go.mod h1:pZkMvKsq6vVF2UjUpZTeudgLjxavoPE9QRDHNt4hJQw=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/rogpeppe/go-internal v1.14.1 h1:UQB4HGPB6osV0SQTLymcB4TgvyWu6ZyliaW0tI/otEQ=

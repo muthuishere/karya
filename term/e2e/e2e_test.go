@@ -239,7 +239,7 @@ func karyaBin(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command("go", append(append([]string{"build"}, buildTags...), "-o", dir+"/karya", "../cmd/karya")...).CombinedOutput()
+	out, err := exec.Command("go", "build", "-o", dir+"/karya", "../cmd/karya").CombinedOutput()
 	if err != nil {
 		t.Fatalf("build karya: %v\n%s", err, out)
 	}

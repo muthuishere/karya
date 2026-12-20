@@ -1,4 +1,4 @@
-//go:build !tnbridge && !windows
+//go:build !windows
 
 package e2e
 
@@ -18,15 +18,18 @@ import (
 
 // ---- the simulated model ----------------------------------------------
 
-// isMeter: freehand's per-request meter line, which is not something the
-// user typed.
-func isMeter(text string) bool { return strings.HasPrefix(strings.TrimSpace(text), "[meter]") }
+// isHarnessNote: freehand's per-turn harness note ([harness] ...) or initial
+// context block (Environment: cwd ...), neither of which the user typed.
+func isHarnessNote(text string) bool {
+	s := strings.TrimSpace(text)
+	return strings.HasPrefix(s, "[harness]") || strings.HasPrefix(s, "Environment: cwd ")
+}
 
 // userTurn is the newest message the user typed and the index it sits at.
 func userTurn(c apiCall) (string, int) {
 	for i := len(c.Messages) - 1; i >= 0; i-- {
 		if m := c.Messages[i]; m["role"] == "user" && !isToolResult(m) {
-			if text := strings.Join(collectText(m["content"]), "\n"); !isMeter(text) {
+			if text := strings.Join(collectText(m["content"]), "\n"); !isHarnessNote(text) {
 				return text, i
 			}
 		}
@@ -62,12 +65,28 @@ func bash(cmd string) reply {
 	return reply{calls: []toolCall{{"bash", map[string]any{"command": cmd}}}}
 }
 
+// transcriptPathFromSystem extracts the transcript.json path injected into
+// freehand's system prompt.
+func transcriptPathFromSystem(sys string) string {
+	const prefix = "Your context is the file "
+	i := strings.Index(sys, prefix)
+	if i < 0 {
+		return ""
+	}
+	rest := sys[i+len(prefix):]
+	p, _, ok := strings.Cut(rest, ",")
+	if !ok {
+		return ""
+	}
+	return strings.TrimSpace(p)
+}
+
 // fixerModel is a simulated model given a folder whose check fails. It
 // decides each step from what its last command printed, as a model would:
-// look and run the check, patch only if it failed, run it again, drop the
-// first (large, now stale) output from its own context, look once more, and
-// answer. A later question is answered without tools. It keeps no state: a
-// repeated request gets the same reply.
+// look and run the check, patch only if it failed, run it again, prune the
+// first (large, now stale) output from its own transcript.json via bash, look
+// once more, and answer. A later question is answered without tools. It keeps
+// no state: a repeated request gets the same reply.
 func fixerModel(c apiCall) reply {
 	prompt, at := userTurn(c)
 	if !strings.Contains(prompt, "fix the failing check") {
@@ -92,7 +111,11 @@ func fixerModel(c apiCall) reply {
 		if !strings.Contains(last, "PASS") {
 			return reply{text: "Still failing after the patch: " + last}
 		}
-		return reply{calls: []toolCall{{"history", map[string]any{"drop": []any{done[0].id}}}}}
+		tp := transcriptPathFromSystem(c.systemText())
+		if tp == "" {
+			return reply{text: "No transcript path in system prompt"}
+		}
+		return bash(fmt.Sprintf("sed 's/STALE-NOTES-MARKER/PRUNED-BY-MODEL/g' '%s' > '%s.tmp' && mv '%s.tmp' '%s'", tp, tp, tp, tp))
 	case 4:
 		return bash("cat add.sh")
 	case 5:
@@ -141,7 +164,7 @@ func TestFreehandFixesAFailingCheck(t *testing.T) {
 				t.Fatalf("the folder's check prints %q after the turn, want PASS", out)
 			}
 			for _, tc := range r.ToolCalls {
-				if tc.IsError || (tc.Tool != "bash" && tc.Tool != "history") {
+				if tc.IsError || tc.Tool != "bash" {
 					t.Fatalf("unexpected tool call %+v", tc)
 				}
 			}
@@ -151,15 +174,23 @@ func TestFreehandFixesAFailingCheck(t *testing.T) {
 				t.Fatalf("%d requests in the first turn, want 7 (six tool steps and the answer)", len(turn1))
 			}
 			for i, c := range turn1 {
-				if names := toolNames(c); !slices.Equal(names, []string{"bash", "history"}) {
-					t.Fatalf("request %d offers %v, want exactly bash and history", i, names)
+				if names := toolNames(c); !slices.Equal(names, []string{"bash"}) {
+					t.Fatalf("request %d offers %v, want exactly [bash]", i, names)
 				}
 			}
 
-			// The prompt: freehand's text, the user's rules, the folder, where
-			// the skills are; nothing about tools the model does not have.
+			// The prompt: freehand's text (with transcript path filled in and
+			// tn-tool explained), the user's rules, where the skills are;
+			// nothing about tools the model does not have.
 			sys := turn1[0].systemText()
-			for _, want := range []string{"through bash", "history with drop", "FREEHAND-RULE-7", dir, filepath.Join(dir, ".agents", "skills")} {
+			if strings.Contains(sys, "{transcript_path}") {
+				t.Errorf("the system prompt still contains unsubstituted {transcript_path}:\n%s", sys)
+			}
+			tp := transcriptPathFromSystem(sys)
+			if tp == "" || !strings.HasPrefix(tp, filepath.Join(dir, ".karya", "freehand")) {
+				t.Errorf("transcript path %q not under %s", tp, filepath.Join(dir, ".karya", "freehand"))
+			}
+			for _, want := range []string{"through bash", "tn-tool", "FREEHAND-RULE-7", filepath.Join(dir, ".agents", "skills")} {
 				if !strings.Contains(sys, want) {
 					t.Errorf("the system prompt lacks %q:\n%s", want, sys)
 				}
@@ -169,6 +200,10 @@ func TestFreehandFixesAFailingCheck(t *testing.T) {
 					t.Errorf("the system prompt mentions %q, which a freehand session does not have", not)
 				}
 			}
+			// First-message context block carries Environment: cwd <dir>.
+			if !strings.Contains(turn1[0].allText(), "Environment: cwd "+dir) {
+				t.Errorf("first request lacks freehand context block for %s:\n%s", dir, turn1[0].allText())
+			}
 			// What every request pays before the conversation starts. The
 			// standard harness sends about 16,600 bytes here.
 			if n := len(turn1[0].Tools) + len(sys); n > 4096 {
@@ -176,30 +211,29 @@ func TestFreehandFixesAFailingCheck(t *testing.T) {
 			}
 			sameSystem(t, "the first turn", turn1)
 
-			// The meter rides at the end of every request after the first.
+			// The meter note rides in every request after the first.
 			for i, c := range turn1[1:] {
-				last := strings.Join(collectText(c.Messages[len(c.Messages)-1]["content"]), "\n")
-				if !isMeter(last) || !strings.Contains(last, "context") {
-					t.Fatalf("request %d does not end with the meter line: %q", i+1, last)
+				if txt := c.allText(); !strings.Contains(txt, "[harness] turn ") || !strings.Contains(txt, "context") {
+					t.Fatalf("request %d does not carry the [harness] meter note:\n%.400s", i+1, txt)
 				}
 			}
-			if _, at := userTurn(turn1[0]); at < 0 || strings.Contains(turn1[0].allText(), "[meter]") {
-				t.Fatal("the first request carries a meter line before any usage was reported")
+			if _, at := userTurn(turn1[0]); at < 0 || strings.Contains(turn1[0].allText(), "[harness] turn ") {
+				t.Fatal("the first request carries a meter note before any usage was reported")
 			}
 
-			// The model dropped its first output: later requests carry a stub
-			// in its place, and the notes are gone from the context.
+			// The model pruned its first output in transcript.json: later
+			// requests carry the edited text and the stale marker is gone.
 			_, at := userTurn(turn1[1])
 			first := resultsSince(turn1[1], at)[0]
 			if !strings.Contains(first.text, "STALE-NOTES-MARKER") {
 				t.Fatalf("the first command's output did not reach the model: %q", first.text)
 			}
 			final := turn1[len(turn1)-1]
-			if txt := final.allText(); !strings.Contains(txt, "[pruned by model: call "+first.id+"]") || strings.Contains(txt, "STALE-NOTES-MARKER") {
-				t.Fatalf("the dropped output is still in the last request (call %s):\n%.600s", first.id, txt)
+			if txt := final.allText(); !strings.Contains(txt, "PRUNED-BY-MODEL") || strings.Contains(txt, "STALE-NOTES-MARKER") {
+				t.Fatalf("the edited transcript did not take effect in the last request:\n%.600s", txt)
 			}
 			if got := resultsSince(final, at); len(got) != 6 {
-				t.Fatalf("the last request has %d tool results, want 6: a drop must stub a result, never remove it", len(got))
+				t.Fatalf("the last request has %d tool results, want 6", len(got))
 			}
 
 			// A second turn in the same session: same tools, same prompt.
@@ -208,9 +242,12 @@ func TestFreehandFixesAFailingCheck(t *testing.T) {
 			if r2.Session != r.Session || !strings.Contains(r2.Text, "You asked: what changed?") {
 				t.Fatalf("second turn: session %s (want %s), text %q", r2.Session, r.Session, r2.Text)
 			}
-			// After a server restart the session is still freehand and sends
-			// the same prompt, though the folder (and so its git status) changed.
+			// After a server restart the session is still freehand, keeps its
+			// transcript.json on disk, and sends the same prompt.
 			e.stopServer(dir)
+			if !exists(tp) {
+				t.Fatalf("transcript.json was not kept on disk at %s", tp)
+			}
 			writeFile(t, filepath.Join(dir, "AGENTS.md"), "Rule CHANGED-AFTER-START.\n")
 			r3 := e.runJSON(dir, "fake/m1", nil, "--bypass", "--harness", "freehand", "-c", "and now?")
 			mustOK(t, r3)
@@ -220,8 +257,8 @@ func TestFreehandFixesAFailingCheck(t *testing.T) {
 			}
 			sameSystem(t, "across turns and a restart", all)
 			for i, c := range all[7:] {
-				if names := toolNames(c); !slices.Equal(names, []string{"bash", "history"}) {
-					t.Fatalf("later turn %d offers %v, want exactly bash and history", i+2, names)
+				if names := toolNames(c); !slices.Equal(names, []string{"bash"}) {
+					t.Fatalf("later turn %d offers %v, want exactly [bash]", i+2, names)
 				}
 			}
 		})
@@ -279,7 +316,7 @@ func TestFreehandPlanMode(t *testing.T) {
 
 	names := toolNames(api.all()[0])
 	slices.Sort(names)
-	if want := []string{"bash", "exit_plan_mode", "glob", "grep", "history", "read", "write_plan"}; !slices.Equal(names, want) {
+	if want := []string{"bash", "exit_plan_mode", "glob", "grep", "read", "write_plan"}; !slices.Equal(names, want) {
 		t.Fatalf("Plan Mode offers %v, want %v", names, want)
 	}
 	if exists(filepath.Join(dir, "forbidden.txt")) {
@@ -333,8 +370,8 @@ func TestFreehandSwitchInOneSession(t *testing.T) {
 	if n := toolNames(calls[0]); !slices.Contains(n, "read") || !slices.Contains(n, "edit") {
 		t.Fatalf("standard turn offers %v", n)
 	}
-	if n := toolNames(calls[2]); !slices.Equal(n, []string{"bash", "history"}) {
-		t.Fatalf("freehand turn offers %v, want exactly bash and history", n)
+	if n := toolNames(calls[2]); !slices.Equal(n, []string{"bash"}) {
+		t.Fatalf("freehand turn offers %v, want exactly [bash]", n)
 	}
 	if n := toolNames(calls[4]); !slices.Contains(n, "read") || slices.Contains(n, "history") {
 		t.Fatalf("back on standard the turn offers %v", n)
