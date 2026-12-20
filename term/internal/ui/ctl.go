@@ -14,6 +14,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/muthuishere/karya/term/internal/wire"
 )
 
 // CtlMsg runs Fn on the UI goroutine. The control socket sends it after the
@@ -51,6 +53,8 @@ type CtlUsage struct {
 	Output  int `json:"output"`
 	Context int `json:"context,omitempty"`
 	Window  int `json:"window,omitempty"`
+	// Parts splits Context by cause (estimated), as /context shows it.
+	Parts []wire.UsagePart `json:"parts,omitempty"`
 }
 
 // CtlPrompt is a pending permission prompt or question.
@@ -98,7 +102,7 @@ type CtlMessage struct {
 // CtlState snapshots the UI.
 func (m *Model) CtlState() CtlState {
 	s := CtlState{Mode: "default", Model: m.usage.Model, FellBackFrom: m.fellFrom, Session: m.session, SessionName: m.sessName, Queue: append([]string{}, m.ctlQueue...), LastError: m.ctlErr, MCPUntrusted: m.mcpUntrusted,
-		Usage: CtlUsage{Input: m.usage.Input, Output: m.usage.Output, Context: m.usage.Context, Window: m.usage.Window}, Busy: m.busy, State: "idle",
+		Usage: CtlUsage{Input: m.usage.Input, Output: m.usage.Output, Context: m.usage.Context, Window: m.usage.Window, Parts: m.usage.Parts}, Busy: m.busy, State: "idle",
 		Input: m.comp.Value(), Surface: m.CtlMenu(), Screen: ansi.Strip(m.ViewString())}
 	s.Menu = s.Surface.Kind
 	s.Mode = m.permMode()

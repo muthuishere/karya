@@ -364,6 +364,7 @@ func translate(f cw.Frame, mine, replay bool) wire.In {
 			CacheWrite: int(u.CacheWrite),
 			Context:    int(u.ContextTokens),
 			Window:     int(u.ContextWindow),
+			Parts:      usageParts(u.Parts),
 		}
 	case cw.KindDone:
 		reason := f.Status
@@ -415,4 +416,13 @@ func splitTitle(title, sum string) (string, string) {
 		sum = strings.TrimSpace(rest)
 	}
 	return strings.TrimSuffix(name, ":"), sum
+}
+
+// usageParts copies the server's context split into the UI's type.
+func usageParts(ps []cw.UsagePart) []wire.UsagePart {
+	var out []wire.UsagePart
+	for _, p := range ps {
+		out = append(out, wire.UsagePart{Name: p.Name, Tokens: p.Tokens})
+	}
+	return out
 }

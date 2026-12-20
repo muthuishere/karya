@@ -189,6 +189,16 @@ type Usage struct {
 	// it (never a default).
 	ContextWindow int64  `json:"context_window,omitempty"`
 	Model         string `json:"model,omitempty"`
+	// Parts is the estimated split of the newest call's context (system
+	// prompt, each rules file, tools, each MCP server, messages), so a
+	// context larger than expected says where it comes from.
+	Parts []UsagePart `json:"parts,omitempty"`
+}
+
+// UsagePart is one named share of the context, estimated (characters / 4).
+type UsagePart struct {
+	Name   string `json:"name"`
+	Tokens int    `json:"tokens"`
 }
 
 // SeqTracker checks that server events arrive with strictly increasing seq

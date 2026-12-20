@@ -116,6 +116,15 @@ type Usage struct {
 	// each 0 = unknown (never a guess).
 	Context int `json:"context,omitempty"`
 	Window  int `json:"window,omitempty"`
+	// Parts is the server's estimated split of Context (system prompt,
+	// rules files, tools, each MCP server, messages).
+	Parts []UsagePart `json:"parts,omitempty"`
+}
+
+// UsagePart is one named share of the context, in estimated tokens.
+type UsagePart struct {
+	Name   string `json:"name"`
+	Tokens int    `json:"tokens"`
 }
 
 type Done struct {

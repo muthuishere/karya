@@ -285,12 +285,43 @@ type freehandHarness struct {
 	*freehand.Adapter
 	planMode  func() bool
 	ownPrompt bool
+
+	// The toolkit last built for a run, reused while the base toolkit and
+	// Plan Mode stay the same. ToolNexus freezes a tier plan per *Toolkit,
+	// so a fresh one each run would rebuild the plan every turn (and keep
+	// every old one); /context reads it to report what is sent.
+	mu       sync.Mutex
+	memoBase *tn.Toolkit
+	memoKey  string
+	memo     *tn.Toolkit
+}
+
+// sent is the toolkit the last run was given (nil before the first run).
+func (h *freehandHarness) sent() *tn.Toolkit {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.memo
 }
 
 // Tools implements tn.Harness. It is called once per run, so Plan Mode is
 // read per turn.
 func (h *freehandHarness) Tools(base *tn.Toolkit) *tn.Toolkit {
 	plan := h.planMode != nil && h.planMode()
+	var key strings.Builder
+	fmt.Fprintf(&key, "plan=%v", plan)
+	for _, t := range base.Tools() {
+		key.WriteString("\x00" + t.Name)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.memo != nil && h.memoBase == base && h.memoKey == key.String() {
+		return h.memo
+	}
+	h.memoBase, h.memoKey, h.memo = base, key.String(), h.mapTools(base, plan)
+	return h.memo
+}
+
+func (h *freehandHarness) mapTools(base *tn.Toolkit, plan bool) *tn.Toolkit {
 	all := h.Adapter.Tools(base) // base with freehand's bash in place of the builtin, plus history
 	// The two resource tools are Karya's own and always registered: they are
 	// kept only when a server is connected.

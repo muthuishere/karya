@@ -26,7 +26,7 @@ const Usage = `karya ctl <cmd> [--pid N | --session NAME|ID | --dir PATH] [args]
   drive a running karya terminal UI (the only one in this folder by default;
   --session takes a session name or id, or a unique prefix of either)
   list [--json]                 running UIs
-  status [--json]               state, activity, queue, elapsed, usage, model, mode
+  status [--json]               state, activity, queue, elapsed, usage (with its context parts), model, mode
   commands [--json]             the slash commands this UI accepts
   type TEXT                     type into the input box
   send [--queue] TEXT           type and submit (slash commands work);
@@ -415,6 +415,13 @@ func printStatus(w io.Writer, s State) {
 		fmt.Fprintf(w, "fell_back_from: %s\n", s.FellBackFrom)
 	}
 	fmt.Fprintf(w, "usage: in %d out %d context %d/%d\n", s.Usage.Input, s.Usage.Output, s.Usage.Context, s.Usage.Window)
+	if len(s.Usage.Parts) > 0 {
+		parts := make([]string, 0, len(s.Usage.Parts))
+		for _, p := range s.Usage.Parts {
+			parts = append(parts, fmt.Sprintf("%s ~%d", p.Name, p.Tokens))
+		}
+		fmt.Fprintf(w, "context parts: %s\n", strings.Join(parts, ", "))
+	}
 	if len(s.Running) > 0 {
 		fmt.Fprintf(w, "running: %s\n", strings.Join(s.Running, ", "))
 	}
@@ -449,6 +456,10 @@ type State struct {
 		Output  int `json:"output"`
 		Context int `json:"context,omitempty"`
 		Window  int `json:"window,omitempty"`
+		Parts   []struct {
+			Name   string `json:"name"`
+			Tokens int    `json:"tokens"`
+		} `json:"parts,omitempty"`
 	} `json:"usage"`
 	LastError    string `json:"last_error,omitempty"`
 	MCPUntrusted string `json:"mcp_untrusted,omitempty"`

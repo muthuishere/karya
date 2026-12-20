@@ -127,6 +127,16 @@ func (s *Server) contextWindow(session string) int {
 	return 0
 }
 
+// contextParts is the engine's estimated split of the session's context.
+func (s *Server) contextParts(session string) []wire.UsagePart {
+	if w, ok := s.engineReady().(interface {
+		ContextParts(string, int) []wire.UsagePart
+	}); ok {
+		return w.ContextParts(session, s.lastContext(session))
+	}
+	return nil
+}
+
 // lastContext is the context the session's newest model call sent, as the
 // provider reported it (0 = unknown).
 func (s *Server) lastContext(session string) int {
@@ -834,7 +844,7 @@ func (s *Server) driveOnce(ss *session, t *turn, prompt, mode string) (status, m
 			if ev.Usage != nil {
 				// The usage event sums the turn's calls; the context is the newest
 				// call's, read per call (callusage.go). Unknown numbers stay 0.
-				s.emit(ss, wire.Frame{Kind: wire.KindUsage, Turn: t.no, Usage: &wire.Usage{InputTokens: int64(ev.Usage.PromptTokens), OutputTokens: int64(ev.Usage.CompletionTokens), CacheRead: int64(ev.Usage.CacheReadTokens), CacheWrite: int64(ev.Usage.CacheWriteTokens), ContextTokens: int64(s.lastContext(ss.id)), ContextWindow: int64(s.contextWindow(ss.id))}})
+				s.emit(ss, wire.Frame{Kind: wire.KindUsage, Turn: t.no, Usage: &wire.Usage{InputTokens: int64(ev.Usage.PromptTokens), OutputTokens: int64(ev.Usage.CompletionTokens), CacheRead: int64(ev.Usage.CacheReadTokens), CacheWrite: int64(ev.Usage.CacheWriteTokens), ContextTokens: int64(s.lastContext(ss.id)), ContextWindow: int64(s.contextWindow(ss.id)), Parts: s.contextParts(ss.id)}})
 			}
 		case "done":
 			if r := ev.Result; r != nil && r.Status == "incomplete" { // a limit stopped it mid-work: say so, keep the work

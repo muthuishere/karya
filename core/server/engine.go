@@ -136,6 +136,7 @@ type Toolnexus struct {
 	// For a freehand session's prompt (harness.go): the rules section alone,
 	// and the skill folders.
 	rules     string
+	ruleFiles []loader.RuleSection // the files in rules, for /context
 	skillDirs []string
 	fhsys     sync.Map // session -> *sessPrompt
 	store     tn.ConversationStore
@@ -234,13 +235,14 @@ type sessClient struct {
 	round       func(context.Context, tn.AfterRoundEvent) // this turn's round-end hook events, or nil
 	ask         func(tn.Request) (tn.Answer, error)
 	session     string
-	born        time.Time    // when the client was built (see Provider.Dynamic)
-	loadMode    string       // the permission mode the ACP agent was started in
-	mode        string       // the running turn's permission mode (answers ACP permission requests)
-	nudged      bool         // this turn already got the end-of-turn todo reminder
-	stuck       stuckTracker // rounds that repeat each other (fallback "stuck")
-	code        bool         // Code Mode: built without tool tiers, given the REPL/Poll toolkit
-	harnessName string       // active ToolNexus harness ("standard", "freehand", "codemode")
+	born        time.Time        // when the client was built (see Provider.Dynamic)
+	loadMode    string           // the permission mode the ACP agent was started in
+	mode        string           // the running turn's permission mode (answers ACP permission requests)
+	nudged      bool             // this turn already got the end-of-turn todo reminder
+	stuck       stuckTracker     // rounds that repeat each other (fallback "stuck")
+	code        bool             // Code Mode: built without tool tiers, given the REPL/Poll toolkit
+	harnessName string           // active ToolNexus harness ("standard", "freehand", "codemode")
+	fh          *freehandHarness // the freehand harness, for what /context reports as sent
 }
 
 // switchMode moves a live ACP session to mode with session/set_mode, when
@@ -285,7 +287,7 @@ func NewToolnexus(ctx context.Context, root string, p Provider, cfg loader.Confi
 		}
 	}
 	e := &Toolnexus{root: root, provider: p, system: cfg.SystemPrompt, store: store, fhist: newFileHistory(root),
-		rules: loader.RulesSection(cfg.Rules, cfg.Backend).Render(), skillDirs: cfg.SkillDirs,
+		rules: loader.RulesSection(cfg.Rules, cfg.Backend).Render(), ruleFiles: cfg.Rules, skillDirs: cfg.SkillDirs,
 		maxTurns: maxTurns, smaxTurns: map[string]int{}, mcp: map[string]*tn.McpSource{}, st: map[string]tn.McpStatus{},
 		usage: openUsage(root), clients: map[string]*sessClient{}, pr: promptState{opts: popts}}
 	home, _ := os.UserHomeDir()
@@ -668,6 +670,7 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 		if err != nil {
 			return nil, fmt.Errorf("harness %s: %w", hMode, err)
 		}
+		sc.fh, _ = harness.(*freehandHarness)
 		tiers = nil
 		code = false
 	case HarnessCodeMode:
@@ -963,13 +966,19 @@ func (e *Toolnexus) ToolPlan(session string) map[string]tn.ToolTier {
 	if sc == nil {
 		return nil
 	}
-	plan := sc.c.ToolTierPlan(e.tk.Load())
+	tk := e.tk.Load()
+	if sc.fh != nil { // freehand plans over the toolkit its harness built
+		if tk = sc.fh.sent(); tk == nil {
+			return nil
+		}
+	}
+	plan := sc.c.ToolTierPlan(tk)
 	if plan == nil {
 		return nil
 	}
 	// Tools registered after the plan froze (late MCP) are deferred; the
 	// engine's plan leaves them out, so name them here.
-	for _, t := range e.tk.Load().Tools() {
+	for _, t := range tk.Tools() {
 		if _, ok := plan[t.Name]; !ok {
 			plan[t.Name] = tn.TierDeferred
 		}

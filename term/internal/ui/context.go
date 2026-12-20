@@ -29,6 +29,7 @@ type inventory struct {
 	MCP    []struct {
 		Name, Status string
 		Tools        int
+		Tokens       int
 	} `json:"mcp"`
 }
 
@@ -73,7 +74,7 @@ func (p *picker) fillContext(m *Model, out string) error {
 	}
 	var mcp []pickItem
 	for _, s := range inv.MCP {
-		detail := fmt.Sprintf("%s · %d tools", s.Status, s.Tools)
+		detail := fmt.Sprintf("%s · %d tools · ~%s tokens sent", s.Status, s.Tools, short(s.Tokens))
 		if s.Status == "untrusted" { // a project server held back (core/server/mcptrust.go)
 			detail = "untrusted: review with /mcp list, then /mcp trust"
 		}
