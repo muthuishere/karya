@@ -14,7 +14,8 @@ const postinstall = path.join(__dirname, "..", "scripts", "postinstall.js");
 if (!fs.existsSync(binPath)) {
   const env = { ...process.env };
   delete env.KARYA_SKIP_DOWNLOAD;
-  spawnSync(process.execPath, [postinstall], { stdio: "inherit", env });
+  // stdout stays clean for the command being run; progress goes to stderr.
+  spawnSync(process.execPath, [postinstall], { stdio: ["ignore", 2, 2], env });
 }
 
 if (!fs.existsSync(binPath)) {
