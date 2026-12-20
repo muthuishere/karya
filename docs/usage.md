@@ -235,7 +235,7 @@ Any client starts the folder's server (`karya serve --dir <folder>`). It keeps r
 
 ## Installing
 
-Prebuilt binaries for macOS (`arm64`, `amd64`), Linux (`amd64`, `arm64`), and Windows (`amd64`) are published on [GitHub Releases](https://github.com/muthuishere/karya/releases). macOS release binaries are Developer ID codesigned with hardened runtime.
+Prebuilt binaries for macOS (`arm64`, `amd64`), Linux (`amd64`, `arm64`), and Windows (`amd64`) are published on [GitHub Releases](https://github.com/muthuishere/karya/releases). macOS release binaries are ad-hoc codesigned (`io.github.muthuishere.karya`), not notarized.
 
 ### Building and installing from source
 

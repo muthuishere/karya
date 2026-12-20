@@ -1,0 +1,228 @@
+---
+import Base from '../layouts/Base.astro';
+import Cmd from '../components/Cmd.astro';
+import slash from '../data/slash.json';
+import { u, REPO } from '../lib/site';
+const toc: [string, string, boolean?][] = [
+  ['server', 'Per-folder server'],
+  ['tui', 'Terminal UI and commands'],
+  ['headless', 'Headless: -p and ask'],
+  ['providers', 'Providers and models'],
+  ['keys', 'Key references'],
+  ['fallback', 'Model fallback'],
+  ['context', 'Context windows and compaction'],
+  ['usage', 'Usage ledger and pricing'],
+  ['sessions', 'Sessions and resume'],
+  ['rewind', 'Rewind and file history'],
+  ['memory', 'Memory and handover'],
+  ['skills', 'Skills and MCP'],
+  ['subagents', 'Sub-agents and threads'],
+  ['plan', 'Plan Mode'],
+  ['web', 'Web and LSP tools'],
+  ['permissions', 'Permissions'],
+  ['hooks', 'Hooks'],
+  ['extensions', 'Extensions'],
+  ['huddle', 'Huddle'],
+  ['ctl', 'karya ctl and the wire protocol'],
+  ['acp', 'karya acp for editors'],
+];
+const snip1 = `karya -p "explain the changes in this repository"
+karya ask --json "summarize the failing tests" | jq -r .final_output
+karya -p -c "and now fix them"            # continue the last session
+karya -p --output-format stream-json --max-turns 20 --harness freehand "..."`;
+const snip2 = `model: anthropic/claude-sonnet-5-5        # default for the TUI, karya -p, karya acp
+smallModel: anthropic/claude-haiku-5-5    # cheap jobs (optional)
+
+secrets:                                  # alias NAME -> where its value comes from
+  ANTHROPIC_API_KEY: sec:CLAUDE_KEY
+  OPENAI_API_KEY: \${op read op://dev/openai/credential}
+  GROQ_API_KEY: dotenv:GROQ_API_KEY
+
+providers:
+  anthropic: {}                           # built-in preset: only a key is needed
+  mybox:                                  # a custom OpenAI-compatible server
+    baseURL: https://llm.example.com/v1
+    style: openai
+    key: env:MYBOX_KEY
+    models:
+      qwen3-32b: { context: 131072 }
+  local:
+    baseURL: http://127.0.0.1:8000/v1
+    noKey: true`;
+const snip3 = `"fallback": {
+  "enabled": true,
+  "models": ["openrouter/x-ai/grok-4.7", "ollama/qwen3:30b"],
+  "on": ["credit", "auth", "rate", "network", "overload", "stuck"],
+  "stuck_rounds": 6,
+  "resume_after_rate_limit": true
+}`;
+const snip4 = `{
+  "models": {
+    "my-custom-model*": { "input": 1.00, "output": 4.00, "cache_read": 0.10, "cache_write": 1.25 },
+    "my-local-provider/\x2a": { "na": true }
+  }
+}`;
+const snip5 = `karya ctl list
+karya ctl send "/harness freehand"
+karya ctl send "run the tests"
+karya ctl wait idle --timeout 300s
+karya ctl read --lines 40`;
+---
+<Base title="Features" description="Everything Karya ships: per-folder server, terminal UI and slash commands, providers and key references, usage ledger, sessions, rewind, memory, skills, MCP, sub-agents, Plan Mode, hooks, extensions and karya ctl.">
+  <div class="page-hero">
+    <div class="container">
+      <div class="eyebrow">Features</div>
+      <h1>Everything in the box</h1>
+      <p class="lead">Each item below exists in v0.1.7 and links to where it is documented. For the harnesses, see <a href={u('/harnesses/')}>Harnesses</a>.</p>
+    </div>
+  </div>
+  <div class="container page">
+    <aside class="side">
+      <div class="group">
+        <h4>On this page</h4>
+        {toc.map(([id, t]) => <a href={'#' + id}>{t}</a>)}
+      </div>
+    </aside>
+    <article class="prose">
+
+      <h2 id="server">A background server per folder</h2>
+      <p>Any client starts the folder's server, <code>karya serve --dir &lt;folder&gt;</code>, as a separate process. It keeps running after the UI closes, so a closed or crashed client never loses a turn. Reopen the folder and you attach to the same session, with buffered events replayed.</p>
+      <ul>
+        <li>TCP on <code>127.0.0.1</code>, one free port per folder. An attach token in the port file authenticates local clients.</li>
+        <li>One active turn per session; a prompt sent while a turn runs is queued (up to 8).</li>
+        <li>Every session reports a state: <code>working</code>, <code>input_needed</code> or <code>idle</code>, visible in <code>karya ctl status</code>, in <code>stream-json</code> output, in hooks and on the wire.</li>
+        <li>After editing config, run <code>/reload</code>, or stop that folder's server.</li>
+      </ul>
+
+      <h2 id="tui">Terminal UI and slash commands</h2>
+      <p><code>karya</code> opens a Bubble Tea terminal UI for the current folder (<code>-n NAME</code>, <code>-c</code>, <code>--resume ID</code>, <code>--resume-global</code>, <code>--bypass</code>, <code>--model provider/model</code>). Type <code>@</code> to fuzzy-pick a file from the folder; Shift+Tab switches the permission mode.</p>
+      <table>
+        <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+        <tbody>{slash.map(([c, d]) => <tr><td><code>{c}</code></td><td>{d}</td></tr>)}</tbody>
+      </table>
+      <p><b>Your own commands:</b> prompt files in <code>~/.karya/commands/&#42;&#42;.md</code> and <code>&lt;folder&gt;/.karya/commands/&#42;&#42;.md</code> become slash commands. The server owns them, so every client sees the same set.</p>
+
+      <h2 id="headless">Headless: karya -p and karya ask</h2>
+      <Cmd code={snip1} />
+      <p>The JSON object has <code>session</code>, <code>turn</code>, <code>status</code>, <code>error</code>, <code>text</code>, <code>final_output</code>, <code>tool_calls</code> and <code>usage</code>. The session id also goes to stderr, so a pipe gets clean JSON. Other subcommands: <code>karya rewind</code>, <code>karya export</code>, <code>karya providers test</code>, <code>karya code check|ops</code>, <code>karya thread ...</code>, <code>karya ctl ...</code>, <code>karya connect</code>, <code>karya acp</code>, <code>karya mcp</code>, <code>karya serve</code>.</p>
+
+      <h2 id="providers">Providers and models</h2>
+      <p>Model ids are <code>provider/model</code>. The model list comes live from each provider's <code>/models</code> endpoint (cached for a week; "Reload models" asks again).</p>
+      <div class="grid c2">
+        <div class="card"><h3>Built-in API presets</h3><p><code>anthropic</code>, <code>openai</code>, <code>google</code> (Gemini API key), <code>openrouter</code>, <code>moonshot</code> (Kimi), <code>deepseek</code>, <code>groq</code>, <code>xai</code>, <code>mistral</code>. Only a key is needed.</p></div>
+        <div class="card"><h3>Local, no key</h3><p><code>ollama</code> (port 11434) and <code>lmstudio</code> (port 1234), found automatically when they are running. Or any OpenAI-compatible server with <code>noKey: true</code>.</p></div>
+        <div class="card"><h3>Cloud</h3><p><code>vertex</code> (Gemini on Google Vertex AI, with a gcloud access token) and <code>bedrock</code> (Amazon Bedrock's OpenAI-compatible endpoint). Claude on Bedrock is not supported.</p></div>
+        <div class="card"><h3>Agent CLIs</h3><p>Over ACP: <code>claude</code>, <code>codex</code>, <code>grok</code>, <code>copilot</code>, <code>kimi</code>, <code>devin</code>, <code>opencode</code>; the agent is the model and needs its own CLI signed in. <code>agy</code> runs as a text CLI. Any other CLI or program: an <a href={u('/docs/exec-provider/')}>exec provider</a>.</p></div>
+      </div>
+      <p>Custom servers take a <code>baseURL</code>, a <code>style</code> (<code>openai</code> or <code>anthropic</code>), headers and per-model settings (<code>context</code>, <code>maxOutput</code>, <code>compactAt</code>, <code>params</code>). The main file is <code>~/.config/karya/providers.yaml</code>:</p>
+      <Cmd lang="yaml" title="~/.config/karya/providers.yaml" code={snip2} />
+      <ul>
+        <li><b>A pick sticks.</b> The model you pick becomes the folder's default for new sessions and survives a server restart (<code>.karya/session-models.json</code>).</li>
+        <li><b>Check a provider</b> without a session: <code>karya providers test &lt;id|id/model&gt; [--json]</code> sends one <code>max_tokens: 1</code> request through the same URL, headers and key a session uses, and prints status, latency and the model's window.</li>
+        <li><b>Switch mid-session</b> with <code>/provider</code>, <code>/model</code> or <code>/models</code>.</li>
+      </ul>
+
+      <h2 id="keys">Key references, never literal keys</h2>
+      <p>A literal key value anywhere in config is refused. Config holds a reference, and the value is read in Karya's own process; it never reaches a prompt, a log or the wire. The provider key is also removed from tool output and hook error text.</p>
+      <table>
+        <thead><tr><th>Reference</th><th>Value comes from</th></tr></thead>
+        <tbody>
+          <tr><td><code>env:NAME</code></td><td>the environment (falls back to the vault, then the .env files)</td></tr>
+          <tr><td><code>sec:NAME</code></td><td>the <code>sec</code> vault, read in-process</td></tr>
+          <tr><td><code>dotenv:NAME</code>, <code>dotenv:~/x/.env#NAME</code></td><td><code>~/.config/karya/.env</code>, <code>~/.karya/.env</code>, or the named file</td></tr>
+          <tr><td><code>&#36;&#123;command&#125;</code></td><td>the stdout of any shell command (re-run after 40 minutes, <code>KARYA_KEY_TTL</code>), so short-lived tokens such as gcloud's keep working</td></tr>
+        </tbody>
+      </table>
+      <p><code>karya connect</code> lists providers (ready, or what is missing), prompts for a key, stores it in the vault and writes the reference; <code>--env</code> and <code>--dotenv</code> point at an existing variable instead. Every <code>connect</code> ends with a live <code>/models</code> check. A folder's <code>.karya/karya.json</code> may not hold <code>secrets:</code>, headers or <code>&#36;&#123;command&#125;</code> keys, because repos get committed.</p>
+
+      <h2 id="fallback">Model fallback</h2>
+      <p>Off by default. When a turn fails for a listed cause, the session moves to the next model in your list and continues the same task with the work already done. The status line shows the model it fell back to.</p>
+      <Cmd lang="json" title="~/.karya/karya.json" code={snip3} />
+      <p>Causes: <code>credit</code> (402 or a billing 403), <code>auth</code>, <code>rate</code> (429), <code>overload</code> (500, 502, 503 or 529 after retries), <code>network</code>, and <code>stuck</code> (the same tool calls, or nothing, for <code>stuck_rounds</code> rounds). With no fallback left, a rate limit waits for <code>Retry-After</code>; <code>/retry</code> ends the wait. Before every send, a poisoned-history guard also leaves out orphaned tool calls and results.</p>
+
+      <h2 id="context">Context windows and compaction</h2>
+      <ul>
+        <li>Models carry default context windows; a provider's listed window is used for compaction when it is below the 128k default, so a 32k model compacts near 32k. Set <code>context</code> per model to opt in to a larger one.</li>
+        <li>Karya compacts by itself when the context is nearly full. <code>/compact [what to keep]</code> does it on demand and answers in one line, for example <code>compacted: 14 messages → 4, about 9200 tokens → 1100.</code></li>
+        <li>Nothing is deleted from disk: the session log keeps every message. <code>/context</code> shows what fills the window.</li>
+      </ul>
+
+      <h2 id="usage">Usage ledger and configurable pricing</h2>
+      <p>Every finished model call appends a line to <code>~/.karya/usage/YYYY-MM.jsonl</code> (mode 0600) with token counts and metadata only, never prompts, responses or keys. <code>/usage [today|week|month|all] [folder|all]</code> turns it into tokens, cache, cost, turns, tools and models.</p>
+      <Cmd lang="json" title="~/.karya/prices.json (USD per 1M tokens, merged over shipped defaults)" code={snip4} />
+      <p>Lookups go from exact <code>provider/model</code> to wildcards. Unknown models report <code>unknown</code>, never an estimated <code>$0</code>; local or subscription models marked <code>na</code> report <code>na</code>.</p>
+
+      <h2 id="sessions">Sessions and resume</h2>
+      <ul>
+        <li>Sessions live in the folder under <code>.karya/</code>. <code>/sessions</code>, <code>/resume &lt;id&gt;</code>, <code>/name</code>, <code>karya -c</code> and <code>--resume ID</code>.</li>
+        <li><b>Resume across agents:</b> <code>karya --resume-global</code> (or <code>/resume-global</code>) lists this folder's sessions from Karya and from claude, codex, copilot, devin and opencode. Picking another agent's row imports its questions and answers into a new Karya session, sized to fit and marked as lower-trust. Needs <code>crossmem</code> on <code>PATH</code>.</li>
+        <li><b>Export:</b> <code>/export [path]</code> or <code>karya export [path] [--session id]</code> writes a Markdown transcript.</li>
+      </ul>
+
+      <h2 id="rewind">Rewind with file restore</h2>
+      <p><code>/rewind [n]</code> drops the last <code>n</code> prompts and puts the dropped prompt back in the input box. Files go back too: before <code>edit</code>, <code>write</code>, <code>apply_patch</code> or <code>notebook_edit</code> changes a file, Karya saves its content under <code>.karya/file-history/&lt;session&gt;/</code>. Git is not needed. <code>karya rewind [N] [--json]</code> does the same without a terminal.</p>
+      <div class="note"><b>Not restored:</b> changes made by <code>bash</code>, by a thread's worker, files over 2 MB, and turns from before a compaction.</div>
+
+      <h2 id="memory">Memory and handover</h2>
+      <ul>
+        <li><b>Auto-memory:</b> the model keeps small Markdown memories per scope, and each store's <code>MEMORY.md</code> index goes into a new session's prompt. <code>/memory [pause|resume|off|on|lint]</code> manages it; <code>/dream</code> consolidates a store with one model call.</li>
+        <li><b>Handover:</b> <code>/clear</code> first writes <code>.karya/HANDOVER.md</code> (goal, done, state, next, gotchas), then starts a new session that reads it. <code>/handover [note]</code> writes it without clearing.</li>
+        <li><b>crossmem:</b> when the <code>crossmem</code> CLI is installed, the recent work other agents did in this folder is added to new sessions (<code>KARYA_CROSSMEM=off</code> turns it off).</li>
+      </ul>
+
+      <h2 id="skills">Skills and MCP</h2>
+      <ul>
+        <li><b>Skills:</b> in the folder and in your home directory, Karya uses the first of <code>.agents/skills</code>, <code>.claude/skills</code> and <code>.opencode/skills</code> that has skills (in the home directory the opencode one is <code>~/.config/opencode/skills</code>); extensions' skills come last. Pin skills so they are always listed with <code>skills.json</code>. <code>/skills</code> shows what this session has.</li>
+        <li><b>MCP client:</b> servers come from the usual <code>.mcp.json</code>-style configs and from extensions; <code>/mcp</code> shows their status.</li>
+        <li><b>MCP server:</b> <code>karya mcp</code> serves MCP over stdio, exposing Karya's thread orchestration tools backed by the running server.</li>
+      </ul>
+
+      <h2 id="subagents">Sub-agents and threads</h2>
+      <ul>
+        <li>On the <code>standard</code> harness the model hands work to a sub-agent with <code>task</code>: <code>general</code>, <code>explore</code>, <code>advisor</code>, or a type you define in <code>~/.karya/agents/&lt;name&gt;.md</code> or <code>&lt;folder&gt;/.karya/agents/&lt;name&gt;.md</code>.</li>
+        <li>A sub-agent starts with a clean context and returns only its report. It has one extra read-only tool, <code>session_context</code>, to pull the parent's decisions, file names or errors on demand instead of having them pasted in.</li>
+        <li><b>Threads</b> are persistent child sessions: <code>/threads</code> in the UI, or <code>karya thread list|spawn|send|read|watch|stop|archive</code> headlessly. A thread can run its own harness.</li>
+        <li><code>KARYA_SUBAGENTS=off</code> turns sub-agents off.</li>
+      </ul>
+
+      <h2 id="plan">Plan Mode</h2>
+      <p><code>/plan</code> puts the session in read-only Plan Mode, optionally on a different model (<code>/plan provider/model</code>, or a configured <code>planModel</code> / <code>KARYA_PLAN_MODEL</code>). Read-only tools run; writes are allowed only to <code>.karya/plans/&lt;session&gt;.md</code> or <code>docs/specs/&#42;.md</code>; everything else is blocked on the server. <code>/plan off</code> restores the previous model and hands the plan over.</p>
+
+      <h2 id="web">Web and LSP tools</h2>
+      <ul>
+        <li><b><code>web_search</code></b> is free and Go-native: SearXNG when <code>KARYA_SEARXNG_URL</code> is set, then DuckDuckGo's HTML endpoint.</li>
+        <li><b><code>web_fetch</code></b> reads one URL over checked HTTP; browser transports (an installed Chromium over CDP, or the Playwright CLI if present) are used only for allowlisted hosts. An "always" grant is remembered per domain. <code>KARYA_WEB=off</code> turns both off.</li>
+        <li><b>LSP:</b> a read-only code-navigation tool backed by <code>gopls</code> when installed, plus servers you declare under <code>lsp</code>. Servers start on the first file of their language. <code>KARYA_LSP=off</code> turns it off.</li>
+      </ul>
+
+      <h2 id="permissions">Permissions</h2>
+      <p>Two modes: <b>default</b> asks before anything that is not read-only, and <b>bypass</b> never asks. Shift+Tab or <code>--bypass</code> switches. A permission prompt that cannot be answered fails closed. ACP agents' own permission requests go through the same prompt (yes, no, and always when the agent offers it).</p>
+
+      <h2 id="hooks">Hooks</h2>
+      <p>Lifecycle hooks fire on every harness. Events include <code>Setup</code>, <code>SessionStart</code>, <code>UserPromptSubmit</code>, <code>PreToolUse</code>, <code>PostToolUse</code>, <code>PostToolUseFailure</code>, <code>PostToolBatch</code>, <code>PermissionRequest</code>, <code>Notification</code>, <code>Stop</code>, <code>StopFailure</code>, <code>PreCompact</code>, <code>SubagentStart</code>, <code>PreModelSwitch</code>, <code>ConfigChange</code>, <code>FileChanged</code>, <code>WorktreeCreate</code> and more.</p>
+      <ul>
+        <li>A <code>PreToolUse</code> hook that exits 2 stops the call; its stderr is what the model is told.</li>
+        <li><code>UserPromptSubmit</code> can rewrite the prompt (<code>updatedPrompt</code>); <code>PostToolUse</code> can rewrite a tool's output (<code>updatedToolOutput</code>), including in sub-agents and Code Mode.</li>
+        <li>A <code>Notification</code> hook is the way to be called back when a session needs input.</li>
+        <li>Project hooks do not run until you <code>/hooks trust</code>, and changing them asks again.</li>
+      </ul>
+      <p><a href={u('/docs/usage/#hooks-what-a-hook-can-change')}>Full hook reference &rarr;</a></p>
+
+      <h2 id="extensions">Extensions</h2>
+      <p>An extension is a folder in <code>~/.karya/extensions/&lt;name&gt;/</code> or <code>&lt;folder&gt;/.karya/extensions/&lt;name&gt;/</code>. Nothing to install: copy or clone it there. It may hold <code>skills/</code>, <code>agents/</code>, <code>commands/</code>, a <code>karya.json</code> with hooks, or an <code>.mcp.json</code>. <code>/extensions</code> lists each one and any problem. Your own definitions win over an extension's.</p>
+
+      <h2 id="huddle">Huddle</h2>
+      <p><code>/huddle &lt;question&gt;</code> seats a room of expert personas (built-in, from <code>~/.huddle</code>, or the repo's own) that deliberate over rounds and vote, with an owner persona resolving it. Each persona speaks through the session's own model. <code>/personas</code> lists who you can seat; <code>KARYA_HUDDLE=off</code> turns it off.</p>
+
+      <h2 id="ctl">karya ctl and the wire protocol</h2>
+      <p><code>karya ctl</code> drives a running terminal UI the way a person would, over a private unix socket: type, press keys, pick from menus, approve or deny, read the screen, and wait for a state. It is how Karya's own end-to-end tests work.</p>
+      <Cmd code={snip5} />
+      <p><code>karya ctl</code> talks to the UI process over its own local socket (<a href={u('/docs/ctl/')}>karya ctl guide</a>). The UI itself, <code>karya -p</code> and <code>karya ask</code> talk to the folder's server over one documented NDJSON protocol (<a href={u('/docs/wire-protocol/')}>wire protocol</a>).</p>
+
+      <h2 id="acp">karya acp for editors</h2>
+      <p><code>karya acp</code> speaks the Agent Client Protocol on stdio, so an editor that supports ACP can use Karya as its agent, including <code>session/set_model</code>.</p>
+
+      <p class="src-link">Something here out of date? The code is the source of truth: <a href={REPO}>github.com/muthuishere/karya</a>.</p>
+    </article>
+  </div>
+</Base>

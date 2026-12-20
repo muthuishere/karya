@@ -1,0 +1,190 @@
+---
+import Base from '../layouts/Base.astro';
+import Cmd from '../components/Cmd.astro';
+import HarnessTabs from '../islands/HarnessTabs';
+import { u, REPO, RELEASES, VERSION } from '../lib/site';
+
+const why = [
+  { ico: '1', title: 'One binary', text: 'karya opens the terminal UI, karya -p runs one prompt, karya connect adds a key. Prebuilt archives for macOS (ad-hoc codesigned), Linux and Windows.', href: '/install/' },
+  { ico: 'S', title: 'A server per folder', text: 'Every folder gets its own background server. Close the terminal, lose SSH, crash the UI: the running turn keeps going and the session is there when you return.', href: '/features/#server' },
+  { ico: 'H', title: 'A configurable harness', text: 'Pick how the model works: standard (tiered tools, MCP, sub-agents), freehand (bash and history only) or Code Mode (in-process JavaScript). Per session, per call, or in settings.', href: '/harnesses/' },
+  { ico: 'M', title: 'Any model, local or API', text: 'Anthropic, OpenAI, Google, OpenRouter, Groq, xAI, Mistral and more, or Ollama and LM Studio with no key at all. Agent CLIs over ACP, anything else as an exec provider.', href: '/features/#providers' },
+  { ico: 'K', title: 'Keys are references', text: 'Config holds env:NAME, sec:NAME, dotenv:NAME or a ${command}. A literal key in a config file is refused, so there is no secret to commit by mistake.', href: '/features/#keys' },
+  { ico: 'R', title: 'Built to recover', text: 'File-restoring /rewind without Git, /compact on demand, opt-in model fallback on credit, rate-limit or overload errors, and a guard against poisoned history.', href: '/features/#rewind' },
+];
+
+const inside = [
+  ['Terminal UI', '41 built-in slash commands plus your own, @-file mentions, themes, a context inspector.', '/features/#tui'],
+  ['Headless', 'karya -p and karya ask with text, JSON or stream-json output.', '/features/#headless'],
+  ['Usage ledger', '/usage: tokens, cache, cost, turns, tools and models, priced from shipped defaults plus your prices.json.', '/features/#usage'],
+  ['Sessions', 'Resume, name, export to Markdown, import other agents\' sessions.', '/features/#sessions'],
+  ['Memory', 'Auto-memory per scope, handover notes on /clear, /dream to consolidate.', '/features/#memory'],
+  ['Skills and MCP', 'Reads the skill folders you already have and the usual .mcp.json configs.', '/features/#skills'],
+  ['Sub-agents and threads', 'task sub-agents with session_context, persistent threads, karya thread.', '/features/#subagents'],
+  ['Plan Mode', 'Read-only planning, optionally on a different model.', '/features/#plan'],
+  ['Hooks', '25+ lifecycle events on every harness, including prompt and output rewrites.', '/features/#hooks'],
+  ['Extensions', 'Drop a folder in: skills, agents, commands, hooks, MCP servers.', '/features/#extensions'],
+  ['karya ctl', 'Drive a running terminal UI from a script or a test.', '/features/#ctl'],
+  ['Wire protocol', 'One documented NDJSON protocol behind every client.', '/docs/wire-protocol/'],
+];
+const snip1 = `# Option A: an API provider key (writes an env:/sec: reference, never a literal)
+karya connect
+
+# Option B: a local Ollama model, no key
+karya --model ollama/qwen3:30b
+
+# the terminal UI for this folder
+karya
+
+# one prompt, printed
+karya -p "explain the changes in this repository"`;
+---
+<Base>
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="eyebrow">Open source · MIT · Go</div>
+        <h1>A coding agent runtime that <span class="hl">keeps working</span> when your terminal doesn't.</h1>
+        <p class="lead">Karya reads your code, runs commands and edits files with the model you choose and the harness you choose. It ships as one binary and runs a background server per folder, so a closed or crashed terminal never drops a turn.</p>
+        <div class="cta-row">
+          <a class="btn primary" href={u('/install/')}>Install Karya</a>
+          <a class="btn" href={u('/harnesses/')}>Configure the harness</a>
+          <a class="btn" href={REPO}>View on GitHub</a>
+        </div>
+        <div class="meta-row">
+          <span>v{VERSION}</span><span>macOS, Linux, Windows</span><span>Local models with no key</span>
+        </div>
+      </div>
+      <div class="term" aria-label="Example session">
+        <div class="term-bar"><i></i><i></i><i></i><b>~/code/my-repo</b></div>
+<pre><span class="c"># install (macOS and Linux)</span>
+<span class="p">$</span> curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | sh
+
+<span class="c"># no API key? use a local Ollama model</span>
+<span class="p">$</span> karya --model ollama/qwen3:30b
+
+<span class="c"># or add a provider key (stored as a reference)</span>
+<span class="p">$</span> karya connect anthropic
+
+<span class="c"># one-shot, for scripts and CI</span>
+<span class="p">$</span> karya ask --json "summarize the failing tests" | jq -r .final_output
+
+<span class="c"># pick the harness for this call</span>
+<span class="p">$</span> karya -p --harness freehand "run the tests and fix what fails"</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">Why Karya</div>
+        <h2>The part of an agent that should not depend on a vendor.</h2>
+        <p class="lead">The session store, the tools, the permissions and the wire protocol stay yours. The model on the other end can change, mid-session if you like.</p>
+      </div>
+      <div class="grid c3">
+        {why.map((w) => (
+          <a class="card" href={u(w.href)}>
+            <div class="ico">{w.ico}</div>
+            <h3>{w.title}</h3>
+            <p>{w.text}</p>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">The harness is configurable</div>
+        <h2>Three ways for the model to work. You choose.</h2>
+        <p class="lead">A harness is what the model is given: its prompt, its tools, and how it calls them. Karya ships three and lets you switch per session (<code>/harness</code>), per call (<code>--harness</code>), by environment (<code>KARYA_HARNESS</code>) or in <code>settings.json</code>.</p>
+      </div>
+      <HarnessTabs client:visible />
+      <p style="margin-top:18px"><a href={u('/harnesses/')}>Compare the harnesses in depth &rarr;</a></p>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">How it fits together</div>
+        <h2>Clients come and go. The folder's server keeps the turn.</h2>
+        <p class="lead">Any client starts the folder's server (<code>karya serve --dir &lt;folder&gt;</code>) on a loopback port with an attach token. Closing a connection detaches; it never cancels the turn.</p>
+      </div>
+      <div class="arch">
+        <div class="col">
+          <h4>Clients</h4>
+          <span class="chip">karya<small>terminal UI</small></span>
+          <span class="chip">karya -p / ask<small>one-shot, text or JSON</small></span>
+          <span class="chip">karya acp<small>Agent Client Protocol for editors</small></span>
+          <span class="chip">karya thread / mcp<small>threads, headless or over MCP</small></span>
+        </div>
+        <div class="arrow"><div><span>&rarr;</span>NDJSON<br/>wire v1</div></div>
+        <div class="col">
+          <h4>Per-folder server</h4>
+          <span class="chip">sessions and transcripts<small>stored under .karya/</small></span>
+          <span class="chip">harness<small>standard · freehand · codemode</small></span>
+          <span class="chip">permissions and hooks<small>default or bypass; 25+ events</small></span>
+          <span class="chip">tools, MCP, skills, memory<small>sub-agents, threads, web, LSP</small></span>
+          <span class="chip">usage ledger<small>~/.karya/usage/YYYY-MM.jsonl</small></span>
+        </div>
+        <div class="arrow"><div><span>&rarr;</span>provider</div></div>
+        <div class="col">
+          <h4>Models</h4>
+          <span class="chip">HTTP APIs<small>Anthropic- or OpenAI-style</small></span>
+          <span class="chip">ollama · lmstudio<small>local, no key</small></span>
+          <span class="chip">ACP agents<small>claude, codex, copilot, grok, kimi, devin, opencode</small></span>
+          <span class="chip">exec providers<small>any CLI or small program</small></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">What's inside</div>
+        <h2>A lot more than a chat loop.</h2>
+      </div>
+      <div class="grid c4">
+        {inside.map(([t, d, h]) => (
+          <a class="card" href={u(h)}>
+            <h3>{t}</h3>
+            <p>{d}</p>
+          </a>
+        ))}
+      </div>
+      <p style="margin-top:18px"><a href={u('/features/')}>See every feature &rarr;</a></p>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="container">
+      <div class="grid c2" style="align-items:start">
+        <div>
+          <div class="eyebrow">Quick start</div>
+          <h2 style="margin-top:0">Two minutes to a first answer.</h2>
+          <p class="muted">Install, point Karya at a model, and open the folder you want to work in. <code>karya connect</code> ends with a live <code>/models</code> check, so you know the key works before your first prompt.</p>
+          <p><a class="btn" href={u('/install/')}>All install options</a> <a class="btn" href={u('/docs/usage/')}>Read the usage guide</a></p>
+        </div>
+        <div>
+          <Cmd code={snip1} />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container" style="text-align:center">
+      <h2 style="margin-top:0">Run it on your own code.</h2>
+      <p class="lead" style="margin:0 auto 24px">Karya is young (v{VERSION}) and moving fast. It is MIT licensed, and the code, issues and releases are on GitHub.</p>
+      <div class="cta-row" style="justify-content:center">
+        <a class="btn primary" href={u('/install/')}>Install</a>
+        <a class="btn" href={RELEASES}>Releases</a>
+        <a class="btn" href={u('/blog/karya-vs-the-rest/')}>How it compares, honestly</a>
+      </div>
+    </div>
+  </section>
+</Base>

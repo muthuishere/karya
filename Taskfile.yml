@@ -49,3 +49,22 @@ tasks:
         VER="$(node -p 'require("./package.json").version')"
         curl -fsSLI -o /dev/null "https://github.com/muthuishere/karya/releases/download/v$VER/checksums.txt" || { echo "GitHub release v$VER has no checksums.txt; release it before publishing npm" >&2; exit 1; }
         npm publish --access public
+
+  site:dev:
+    desc: "Run the GitHub Pages site (site/) locally at http://localhost:4321/karya/"
+    dir: site
+    cmds:
+      - npm install --no-audit --no-fund
+      - npm run dev
+
+  site:build:
+    desc: "Build the GitHub Pages site into site/dist"
+    dir: site
+    cmds:
+      - npm install --no-audit --no-fund
+      - npm run build
+
+  site:deploy:
+    desc: "Build site/ and push site/dist to the gh-pages branch (from a temp dir)"
+    cmds:
+      - bash scripts/deploy-pages.sh

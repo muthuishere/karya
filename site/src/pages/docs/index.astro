@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { u, REPO } from '../../lib/site';
+const docs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
+---
+<Base title="Docs" description="Karya documentation: usage, Code Mode, karya ctl, exec providers and the wire protocol.">
+  <div class="page-hero">
+    <div class="container">
+      <div class="eyebrow">Documentation</div>
+      <h1>Docs</h1>
+      <p class="lead">These pages are generated from the Markdown in the repository at build time, so they say exactly what the code's own docs say.</p>
+    </div>
+  </div>
+  <div class="container" style="padding: 40px 24px 80px">
+    <div class="grid c2 doc-list">
+      {docs.map((d) => (
+        <a class="card" href={u(`/docs/${d.id}/`)}>
+          <h3>{d.data.title}</h3>
+          <p>{d.data.summary}</p>
+          <span class="more">Read &rarr;</span>
+        </a>
+      ))}
+      <a class="card" href={REPO + '/blob/main/skills/karya/SKILL.md'}>
+        <h3>The Karya agent skill</h3>
+        <p>How Karya is configured, written for coding agents: providers.yaml, key references, models, memory, entry points and filing issues.</p>
+        <span class="more">On GitHub &rarr;</span>
+      </a>
+    </div>
+    <div class="note" style="margin-top:28px">New here? Start with <a href={u('/docs/usage/')}>Using Karya</a>, then <a href={u('/harnesses/')}>Harnesses</a>.</div>
+  </div>
+</Base>

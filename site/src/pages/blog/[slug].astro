@@ -1,0 +1,22 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection, render } from 'astro:content';
+import { u, AUTHOR, AUTHOR_URL } from '../../lib/site';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+---
+<Base title={entry.data.title} description={entry.data.summary}>
+  <div class="container page no-side">
+    <article class="prose">
+      <p class="post-meta"><a href={u('/blog/')}>Blog</a> · {entry.data.date.toISOString().slice(0, 10)} · <a href={AUTHOR_URL}>{AUTHOR}</a></p>
+      <h1 style="margin-top:0.2em">{entry.data.title}</h1>
+      <p class="lead">{entry.data.summary}</p>
+      <Content />
+    </article>
+  </div>
+</Base>

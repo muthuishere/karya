@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import { u } from '../lib/site';
+---
+<Base title="Not found">
+  <div class="container" style="padding: 120px 24px; text-align:center">
+    <div class="eyebrow">404</div>
+    <h1>That page is not here.</h1>
+    <p class="lead" style="margin: 0 auto 24px">It may have moved when the docs were regenerated.</p>
+    <div class="cta-row" style="justify-content:center">
+      <a class="btn primary" href={u('/')}>Home</a>
+      <a class="btn" href={u('/docs/')}>Docs</a>
+    </div>
+  </div>
+</Base>
