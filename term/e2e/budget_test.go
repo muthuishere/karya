@@ -147,6 +147,7 @@ func TestPromptBudgetWithManyMCPTools(t *testing.T) {
 		t.Run(h, func(t *testing.T) {
 			api := newFakeAPI(t, "openai", harnessModel(h))
 			e := newEnv(t, configJSON(map[string]*fakeAPI{"fake": api}, nil))
+			e.vars = append(e.vars, "KARYA_TRUST_PROJECT_MCP=1") // project MCP servers start only when trusted (branch project-mcp-trust)
 			dir := folder(t)
 			withBulkMCP(t, dir)
 			mustOK(t, e.runJSON(dir, "fake/m1", nil, "--harness", h, "warm up: start the server")) // starts the server and its MCP clients
