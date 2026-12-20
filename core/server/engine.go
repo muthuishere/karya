@@ -191,6 +191,7 @@ type Toolnexus struct {
 	hk      *hooks.Dispatcher // the user's lifecycle hooks (hookfire.go); nil = none
 	hst     hookState
 	lastCtx sync.Map       // session -> int: the newest request's context, as reported (callusage.go)
+	turnUse sync.Map       // session -> *turnUsage: this turn's per-call usage, summed (callusage.go)
 	ctel    cacheTelemetry // per-session cache plans and effectiveness (cacheplan.go, cachetel.go)
 
 	cm      codeModeState  // per-session Code Mode state (codemode.go)
@@ -482,7 +483,8 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	}
 	prompt = withReminderTexts(texts, prompt) // reminders.go (hook context arrives here too)
 	e.ctel.beginTurn(session)
-	e.lastCtx.Delete(session)                  // known again only when this turn's provider reports it
+	e.lastCtx.Delete(session) // known again only when this turn's provider reports it
+	e.turnUse.Delete(session)
 	over, err := e.commandProvider(session, h) // a command's model, for this turn only
 	if err != nil {
 		return nil, err

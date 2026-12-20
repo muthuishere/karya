@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"sync"
+
+	tn "github.com/muthuishere/toolnexus/golang"
 )
 
 // The context a session's newest request filled. Toolnexus reports one usage
@@ -76,6 +78,7 @@ func (t usageTee) RoundTrip(r *http.Request) (*http.Response, error) {
 		set: func(n int) { t.e.lastCtx.Store(t.session, n) },
 		onDone: func(u map[string]any) {
 			recordCallUsage(t.e, t.session, roleMain, u, true)
+			t.e.addTurnUsage(t.session, u)
 		},
 	}
 	return resp, nil
@@ -176,6 +179,56 @@ func (b *usageBody) parse(line []byte) {
 	if n := contextOf(b.u); n > 0 {
 		b.set(n)
 	}
+}
+
+// turnUsage sums one turn's model calls from each call's merged usage, the
+// numbers the ledger records. ToolNexus's own turn usage adds Anthropic's
+// message_start and message_delta usage together, and message_delta repeats
+// the cumulative input and cache fields, so its input and cache come out
+// doubled.
+type turnUsage struct {
+	mu sync.Mutex
+	u  tn.Usage
+}
+
+// addTurnUsage adds one call's merged usage to session's turn, read by
+// usageRecord as the ledger reads it. Input keeps the frame's meaning per
+// dialect: Anthropic's excludes the cache (the ledger's input), OpenAI's
+// prompt_tokens include it.
+func (e *Toolnexus) addTurnUsage(session string, u map[string]any) {
+	rec := usageRecord(u)
+	if rec == nil {
+		return
+	}
+	in := rec.Prompt
+	if _, anth := u["input_tokens"]; anth {
+		in = max(rec.Prompt-rec.CacheRead-rec.CacheWrite, 0)
+	}
+	c := tn.Usage{PromptTokens: int(in), CompletionTokens: int(rec.Output), CacheReadTokens: int(rec.CacheRead), CacheWriteTokens: int(rec.CacheWrite)}
+	c.TotalTokens = c.PromptTokens + c.CompletionTokens
+	v, _ := e.turnUse.LoadOrStore(session, &turnUsage{})
+	tu := v.(*turnUsage)
+	tu.mu.Lock()
+	tu.u.PromptTokens += c.PromptTokens
+	tu.u.CompletionTokens += c.CompletionTokens
+	tu.u.TotalTokens += c.TotalTokens
+	tu.u.CacheReadTokens += c.CacheReadTokens
+	tu.u.CacheWriteTokens += c.CacheWriteTokens
+	tu.mu.Unlock()
+}
+
+// TurnUsage is session's current turn summed from its calls as the provider
+// reported them; false when no call went through the tee (an exec or ACP
+// agent), so the caller keeps ToolNexus's number.
+func (e *Toolnexus) TurnUsage(session string) (tn.Usage, bool) {
+	v, ok := e.turnUse.Load(session)
+	if !ok {
+		return tn.Usage{}, false
+	}
+	tu := v.(*turnUsage)
+	tu.mu.Lock()
+	defer tu.mu.Unlock()
+	return tu.u, true
 }
 
 // tee wraps the default transport for session's client.

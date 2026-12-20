@@ -61,6 +61,10 @@ type fakeAPI struct {
 	style        string // openai | anthropic
 	script       func(apiCall) reply
 	promptTokens int // reported usage per call
+	// cumulative makes an anthropic stream report usage the way the live API
+	// does: cache reads in message_start, and message_delta repeating the
+	// cumulative input and cache fields.
+	cumulative bool
 
 	mu    sync.Mutex
 	calls []apiCall
@@ -181,10 +185,17 @@ func (f *fakeAPI) openAIStream(w io.Writer, n int, rep reply) {
 	fmt.Fprint(w, "data: [DONE]\n\n")
 }
 
+func (f *fakeAPI) startUsage() map[string]any {
+	if f.cumulative {
+		return map[string]any{"input_tokens": f.promptTokens, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 0, "output_tokens": 1}
+	}
+	return map[string]any{"input_tokens": f.promptTokens, "output_tokens": 1}
+}
+
 func (f *fakeAPI) anthropicStream(w io.Writer, n int, rep reply) {
 	ev := func(name string, v any) { b, _ := json.Marshal(v); fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, b) }
 	ev("message_start", map[string]any{"type": "message_start", "message": map[string]any{"id": fmt.Sprintf("msg_%d", n), "type": "message",
-		"role": "assistant", "content": []any{}, "model": "m1", "usage": map[string]any{"input_tokens": f.promptTokens, "output_tokens": 1}}})
+		"role": "assistant", "content": []any{}, "model": "m1", "usage": f.startUsage()}})
 	idx := 0
 	if rep.text != "" {
 		ev("content_block_start", map[string]any{"type": "content_block_start", "index": idx, "content_block": map[string]any{"type": "text", "text": ""}})
@@ -202,7 +213,11 @@ func (f *fakeAPI) anthropicStream(w io.Writer, n int, rep reply) {
 		ev("content_block_stop", map[string]any{"type": "content_block_stop", "index": idx})
 		idx++
 	}
-	ev("message_delta", map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": stop}, "usage": map[string]any{"output_tokens": 7}})
+	delta := map[string]any{"output_tokens": 7}
+	if f.cumulative {
+		delta = map[string]any{"input_tokens": f.promptTokens, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 0, "output_tokens": 7}
+	}
+	ev("message_delta", map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": stop}, "usage": delta})
 	ev("message_stop", map[string]any{"type": "message_stop"})
 }
 

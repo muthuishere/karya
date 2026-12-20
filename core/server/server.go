@@ -139,6 +139,19 @@ func (s *Server) contextParts(session string) []wire.UsagePart {
 
 // lastContext is the context the session's newest model call sent, as the
 // provider reported it (0 = unknown).
+// turnUsage is session's turn usage summed per call by the engine, else
+// ToolNexus's own sum (fallback).
+func (s *Server) turnUsage(session string, fallback tn.Usage) tn.Usage {
+	if w, ok := s.engineReady().(interface {
+		TurnUsage(string) (tn.Usage, bool)
+	}); ok {
+		if u, ok := w.TurnUsage(session); ok {
+			return u
+		}
+	}
+	return fallback
+}
+
 func (s *Server) lastContext(session string) int {
 	if w, ok := s.engineReady().(interface{ LastContext(string) int }); ok {
 		return w.LastContext(session)
@@ -842,9 +855,11 @@ func (s *Server) driveOnce(ss *session, t *turn, prompt, mode string) (status, m
 			}
 		case "usage":
 			if ev.Usage != nil {
-				// The usage event sums the turn's calls; the context is the newest
-				// call's, read per call (callusage.go). Unknown numbers stay 0.
-				s.emit(ss, wire.Frame{Kind: wire.KindUsage, Turn: t.no, Usage: &wire.Usage{InputTokens: int64(ev.Usage.PromptTokens), OutputTokens: int64(ev.Usage.CompletionTokens), CacheRead: int64(ev.Usage.CacheReadTokens), CacheWrite: int64(ev.Usage.CacheWriteTokens), ContextTokens: int64(s.lastContext(ss.id)), ContextWindow: int64(s.contextWindow(ss.id)), Parts: s.contextParts(ss.id)}})
+				// The usage event sums the turn's calls, read per call where
+				// the tee saw them (callusage.go); the context is the newest
+				// call's. Unknown numbers stay 0.
+				u := s.turnUsage(ss.id, *ev.Usage)
+				s.emit(ss, wire.Frame{Kind: wire.KindUsage, Turn: t.no, Usage: &wire.Usage{InputTokens: int64(u.PromptTokens), OutputTokens: int64(u.CompletionTokens), CacheRead: int64(u.CacheReadTokens), CacheWrite: int64(u.CacheWriteTokens), ContextTokens: int64(s.lastContext(ss.id)), ContextWindow: int64(s.contextWindow(ss.id)), Parts: s.contextParts(ss.id)}})
 			}
 		case "done":
 			if r := ev.Result; r != nil && r.Status == "incomplete" { // a limit stopped it mid-work: say so, keep the work

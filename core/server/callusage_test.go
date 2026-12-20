@@ -148,6 +148,8 @@ func TestUsageContextAnthropic(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "fake-local-key")
 	for _, repeat := range []bool{false, true} {
 		t.Run(fmt.Sprint("repeat=", repeat), func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
 			h := startWith(t, func(w http.ResponseWriter, r *http.Request) {
 				io.Copy(io.Discard, r.Body)
 				w.Header().Set("Content-Type", "text/event-stream")
@@ -167,7 +169,23 @@ func TestUsageContextAnthropic(t *testing.T) {
 			if u.ContextTokens != 1050 {
 				t.Fatalf("context = %d, want 1050 (50 input + 900 read + 100 write): %+v", u.ContextTokens, u)
 			}
-			t.Logf("toolnexus turn totals: input=%d read=%d write=%d", u.InputTokens, u.CacheRead, u.CacheWrite)
+			// The turn's usage is what the provider billed: the same numbers
+			// the ledger records, not message_start + message_delta added.
+			if u.InputTokens != 50 || u.CacheRead != 900 || u.CacheWrite != 100 || u.OutputTokens != 20 {
+				t.Fatalf("turn usage = in %d read %d write %d out %d, want 50/900/100/20", u.InputTokens, u.CacheRead, u.CacheWrite, u.OutputTokens)
+			}
+			b, err := os.ReadFile(filepath.Join(home, ".karya", "usage", time.Now().Format("2006-01")+".jsonl"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var row UsageLedgerEntry
+			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+			if err := json.Unmarshal([]byte(lines[len(lines)-1]), &row); err != nil {
+				t.Fatal(err)
+			}
+			if int64(row.Input) != u.InputTokens || int64(row.CacheRead) != u.CacheRead || int64(row.CacheWrite) != u.CacheWrite || int64(row.Output) != u.OutputTokens {
+				t.Fatalf("usage frame %+v differs from the ledger row %+v", u, row)
+			}
 		})
 	}
 }
