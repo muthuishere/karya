@@ -80,7 +80,7 @@ func (p *picker) fillContext(m *Model, out string) error {
 		mcp = append(mcp, pickItem{label: s.Name, detail: detail})
 	}
 	if len(mcp) == 0 {
-		mcp = []pickItem{{label: "no MCP servers configured", detail: ".karya/mcp.json or ~/.karya/mcp.json"}}
+		mcp = []pickItem{{label: "no MCP servers configured", detail: ".mcp.json, opencode.json, ~/.claude.json, ~/.config/opencode/opencode.json, or an extension's .mcp.json"}}
 	}
 	var tools []pickItem
 	for _, t := range inv.Tools {

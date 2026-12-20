@@ -243,16 +243,19 @@ type sourceFile struct {
 	s    *settings
 }
 
-// Load reads every source. It never fails: a file that cannot be read or an
-// entry that cannot be used is left out and listed in Problems.
-// KARYA_HOOKS=off turns every hook off.
-func Load(home, root string) *Config {
-	c := &Config{groups: map[Event][]*Group{}}
-	if os.Getenv("KARYA_HOOKS") == "off" {
-		c.Problems = append(c.Problems, "KARYA_HOOKS=off: every hook is off")
-		return c
-	}
+// sourceErr is a settings file that exists but cannot be used.
+type sourceErr struct {
+	src  Source
+	path string
+	err  error
+}
+
+// readSources reads every settings source, lowest precedence first. Load and
+// Trust both use it, so /hooks trust records exactly the folder set that Load
+// withholds (project extensions included).
+func readSources(home, root string) ([]sourceFile, []sourceErr) {
 	var files []sourceFile
+	var errs []sourceErr
 	add := func(src Source, path string) {
 		if path == "" {
 			return
@@ -265,7 +268,7 @@ func Load(home, root string) *Config {
 		s, err := readSettings(path)
 		if err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
-				c.Problems = append(c.Problems, fmt.Sprintf("%s (%s): %v", path, src, err))
+				errs = append(errs, sourceErr{src, path, err})
 			}
 			return
 		}
@@ -290,6 +293,22 @@ func Load(home, root string) *Config {
 	}
 	add(SourceFlag, os.Getenv("KARYA_SETTINGS"))
 	add(SourcePolicy, PolicyPath())
+	return files, errs
+}
+
+// Load reads every source. It never fails: a file that cannot be read or an
+// entry that cannot be used is left out and listed in Problems.
+// KARYA_HOOKS=off turns every hook off.
+func Load(home, root string) *Config {
+	c := &Config{groups: map[Event][]*Group{}}
+	if os.Getenv("KARYA_HOOKS") == "off" {
+		c.Problems = append(c.Problems, "KARYA_HOOKS=off: every hook is off")
+		return c
+	}
+	files, errs := readSources(home, root)
+	for _, e := range errs {
+		c.Problems = append(c.Problems, fmt.Sprintf("%s (%s): %v", e.path, e.src, e.err))
+	}
 
 	// Folder hooks need the user's trust for exactly this set.
 	c.folderSum = folderSum(files)
@@ -553,24 +572,18 @@ func Trust(home, root string) (int, error) {
 	if home == "" {
 		return 0, errors.New("no home directory")
 	}
-	var files []sourceFile
+	files, errs := readSources(home, root)
+	for _, e := range errs { // a folder file that cannot be read: nothing to vouch for
+		if e.src == SourceProject || e.src == SourceLocal {
+			return 0, fmt.Errorf("%s: %v", e.path, e.err)
+		}
+	}
 	n := 0
-	for _, p := range []struct {
-		src  Source
-		path string
-	}{{SourceProject, providers.FolderPath(root)}, {SourceLocal, LocalPath(root)}} {
-		if home != "" && sameFile(p.path, providers.GlobalPath(home)) {
+	for _, f := range files {
+		if f.src != SourceProject && f.src != SourceLocal {
 			continue
 		}
-		s, err := readSettings(p.path)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return 0, fmt.Errorf("%s: %v", p.path, err)
-		}
-		files = append(files, sourceFile{p.src, p.path, s})
-		for _, raw := range s.Hooks {
+		for _, raw := range f.s.Hooks {
 			var gs []Group
 			if json.Unmarshal(raw, &gs) == nil {
 				for _, g := range gs {
