@@ -1,0 +1,405 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Using Karya · Karya</title><meta name="description" content="Every command: models, fallback, harnesses, /usage and prices.json, resume, rewind, compact, export, hooks, extensions, install."><link rel="canonical" href="https://muthuishere.github.io/karya/docs/usage/"><link rel="icon" type="image/svg+xml" href="/karya/favicon.svg"><meta property="og:title" content="Using Karya · Karya"><meta property="og:description" content="Every command: models, fallback, harnesses, /usage and prices.json, resume, rewind, compact, export, hooks, extensions, install."><meta property="og:type" content="website"><meta property="og:url" content="https://muthuishere.github.io/karya/docs/usage/"><meta name="author" content="muthuishere"><script>
+      (function () {
+        try {
+          var t = localStorage.getItem('karya-theme');
+          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          document.documentElement.dataset.theme = t;
+        } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+      })();
+    </script><link rel="stylesheet" href="/karya/_astro/_slug_.B8_qcqUE.css"></head> <body> <a class="skip" href="#main">Skip to content</a> <header class="site-header"> <div class="container header-row"> <a class="brand" href="/karya/" aria-label="Karya home"> <img src="/karya/favicon.svg" alt="" width="28" height="28"> <span>Karya</span> <span class="badge">v0.1.7</span> </a> <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation"> <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label> <nav class="site-nav" aria-label="Main"> <a href="/karya/harnesses/" class>Harnesses</a><a href="/karya/features/" class>Features</a><a href="/karya/install/" class>Install</a><a href="/karya/docs/" class="active">Docs</a><a href="/karya/blog/" class>Blog</a> <a href="https://github.com/muthuishere/karya" class="nav-gh" rel="noopener">GitHub</a> <style>astro-island,astro-slot,astro-static-slot{display:contents}</style><script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).load=e;window.dispatchEvent(new Event("astro:load"));})();</script><script>(()=>{var A=Object.defineProperty;var g=(i,o,a)=>o in i?A(i,o,{enumerable:!0,configurable:!0,writable:!0,value:a}):i[o]=a;var d=(i,o,a)=>g(i,typeof o!="symbol"?o+"":o,a);{let i={0:t=>m(t),1:t=>a(t),2:t=>new RegExp(t),3:t=>new Date(t),4:t=>new Map(a(t)),5:t=>new Set(a(t)),6:t=>BigInt(t),7:t=>new URL(t),8:t=>new Uint8Array(t),9:t=>new Uint16Array(t),10:t=>new Uint32Array(t),11:t=>1/0*t},o=t=>{let[l,e]=t;return l in i?i[l](e):void 0},a=t=>t.map(o),m=t=>typeof t!="object"||t===null?t:Object.fromEntries(Object.entries(t).map(([l,e])=>[l,o(e)]));class y extends HTMLElement{constructor(){super(...arguments);d(this,"Component");d(this,"hydrator");d(this,"hydrate",async()=>{var b;if(!this.hydrator||!this.isConnected)return;let e=(b=this.parentElement)==null?void 0:b.closest("astro-island[ssr]");if(e){e.addEventListener("astro:hydrate",this.hydrate,{once:!0});return}let c=this.querySelectorAll("astro-slot"),n={},h=this.querySelectorAll("template[data-astro-template]");for(let r of h){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("data-astro-template")||"default"]=r.innerHTML,r.remove())}for(let r of c){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("name")||"default"]=r.innerHTML)}let p;try{p=this.hasAttribute("props")?m(JSON.parse(this.getAttribute("props"))):{}}catch(r){let s=this.getAttribute("component-url")||"<unknown>",v=this.getAttribute("component-export");throw v&&(s+=` (export ${v})`),console.error(`[hydrate] Error parsing props for component ${s}`,this.getAttribute("props"),r),r}let u;await this.hydrator(this)(this.Component,p,n,{client:this.getAttribute("client")}),this.removeAttribute("ssr"),this.dispatchEvent(new CustomEvent("astro:hydrate"))});d(this,"unmount",()=>{this.isConnected||this.dispatchEvent(new CustomEvent("astro:unmount"))})}disconnectedCallback(){document.removeEventListener("astro:after-swap",this.unmount),document.addEventListener("astro:after-swap",this.unmount,{once:!0})}connectedCallback(){if(!this.hasAttribute("await-children")||document.readyState==="interactive"||document.readyState==="complete")this.childrenConnectedCallback();else{let e=()=>{document.removeEventListener("DOMContentLoaded",e),c.disconnect(),this.childrenConnectedCallback()},c=new MutationObserver(()=>{var n;((n=this.lastChild)==null?void 0:n.nodeType)===Node.COMMENT_NODE&&this.lastChild.nodeValue==="astro:end"&&(this.lastChild.remove(),e())});c.observe(this,{childList:!0}),document.addEventListener("DOMContentLoaded",e)}}async childrenConnectedCallback(){let e=this.getAttribute("before-hydration-url");e&&await import(e),this.start()}async start(){let e=JSON.parse(this.getAttribute("opts")),c=this.getAttribute("client");if(Astro[c]===void 0){window.addEventListener(`astro:${c}`,()=>this.start(),{once:!0});return}try{await Astro[c](async()=>{let n=this.getAttribute("renderer-url"),[h,{default:p}]=await Promise.all([import(this.getAttribute("component-url")),n?import(n):()=>()=>{}]),u=this.getAttribute("component-export")||"default";if(!u.includes("."))this.Component=h[u];else{this.Component=h;for(let f of u.split("."))this.Component=this.Component[f]}return this.hydrator=p,this.hydrate},e,this)}catch(n){console.error(`[astro-island] Error hydrating ${this.getAttribute("component-url")}`,n)}}attributeChangedCallback(){this.hydrate()}}d(y,"observedAttributes",["props"]),customElements.get("astro-island")||customElements.define("astro-island",y)}})();</script><astro-island uid="ZbnYmk" prefix="r2" component-url="/karya/_astro/ThemeToggle.CXwG70lJ.js" component-export="default" renderer-url="/karya/_astro/client.C5RI7xnT.js" props="{}" ssr client="load" opts="{&quot;name&quot;:&quot;ThemeToggle&quot;,&quot;value&quot;:true}" await-children><button type="button" class="theme-toggle" aria-label="Switch to light theme" title="Toggle theme"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"></circle><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path></g></svg></button><!--astro:end--></astro-island> </nav> </div> </header> <main id="main" class="main">  <div class="container page"> <aside class="side"> <div class="group"> <h4>Docs</h4> <a href="/karya/docs/usage/" class="active">Using Karya</a><a href="/karya/docs/code-mode/" class>Code Mode</a><a href="/karya/docs/ctl/" class>karya ctl: drive a running terminal UI</a><a href="/karya/docs/exec-provider/" class>Exec providers: bring your own adapter</a><a href="/karya/docs/wire-protocol/" class>Karya wire protocol, v1</a> </div> <div class="group"> <h4>On this page</h4> <a href="#commands" class>Commands</a><a href="#models" class>Models</a><a href="#usage-and-cost" class>Usage and cost</a><a href="#resume-across-agents" class>Resume across agents</a><a href="#fallback" class>Fallback</a><a href="#export-save-a-session-as-markdown" class>Export: save a session as Markdown</a><a href="#mention-a-file-with" class>Mention a file with @</a><a href="#compact-shrink-the-context-now" class>Compact: shrink the context now</a><a href="#rewind-go-back-when-a-session-is-stuck" class>Rewind: go back when a session is stuck</a><a href="#state-working-input-needed-idle" class>State: working, input needed, idle</a><a href="#hooks-what-a-hook-can-change" class>Hooks: what a hook can change</a><a href="#sub-agents-and-the-sessions-context" class>Sub-agents and the session’s context</a><a href="#extensions" class>Extensions</a><a href="#poisoned-history" class>Poisoned history</a><a href="#permission-modes" class>Permission modes</a><a href="#code-mode" class>Code Mode</a><a href="#toolnexus-harnesses-standard-freehand-codemode" class>ToolNexus Harnesses (standard, freehand, codemode)</a><a href="#each-folder-has-its-own-server" class>Each folder has its own server</a><a href="#installing" class>Installing</a><a href="#building-and-installing-from-source" class="sub">Building and installing from source</a><a href="#releasing" class>Releasing</a><a href="#tests-that-flake" class>Tests that flake</a> </div> </aside> <article class="prose"> <div class="eyebrow">Docs</div> <h1 style="margin-top:0">Using Karya</h1> <p class="lead">Every command: models, fallback, harnesses, /usage and prices.json, resume, rewind, compact, export, hooks, extensions, install.</p> <h2 id="commands">Commands</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>karya                         terminal UI for this folder (-n NAME, -c, --resume ID, --resume-global, --bypass, --model &#x3C;provider/model>)</span></span>
+<span class="line"><span>karya -p "prompt"             one prompt, printed (--model &#x3C;provider/model>, --max-turns &#x3C;n>, --harness &#x3C;mode>, --output-format text|json|stream-json; KARYA_MAX_TURNS)</span></span>
+<span class="line"><span>karya ask "prompt"            same as -p</span></span>
+<span class="line"><span>karya ask --json "prompt"     one JSON object; .final_output is the answer</span></span>
+<span class="line"><span>karya code check|ops          Code Mode script checks (docs/code-mode.md)</span></span>
+<span class="line"><span>karya ctl ...                 drive a running UI from scripts (docs/ctl.md)</span></span>
+<span class="line"><span>karya connect                 add a provider key</span></span>
+<span class="line"><span>karya serve                   the folder's server in the foreground (normally started for you)</span></span>
+<span class="line"><span>karya --version</span></span></code></pre>
+<p>One-shot examples:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>karya ask "explain the changes in this repository"</span></span>
+<span class="line"><span>karya ask --json "summarize the failing tests" | jq -r .final_output</span></span>
+<span class="line"><span>karya -p -c "and now fix them"            # continue the last session</span></span></code></pre>
+<p>The JSON object has <code>session</code>, <code>turn</code>, <code>status</code>, <code>error</code>, <code>text</code>, <code>final_output</code> (same as <code>text</code>), <code>tool_calls</code> and <code>usage</code>. The session id also goes to stderr, so a pipe gets clean JSON.</p>
+<h2 id="models">Models</h2>
+<ul>
+<li><strong>Config:</strong> <code>~/.karya/karya.json</code> (machine) and <code>&#x3C;folder>/.karya/karya.json</code> (folder). Keys are references only: <code>sec:NAME</code> or <code>env:NAME</code>.
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">{</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"model"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">:</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"openrouter/x-ai/grok-4.7"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"provider"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">:{</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"openrouter"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">:{</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"key"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">:</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"sec:OPENROUTER_API_KEY"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">}}}</span></span></code></pre>
+</li>
+<li><strong>Picker:</strong> <code>/models</code> opens it. The list is cached for a week; “Reload models” asks every provider again.</li>
+<li><strong>A pick sticks.</strong> The model you pick becomes this folder’s default for new sessions, and survives a server restart. A continued session keeps the model it ran on. It is stored in <code>&#x3C;folder>/.karya/session-models.json</code> (the key <code>@last</code> is the folder default).</li>
+<li><strong>Text CLIs</strong> (exec providers such as <code>agy</code>) list their models through <code>modelsCmd</code> and get the chosen one through <code>modelArgs</code>. <code>agy</code> uses <code>agy models</code> and <code>--model {model}</code>. See <code>docs/exec-provider.md</code>.</li>
+<li><strong>Check a provider:</strong> <code>karya providers test &#x3C;id|id/model> [--json]</code> lists its models, sends one <code>max_tokens: 1</code> request through the same URL, headers and key a session uses, and prints <code>status</code>, <code>latency_ms</code> and the model’s <code>window</code>. Exit 0 ok, 1 failed (a 401, 402 or 429 says what to do), 2 usage or not an http provider.</li>
+<li><strong>A changed key needs <code>/reload</code>.</strong> A running server read the key when it started; after you change it (<code>karya connect</code>, an edited env var or vault entry), run <code>/reload</code> in the UI.</li>
+<li><strong>Compaction window:</strong> a model’s window from its list is used for compaction when it is below the 128k default, so a 32k model compacts near 32k. A larger listed window (1M) does not move compaction; set <code>context</code> to opt in.</li>
+</ul>
+<h2 id="usage-and-cost">Usage and cost</h2>
+<p>Run <code>/usage</code> in the terminal to view the session’s token usage and cost ledger. Karya ships default rates and merges overrides from <code>~/.karya/prices.json</code>. Rates are in USD per 1M tokens and support <code>*</code> wildcards:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">{</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">  "models"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: {</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">    "my-custom-model*"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: { </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"input"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">1.00</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"output"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">4.00</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"cache_read"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">0.10</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"cache_write"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">1.25</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8"> },</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">    "my-local-provider/*"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: { </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"na"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">true</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8"> }</span></span>
+<span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">  }</span></span>
+<span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p>Unknown models report <code>unknown</code> (never <code>$0</code> estimated), and local or subscription models marked <code>"na": true</code> report <code>na</code>.</p>
+<h2 id="resume-across-agents">Resume across agents</h2>
+<p><code>karya --resume-global</code> (alias <code>--resume-all</code>), or <code>/resume-global</code> inside the UI, opens a picker of this folder’s sessions: Karya’s own and the ones from other coding agents (claude, codex, copilot, devin, opencode), newest first, with each row’s first and last question. Karya rows show first, with their first and last question; the foreign rows join when crossmem has listed them, which can take a few seconds on a large store.</p>
+<ul>
+<li><strong>Karya row:</strong> resumes the session, the same as <code>--resume ID</code> and <code>/resume</code>.</li>
+<li><strong>Other agent’s row:</strong> the server reads that session with <code>crossmem export</code> and saves its questions and answers as a <strong>new Karya session</strong>. The first question starts with <code>[imported from &#x3C;agent> session &#x3C;id>]</code>, so the transcript shows where it came from. The original session is not changed. Nothing is imported unless you pick the row.</li>
+<li><strong>Sized to fit.</strong> The import keeps the newest exchanges within half the model’s compaction point (30000 tokens when unknown), cuts one answer at 8000 tokens, and says how many exchanges were left out.</li>
+<li><strong>Marked lower-trust.</strong> The first question says the history is another agent’s transcript, not Karya’s own work, with unverified claims about the files. The new session is named <code>&#x3C;agent>: &#x3C;first question></code>, and the picker shows it as <code>karya (from &#x3C;agent>)</code>.</li>
+<li><strong>Needs <code>crossmem</code> on PATH.</strong> Without it the picker lists only Karya’s sessions and says why.</li>
+<li><strong><code>--resume</code> and <code>/resume</code> stay Karya-only</strong> and never call crossmem.</li>
+<li><strong>Not yet:</strong> a read-only view of a foreign session (the issue asks for it; only import is built), continuing in the other agent’s own session (ACP <code>session/load</code>), and agy sessions (crossmem has no agy store yet).</li>
+</ul>
+<h2 id="fallback">Fallback</h2>
+<p>Off by default. In <code>~/.karya/karya.json</code> (a folder config can only turn it off; <code>KARYA_FALLBACK=off</code> also does):</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"fallback"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: {</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">  "enabled"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">true</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">,</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">  "models"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: [</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"openrouter/x-ai/grok-4.7"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"agy/gemini-3.8-flash-high"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"ollama/qwen3:30b"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">],</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">  "on"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: [</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"credit"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"auth"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"rate"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"network"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"overload"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"stuck"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">],</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">  "stuck_rounds"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">6</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">,</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">  "resume_after_rate_limit"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">true</span></span>
+<span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p>When a turn fails for a listed cause, the session moves to the next model in <code>models</code> (one that is not the current one and was not tried this turn) and continues the same task; the work already done stays in history. The notice reads <code>&#x3C;from> failed (&#x3C;cause>): switching to &#x3C;to></code>. At most one switch per listed model; when all fail, the last error is shown.</p>
+<table>
+<thead>
+<tr>
+<th>cause</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>credit</code></td>
+<td>402, or a 403 that mentions credit, balance, quota or billing</td>
+</tr>
+<tr>
+<td><code>auth</code></td>
+<td>401 / 403</td>
+</tr>
+<tr>
+<td><code>rate</code></td>
+<td>429</td>
+</tr>
+<tr>
+<td><code>overload</code></td>
+<td>500 / 502 / 503 / 529, after the client’s own retries</td>
+</tr>
+<tr>
+<td><code>network</code></td>
+<td>connection refused, DNS failure, timeouts at the network layer</td>
+</tr>
+<tr>
+<td><code>stuck</code></td>
+<td><code>stuck_rounds</code> rounds in a row repeat the same tool calls, or say nothing</td>
+</tr>
+</tbody>
+</table>
+<p>Cancels, run timeouts and context overflow never switch (overflow is compaction’s job).</p>
+<p>The session stays on the fallback model; the status line shows <code>↪ &#x3C;model></code> and <code>karya ctl status --json</code> has <code>fell_back_from</code>. A new session uses your own pick again. With <code>resume_after_rate_limit</code> and no fallback model left, a rate limit waits for <code>Retry-After</code> (default 60 s, at most 15 min) and runs once more; <code>/retry</code> ends the wait now, Esc cancels. <code>KARYA_FALLBACK_MODELS</code> (same-provider models on overload) still works beside this.</p>
+<h2 id="export-save-a-session-as-markdown">Export: save a session as Markdown</h2>
+<ul>
+<li>In the terminal: <code>/export</code> writes the session to <code>karya-session-&#x3C;short id>.md</code> in the folder; <code>/export notes/today.md</code> writes there instead (relative to the folder, or an absolute path). An existing file is overwritten.</li>
+<li>Without a terminal: <code>karya export [path]</code> exports the newest session, or <code>--session &#x3C;id></code>. Exit 0 ok, 1 failed, 2 bad usage.</li>
+<li>The file has a header (title from the first prompt, session id, date, model), then each prompt, each reply, and each tool call with its arguments on one line and its result clipped to 2000 bytes. The system prompt is not included. Whatever was typed or read in the conversation is in the file, so check it before sharing.</li>
+</ul>
+<h2 id="mention-a-file-with">Mention a file with @</h2>
+<p>Type <code>@</code> at the start of a word in the input box and a menu lists the files of the session folder that match what follows (<code>@ma</code> finds <code>main.go</code>, <code>@srv/hand</code> finds <code>server/handler.go</code>): file names that start with it first, then names and paths that contain it, then paths with its letters in order. Case does not matter. Up and down choose, tab or enter inserts <code>@path </code> in place of what was typed, esc closes the menu and keeps the text.</p>
+<p>The prompt is sent as typed: the model sees <code>@path</code> and reads the file with its own tools; the content is not pasted in. In a git repository the list is what git tracks plus untracked files that are not ignored; elsewhere the folder is walked, skipping <code>.git</code>, <code>node_modules</code> and dot-directories. The list is read each time the menu opens and stops at 5000 files. The menu follows the word at the end of the input.</p>
+<h2 id="compact-shrink-the-context-now">Compact: shrink the context now</h2>
+<p>Karya compacts by itself when the context is nearly full. <code>/compact</code> does the same on demand, with the same summary call:</p>
+<ul>
+<li><code>/compact</code> folds everything before your newest prompt into a summary; the newest prompt and its answer stay as they are. With only one prompt in the session, the work after it is summarized. <code>/compact keep the test names and the open bug</code> adds that to the summary request.</li>
+<li>It answers in one line: <code>compacted: 14 messages → 4, about 9200 tokens → 1100.</code> Token counts are estimates.</li>
+<li>It refuses while a turn is running, on a session with no messages, when a summary would not be smaller (“nothing to compact”), and for ACP or exec models (the agent owns its history). A failed summary leaves the history unchanged.</li>
+<li>Nothing is deleted from disk: the session log keeps every message. <code>PreCompact</code> and <code>PostCompact</code> hooks fire with <code>trigger: "manual"</code> and your text as <code>custom_instructions</code>.</li>
+<li>From a script: <code>karya ctl send "/compact"</code> to a running terminal.</li>
+</ul>
+<h2 id="rewind-go-back-when-a-session-is-stuck">Rewind: go back when a session is stuck</h2>
+<p>If a session keeps failing on every message (a bad compaction summary, a corrupted reply), go back to an earlier point instead of waiting for a fix:</p>
+<ul>
+<li>In the terminal: <code>/rewind</code> drops the last prompt and everything after it; <code>/rewind 3</code> drops the last three. The dropped prompt comes back in the input box to edit and resend. The lines above stay on screen but are no longer sent.</li>
+<li>Without a terminal: <code>karya rewind [N]</code> does the same to the newest session, or <code>--resume &#x3C;id></code>; <code>--json</code> prints <code>{session, ok, prompt, output}</code> for scripts. Exit 0 ok, 1 refused (for example a turn is running), 2 bad usage.</li>
+<li>Files go back too. Before <code>edit</code>, <code>write</code>, <code>apply_patch</code> or <code>notebook_edit</code> changes a file, Karya saves its content (or that it did not exist) in its own history under <code>.karya/file-history/&#x3C;session>/</code>, next to the session store. Git is not needed. A rewind puts every file the dropped prompts changed back to its state before the earliest of them: edited files get their old content, created files are removed, deleted files come back. The rewind output names the files it restored.</li>
+<li>Not restored: changes made by <code>bash</code> (or any other command), changes made by a thread’s worker in its own session, files larger than 2 MB or not regular files (the output names these), and turns from before a compaction. A file you edited by hand after the model did is overwritten with the saved content.</li>
+<li>It refuses while a turn is running and for ACP or exec models (the agent owns its history). No message is deleted from disk; the session log keeps every one.</li>
+<li>The footer shows <code>code on</code>/<code>code off</code> (Code Mode for this session) and the build version.</li>
+</ul>
+<h2 id="state-working-input-needed-idle">State: working, input needed, idle</h2>
+<p>Karya says what each session is doing, so a tab, a dashboard or a script does not have to guess:</p>
+<ul>
+<li><code>working</code>: a turn is running.</li>
+<li><code>input_needed</code>: the turn is waiting for you (a permission prompt or a question).</li>
+<li><code>idle</code>: nothing is running; it is your move.</li>
+</ul>
+<p>Where to read it:</p>
+<ul>
+<li><code>karya -p --output-format stream-json</code> prints <code>{"kind":"state","state":"working"}</code> lines among the others; <code>idle</code> comes just before the final <code>done</code>.</li>
+<li><code>karya ctl status</code> shows the terminal’s state (<code>--json</code> for scripts).</li>
+<li>Hooks: <code>UserPromptSubmit</code> (working), <code>Notification</code> (input needed; its input has <code>notification_type: "input_needed"</code> and the question in <code>message</code>) and <code>Stop</code> (idle). A <code>Notification</code> hook that plays a sound or posts a message is the way to be called back to a waiting session.</li>
+<li>Over the wire protocol: the <code>state</code> event, <code>attached.state</code>, and the <code>state</code> query (<code>core/wire/PROTOCOL.md</code>).</li>
+</ul>
+<h2 id="hooks-what-a-hook-can-change">Hooks: what a hook can change</h2>
+<ul>
+<li>
+<p>Events that fire, on every harness (<code>standard</code>, <code>freehand</code>, <code>codemode</code>; the shell tool is <code>bash</code> to a hook, and the matcher <code>Bash</code> matches it):</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>When</th>
+<th>Extra input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Setup</code></td>
+<td>once when the server starts for a folder</td>
+<td><code>trigger</code>, <code>project_dir</code></td>
+</tr>
+<tr>
+<td><code>InstructionsLoaded</code></td>
+<td>once per rules file read at startup (<code>AGENTS.md</code>, <code>CLAUDE.md</code>)</td>
+<td><code>file_path</code>, <code>scope</code></td>
+</tr>
+<tr>
+<td><code>SessionStart</code>, <code>SessionEnd</code></td>
+<td>first turn of a session; server shutdown</td>
+<td><code>source</code>; <code>reason</code></td>
+</tr>
+<tr>
+<td><code>UserPromptExpansion</code></td>
+<td>a typed <code>/command</code> became a prompt; exit 2 refuses the submit</td>
+<td><code>command</code>, <code>args</code>, <code>expanded_prompt</code></td>
+</tr>
+<tr>
+<td><code>UserPromptSubmit</code></td>
+<td>before a prompt goes to the model</td>
+<td><code>prompt</code></td>
+</tr>
+<tr>
+<td><code>PreToolUse</code>, <code>PostToolUse</code>, <code>PostToolUseFailure</code></td>
+<td>around every tool call</td>
+<td><code>tool_name</code>, <code>tool_input</code>, <code>tool_response</code></td>
+</tr>
+<tr>
+<td><code>PostToolBatch</code></td>
+<td>after a model round that ran tools</td>
+<td><code>tool_calls[] {tool_name, tool_use_id, is_error}</code></td>
+</tr>
+<tr>
+<td><code>PermissionRequest</code></td>
+<td>before Karya would ask you</td>
+<td><code>tool_name</code>, <code>tool_input</code></td>
+</tr>
+<tr>
+<td><code>PermissionDenied</code></td>
+<td>you refused a call</td>
+<td><code>tool_name</code>, <code>tool_input</code>, <code>reason</code></td>
+</tr>
+<tr>
+<td><code>Notification</code></td>
+<td>a turn is waiting for you</td>
+<td><code>notification_type</code>, <code>message</code></td>
+</tr>
+<tr>
+<td><code>MessageDisplay</code></td>
+<td>the model finished a message</td>
+<td><code>message</code>, <code>final</code></td>
+</tr>
+<tr>
+<td><code>TaskCreated</code>, <code>TaskCompleted</code></td>
+<td>an item is new on the todo list; an item became done</td>
+<td><code>task</code></td>
+</tr>
+<tr>
+<td><code>Stop</code>, <code>StopFailure</code></td>
+<td>the turn ends; the turn failed</td>
+<td><code>last_assistant_message</code>; <code>error_type</code></td>
+</tr>
+<tr>
+<td><code>PreCompact</code>, <code>PostCompact</code></td>
+<td>around compaction</td>
+<td><code>trigger</code></td>
+</tr>
+<tr>
+<td><code>SubagentStart</code>, <code>SubagentStop</code></td>
+<td>around a sub-agent</td>
+<td><code>agent_type</code></td>
+</tr>
+<tr>
+<td><code>PreModelSwitch</code>, <code>PostModelSwitch</code></td>
+<td><code>/model</code> picks another model; exit 2 on the first refuses it</td>
+<td><code>from</code>, <code>to</code></td>
+</tr>
+<tr>
+<td><code>ConfigChange</code></td>
+<td><code>/hooks reload</code>, <code>/hooks trust</code>, <code>/reload</code></td>
+<td><code>source</code> (<code>hooks</code>, <code>providers</code>)</td>
+</tr>
+<tr>
+<td><code>FileChanged</code></td>
+<td>a file watch (<code>watch_add kind=file</code>) saw a change</td>
+<td><code>file_path</code>, <code>watch_id</code></td>
+</tr>
+<tr>
+<td><code>WorktreeCreate</code>, <code>WorktreeRemove</code></td>
+<td>a thread’s worktree is made or removed by the server; a <code>WorktreeCreate</code> hook that prints a path makes the worktree itself</td>
+<td><code>name</code>, <code>worktree_path</code>, <code>branch</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>CwdChanged</code> and <code>DirectoryAdded</code> are accepted names that never fire: a session works in one folder. <code>/hooks</code> and the startup notice say so for a hook set on them.</p>
+</li>
+<li>
+<p>A <code>PreToolUse</code> hook that exits 2 stops the call, and its stderr is what the model is told. A command that exits non-zero is a failed call (<code>PostToolUseFailure</code>), also on <code>freehand</code>.</p>
+</li>
+<li>
+<p><code>UserPromptSubmit</code> can answer <code>{"hookSpecificOutput":{"updatedPrompt":"..."}}</code>. That text is what the model gets and what is saved. The transcript shows a notice with the original and the new text. An empty <code>updatedPrompt</code> is ignored, a block still ends the turn, and when several hooks rewrite, the last one in configuration order wins.</p>
+</li>
+<li>
+<p><code>PostToolUse</code> and <code>PostToolUseFailure</code> can answer <code>{"hookSpecificOutput":{"updatedToolOutput":"..."}}</code>. When non-empty, it replaces the tool result’s output (before any <code>additionalContext</code> notes are appended) across main turns, sub-agents, and Code Mode calls. An empty <code>updatedToolOutput</code> is ignored, and when several hooks rewrite, the highest-precedence hook (last in configuration order) wins.</p>
+</li>
+<li>
+<p><code>StopFailure</code> runs once when a turn ends in an error (a provider 400, a bad key, a rate limit). Its input has <code>error_type</code> (<code>invalid_request</code>, <code>auth</code>, <code>rate_limit</code>, <code>overloaded</code>, <code>other</code>), <code>status</code>, <code>message</code> (the provider key is removed, capped at 500 characters) and <code>model</code>. A prompt blocked by a hook does not fire it.</p>
+</li>
+</ul>
+<h2 id="sub-agents-and-the-sessions-context">Sub-agents and the session’s context</h2>
+<p>On the <code>standard</code> harness the model can hand work to a sub-agent with the <code>task</code> tool: <code>general</code>, <code>explore</code>, <code>advisor</code>, or a type you define in <code>~/.karya/agents/&#x3C;name>.md</code> or <code>&#x3C;folder>/.karya/agents/&#x3C;name>.md</code>. A sub-agent starts with a clean context and returns only its final report, so the main conversation does not fill up with its tool output.</p>
+<p>A sub-agent is not cut off from the conversation that started it. Every sub-agent has one extra tool, <code>session_context</code>, which reads the parent session on demand:</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>no arguments</td>
+<td>how many messages there are, everything the user asked, and the latest 8 messages</td>
+</tr>
+<tr>
+<td><code>query: "words"</code></td>
+<td>the messages that mention those words</td>
+</tr>
+<tr>
+<td><code>from: 12, count: 5</code></td>
+<td>those messages in full</td>
+</tr>
+</tbody>
+</table>
+<p>So the main agent writes a short brief, and the sub-agent pulls the decisions, file names or errors it needs instead of having them pasted in or guessing. The tool is read-only, and the main agent does not have it. The <code>advisor</code> type still gets the transcript in its prompt as before.</p>
+<h2 id="extensions">Extensions</h2>
+<p>An extension is a folder: <code>~/.karya/extensions/&#x3C;name>/</code> (yours) or <code>&#x3C;folder>/.karya/extensions/&#x3C;name>/</code> (the project’s). There is nothing to install: copy or clone a folder there. It may hold any of:</p>
+<ul>
+<li><code>skills/&#x3C;skill>/SKILL.md</code>: skills.</li>
+<li><code>agents/&#x3C;name>.md</code>: sub-agent types.</li>
+<li><code>commands/&#x3C;name>.md</code>: prompt commands.</li>
+<li><code>karya.json</code>: hooks, in the same format as <code>.karya/karya.json</code>. A project extension’s hooks are folder hooks: they do not run until you <code>/hooks trust</code>, and changing them asks again.</li>
+<li><code>.mcp.json</code>: MCP servers under <code>mcpServers</code>.</li>
+</ul>
+<p>Extensions are the lowest precedence: your own and the project’s definition of the same name wins. Among extensions, yours come before the project’s, then by name. An optional <code>extension.json</code> (<code>{"name","description","version"}</code>) is only shown in the list. An empty file named <code>disabled</code>, or <code>"disabled": true</code> in <code>extension.json</code>, turns the extension off.</p>
+<p><code>/extensions</code> lists each extension, what it holds and any problem. Agents, commands and hooks are read when used (<code>/hooks reload</code> for hooks); a new skill or MCP server needs the folder’s server restarted.</p>
+<h2 id="poisoned-history">Poisoned history</h2>
+<p>Before every send, Karya leaves out tool results with no tool call, tool calls with no result, and (Anthropic) messages before the first user message. The saved history is not edited; the repair is redone on each send and logged once per session. If the provider still answers a 400 that names <code>messages.N</code>, the error says which message and tells you to <code>/rewind</code>.</p>
+<h2 id="permission-modes">Permission modes</h2>
+<p>There are two: <strong>default</strong> (asks) and <strong>bypass</strong> (never asks). Switch with Shift+Tab or <code>--bypass</code>.</p>
+<h2 id="code-mode">Code Mode</h2>
+<p>Off by default. <code>/codemode on</code> or <code>KARYA_CODE_MODE=on</code>. See <code>docs/code-mode.md</code>.</p>
+<h2 id="toolnexus-harnesses-standard-freehand-codemode">ToolNexus Harnesses (<code>standard</code>, <code>freehand</code>, <code>codemode</code>)</h2>
+<p>Karya runs on ToolNexus (<code>v0.32.0</code>) and supports three selectable harness styles for HTTP API providers (ACP/exec providers always keep their own loop):</p>
+<table>
+<thead>
+<tr>
+<th>Harness</th>
+<th>Behavior</th>
+<th>Runtime requirements</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>standard</code> (default)</td>
+<td>Karya’s standard tool loop with tiered tool loading, prompt caching, skills, MCP, and sub-agents.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>freehand</code></td>
+<td>Bash for everything. The model is given two tools, <code>bash</code> and <code>history</code> (it drops its own stale tool output), plus the tools of any MCP server you connected. The prompt is one short paragraph, your rules files, the folder, and where skills and memories are on disk; each request ends with a meter line (context used, cache hit). No sub-agents, threads, skills or memory tools. Permissions, hooks and overflow compaction still apply. In Plan Mode, where bash is blocked, <code>read</code>, <code>grep</code>, <code>glob</code> and the plan tools are added.</td>
+<td><code>bash</code> on <code>PATH</code> (Unix)</td>
+</tr>
+<tr>
+<td><code>codemode</code></td>
+<td>Karya’s own fast in-process <code>clicodemode</code> JS REPL &#x26; Poll engine (no Node/Bun subprocess, static check, auto-fallback, full Karya permission gate and hooks).</td>
+<td>None (embedded)</td>
+</tr>
+</tbody>
+</table>
+<p>Select a harness (highest precedence first):</p>
+<ol>
+<li>Per-session in TUI: <code>/harness standard|freehand|codemode|reset</code> (applies from the next message).</li>
+<li>Headless CLI: <code>karya -p --harness freehand "prompt"</code> or <code>karya ask --harness codemode "prompt"</code>.</li>
+<li>Server flag: <code>karya serve --harness freehand</code>.</li>
+<li>Environment: <code>KARYA_HARNESS=freehand</code>.</li>
+<li>Settings file (<code>~/.karya/settings.json</code> or <code>&#x3C;folder>/.karya/settings.json</code>): <code>{"harness": "freehand"}</code>.</li>
+</ol>
+<p><code>codemode</code> runs in-process and starts no Node or Bun. The old <code>--harness-runtime</code> flag is still accepted so scripts keep starting, and does nothing; <code>KARYA_HARNESS_RUNTIME</code> and the <code>harness_runtime</code> setting are ignored.</p>
+<h2 id="each-folder-has-its-own-server">Each folder has its own server</h2>
+<p>Any client starts the folder’s server (<code>karya serve --dir &#x3C;folder></code>). It keeps running after the UI closes, so a closed client never loses a turn. After editing a config, run <code>/reload</code>, or stop that folder’s server. Never kill a server for a folder where someone else has a UI open.</p>
+<h2 id="installing">Installing</h2>
+<p>Prebuilt binaries for macOS (<code>arm64</code>, <code>amd64</code>), Linux (<code>amd64</code>, <code>arm64</code>), and Windows (<code>amd64</code>) are published on <a href="https://github.com/muthuishere/karya/releases">GitHub Releases</a>. macOS release binaries are ad-hoc codesigned (<code>io.github.muthuishere.karya</code>), not notarized.</p>
+<h3 id="building-and-installing-from-source">Building and installing from source</h3>
+<p>Run every Go command with <code>GOWORK=off</code> (requires Go 1.26+):</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>task check          # vet and tests</span></span>
+<span class="line"><span>task install        # builds bin/karya (signed on macOS) and symlinks ~/.local/bin/karya to it</span></span></code></pre>
+<p>Without <code>task</code>:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>cd term &#x26;&#x26; GOWORK=off go build -o ../bin/karya ./cmd/karya</span></span></code></pre>
+<p>Because <code>~/.local/bin/karya</code> is a symlink, every <code>task install</code> updates the binary you run. A running folder server keeps the old binary until it restarts.</p>
+<h2 id="releasing">Releasing</h2>
+<p>Releases are built locally with goreleaser and published to <a href="https://github.com/muthuishere/karya/releases">GitHub Releases</a>.</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>task release -- 0.1.6       # vet and tests, tag, push main and the tag, goreleaser in a clean worktree, gh release</span></span>
+<span class="line"><span>SKIP_TESTS=1 task release -- 0.1.6</span></span>
+<span class="line"><span>task release:snapshot       # archives into dist/ without tagging</span></span></code></pre>
+<p><code>karya --version</code> prints the tag; a source build prints <code>dev &#x3C;commit></code> (<code>task install</code> on an exact git tag embeds that tag as the version). macOS release binaries (<code>darwin/amd64</code>, <code>darwin/arm64</code>) are ad-hoc codesigned (<code>io.github.muthuishere.karya</code>). A Homebrew tap is planned; use GitHub Releases or build from source in the meantime.</p>
+<table>
+<thead>
+<tr>
+<th>version</th>
+<th>contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v0.1.0</td>
+<td>first release</td>
+</tr>
+<tr>
+<td>v0.1.1</td>
+<td>tool output caps, grep/glob skip <code>.karya/</code>, brace globs, overflow recovery, agy model list</td>
+</tr>
+<tr>
+<td>v0.1.2</td>
+<td>Code Mode (clicodemode v0.8.0, off by default), <code>karya ctl</code>, <code>karya ask</code>, sticky model, <code>--resume-global</code>, model fallback and <code>/retry</code>, clear provider errors, <code>karya providers test</code>, compaction on listed windows, per-model <code>maxOutput</code>/<code>compactAt</code>/<code>params</code></td>
+</tr>
+<tr>
+<td>v0.1.3</td>
+<td><code>/rewind</code> (and <code>karya rewind</code>), poisoned-history guard and Anthropic compaction 400 fix, <code>updatedPrompt</code> and <code>StopFailure</code> hooks, Code Mode and version in the footer, inline images and per-model params work</td>
+</tr>
+<tr>
+<td>v0.1.4</td>
+<td>ToolNexus harnesses (<code>standard</code>, <code>freehand</code>, <code>codemode</code>)</td>
+</tr>
+<tr>
+<td>v0.1.5</td>
+<td>sub-agent <code>session_context</code>, file-restoring <code>/rewind</code>, <code>/compact</code>, <code>/export</code>, <code>@</code>-file mentions, extensions, fail-closed permission prompts</td>
+</tr>
+<tr>
+<td>v0.1.6</td>
+<td>signed macOS releases, default model context windows, configurable token pricing in <code>~/.karya/prices.json</code> &#x26; <code>/usage</code> ledger, <code>@</code>-mention &#x26; TUI polish</td>
+</tr>
+</tbody>
+</table>
+<h2 id="tests-that-flake">Tests that flake</h2>
+<p><code>core/cli/serve TestE2E</code> and a few spawn tests sometimes fail under load, because the first server spawn is slow. Rerun them alone.</p> <p class="src-link">Generated from <a href="https://github.com/muthuishere/karya/blob/main/docs/usage.md">docs/usage.md</a> in the Karya repository. Edit it there.</p> </article> </div>  </main> <footer class="site-footer"> <div class="container footer-grid"> <div> <div class="brand small"><img src="/karya/favicon.svg" alt="" width="22" height="22"><span>Karya</span></div> <p class="muted">A coding agent runtime in one Go binary. MIT licensed.</p> <p class="muted">&copy; 2026 <a href="https://github.com/muthuishere">muthuishere</a></p> </div> <div> <h4>Product</h4> <a href="/karya/harnesses/">Harnesses</a> <a href="/karya/features/">Features</a> <a href="/karya/install/">Install</a> </div> <div> <h4>Learn</h4> <a href="/karya/docs/">Docs</a> <a href="/karya/docs/usage/">Using Karya</a> <a href="/karya/blog/">Blog</a> </div> <div> <h4>Project</h4> <a href="https://github.com/muthuishere/karya">Source on GitHub</a> <a href="https://github.com/muthuishere/karya/releases">Releases</a> <a href="https://github.com/muthuishere/karya/issues">Issues</a> <a href="https://github.com/muthuishere/karya/blob/main/LICENSE">License (MIT)</a> </div> </div> </footer> <script>(()=>{var l=(n,t)=>{let i=async()=>{await(await n())()},e=typeof t.value=="object"?t.value:void 0,s={timeout:e==null?void 0:e.timeout};"requestIdleCallback"in window?window.requestIdleCallback(i,s):setTimeout(i,s.timeout||200)};(self.Astro||(self.Astro={})).idle=l;window.dispatchEvent(new Event("astro:idle"));})();</script><astro-island uid="Z1h70dL" prefix="r3" component-url="/karya/_astro/CopyCode.DftT3sRq.js" component-export="default" renderer-url="/karya/_astro/client.C5RI7xnT.js" props="{}" ssr client="idle" opts="{&quot;name&quot;:&quot;CopyCode&quot;,&quot;value&quot;:true}"></astro-island> </body></html>

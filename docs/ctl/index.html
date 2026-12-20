@@ -1,0 +1,260 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>karya ctl: drive a running terminal UI · Karya</title><meta name="description" content="Drive a running terminal UI from scripts and tests."><link rel="canonical" href="https://muthuishere.github.io/karya/docs/ctl/"><link rel="icon" type="image/svg+xml" href="/karya/favicon.svg"><meta property="og:title" content="karya ctl: drive a running terminal UI · Karya"><meta property="og:description" content="Drive a running terminal UI from scripts and tests."><meta property="og:type" content="website"><meta property="og:url" content="https://muthuishere.github.io/karya/docs/ctl/"><meta name="author" content="muthuishere"><script>
+      (function () {
+        try {
+          var t = localStorage.getItem('karya-theme');
+          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          document.documentElement.dataset.theme = t;
+        } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+      })();
+    </script><link rel="stylesheet" href="/karya/_astro/_slug_.B8_qcqUE.css"></head> <body> <a class="skip" href="#main">Skip to content</a> <header class="site-header"> <div class="container header-row"> <a class="brand" href="/karya/" aria-label="Karya home"> <img src="/karya/favicon.svg" alt="" width="28" height="28"> <span>Karya</span> <span class="badge">v0.1.7</span> </a> <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation"> <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label> <nav class="site-nav" aria-label="Main"> <a href="/karya/harnesses/" class>Harnesses</a><a href="/karya/features/" class>Features</a><a href="/karya/install/" class>Install</a><a href="/karya/docs/" class="active">Docs</a><a href="/karya/blog/" class>Blog</a> <a href="https://github.com/muthuishere/karya" class="nav-gh" rel="noopener">GitHub</a> <style>astro-island,astro-slot,astro-static-slot{display:contents}</style><script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).load=e;window.dispatchEvent(new Event("astro:load"));})();</script><script>(()=>{var A=Object.defineProperty;var g=(i,o,a)=>o in i?A(i,o,{enumerable:!0,configurable:!0,writable:!0,value:a}):i[o]=a;var d=(i,o,a)=>g(i,typeof o!="symbol"?o+"":o,a);{let i={0:t=>m(t),1:t=>a(t),2:t=>new RegExp(t),3:t=>new Date(t),4:t=>new Map(a(t)),5:t=>new Set(a(t)),6:t=>BigInt(t),7:t=>new URL(t),8:t=>new Uint8Array(t),9:t=>new Uint16Array(t),10:t=>new Uint32Array(t),11:t=>1/0*t},o=t=>{let[l,e]=t;return l in i?i[l](e):void 0},a=t=>t.map(o),m=t=>typeof t!="object"||t===null?t:Object.fromEntries(Object.entries(t).map(([l,e])=>[l,o(e)]));class y extends HTMLElement{constructor(){super(...arguments);d(this,"Component");d(this,"hydrator");d(this,"hydrate",async()=>{var b;if(!this.hydrator||!this.isConnected)return;let e=(b=this.parentElement)==null?void 0:b.closest("astro-island[ssr]");if(e){e.addEventListener("astro:hydrate",this.hydrate,{once:!0});return}let c=this.querySelectorAll("astro-slot"),n={},h=this.querySelectorAll("template[data-astro-template]");for(let r of h){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("data-astro-template")||"default"]=r.innerHTML,r.remove())}for(let r of c){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("name")||"default"]=r.innerHTML)}let p;try{p=this.hasAttribute("props")?m(JSON.parse(this.getAttribute("props"))):{}}catch(r){let s=this.getAttribute("component-url")||"<unknown>",v=this.getAttribute("component-export");throw v&&(s+=` (export ${v})`),console.error(`[hydrate] Error parsing props for component ${s}`,this.getAttribute("props"),r),r}let u;await this.hydrator(this)(this.Component,p,n,{client:this.getAttribute("client")}),this.removeAttribute("ssr"),this.dispatchEvent(new CustomEvent("astro:hydrate"))});d(this,"unmount",()=>{this.isConnected||this.dispatchEvent(new CustomEvent("astro:unmount"))})}disconnectedCallback(){document.removeEventListener("astro:after-swap",this.unmount),document.addEventListener("astro:after-swap",this.unmount,{once:!0})}connectedCallback(){if(!this.hasAttribute("await-children")||document.readyState==="interactive"||document.readyState==="complete")this.childrenConnectedCallback();else{let e=()=>{document.removeEventListener("DOMContentLoaded",e),c.disconnect(),this.childrenConnectedCallback()},c=new MutationObserver(()=>{var n;((n=this.lastChild)==null?void 0:n.nodeType)===Node.COMMENT_NODE&&this.lastChild.nodeValue==="astro:end"&&(this.lastChild.remove(),e())});c.observe(this,{childList:!0}),document.addEventListener("DOMContentLoaded",e)}}async childrenConnectedCallback(){let e=this.getAttribute("before-hydration-url");e&&await import(e),this.start()}async start(){let e=JSON.parse(this.getAttribute("opts")),c=this.getAttribute("client");if(Astro[c]===void 0){window.addEventListener(`astro:${c}`,()=>this.start(),{once:!0});return}try{await Astro[c](async()=>{let n=this.getAttribute("renderer-url"),[h,{default:p}]=await Promise.all([import(this.getAttribute("component-url")),n?import(n):()=>()=>{}]),u=this.getAttribute("component-export")||"default";if(!u.includes("."))this.Component=h[u];else{this.Component=h;for(let f of u.split("."))this.Component=this.Component[f]}return this.hydrator=p,this.hydrate},e,this)}catch(n){console.error(`[astro-island] Error hydrating ${this.getAttribute("component-url")}`,n)}}attributeChangedCallback(){this.hydrate()}}d(y,"observedAttributes",["props"]),customElements.get("astro-island")||customElements.define("astro-island",y)}})();</script><astro-island uid="ZbnYmk" prefix="r2" component-url="/karya/_astro/ThemeToggle.CXwG70lJ.js" component-export="default" renderer-url="/karya/_astro/client.C5RI7xnT.js" props="{}" ssr client="load" opts="{&quot;name&quot;:&quot;ThemeToggle&quot;,&quot;value&quot;:true}" await-children><button type="button" class="theme-toggle" aria-label="Switch to light theme" title="Toggle theme"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"></circle><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path></g></svg></button><!--astro:end--></astro-island> </nav> </div> </header> <main id="main" class="main">  <div class="container page"> <aside class="side"> <div class="group"> <h4>Docs</h4> <a href="/karya/docs/usage/" class>Using Karya</a><a href="/karya/docs/code-mode/" class>Code Mode</a><a href="/karya/docs/ctl/" class="active">karya ctl: drive a running terminal UI</a><a href="/karya/docs/exec-provider/" class>Exec providers: bring your own adapter</a><a href="/karya/docs/wire-protocol/" class>Karya wire protocol, v1</a> </div> <div class="group"> <h4>On this page</h4> <a href="#how-it-connects" class>How it connects</a><a href="#choosing-the-ui" class>Choosing the UI</a><a href="#commands" class>Commands</a><a href="#coverage" class>Coverage</a><a href="#example-a-bash-e2e-script" class>Example: a bash e2e script</a> </div> </aside> <article class="prose"> <div class="eyebrow">Docs</div> <h1 style="margin-top:0">karya ctl: drive a running terminal UI</h1> <p class="lead">Drive a running terminal UI from scripts and tests.</p> <p><code>karya ctl</code> lets a script or another agent work a running interactive Karya
+UI the way a person would: type, press keys, pick from menus, answer
+permission prompts, and read the screen. It is meant for end-to-end tests
+and for agents that steer Karya.</p>
+<p>Every action is a real UI message (a key press) sent through the UI’s event loop
+(key presses, then a barrier), so the screen shows exactly what automation
+did, and menus, pickers and prompts react as they do to a person.</p>
+<h2 id="how-it-connects">How it connects</h2>
+<ul>
+<li>Each interactive UI opens a unix socket <code>~/.karya/run/ui-&#x3C;pid>.sock</code>
+(directory 0700, socket 0600) and writes <code>ui-&#x3C;pid>.json</code> beside it:
+pid, folder, session id, session name, start time. Both are removed on
+exit. An entry whose socket does not answer is skipped, and deleted once
+its process is gone.</li>
+<li>There is no TCP listener. <code>KARYA_CTL=off</code> starts the UI without a socket.</li>
+<li>Windows uses the same AF_UNIX socket (Windows 10 1803 and later), not a
+named pipe.</li>
+<li>Protocol: newline-delimited JSON. Request
+<code>{"cmd":"type","arg":"hello"}</code>, response <code>{"ok":true,"data":...}</code> or
+<code>{"ok":false,"error":"..."}</code>. Commands: <code>type send key menu select answer read status session commands queue</code>.</li>
+</ul>
+<h2 id="choosing-the-ui">Choosing the UI</h2>
+<p>In order: <code>--pid N</code>, then <code>--session NAME|ID</code> (a session id or name, or a
+unique prefix of either; an exact match wins), then <code>--dir PATH</code>, then the
+only UI whose folder is the current directory. If none or several match,
+ctl exits 2 and lists the candidates. Flags can come before or after the
+command. Put <code>--</code> before text that starts with <code>-</code>.</p>
+<h2 id="commands">Commands</h2>
+<table>
+<thead>
+<tr>
+<th>command</th>
+<th>does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>list [--json]</code></td>
+<td>running UIs: pid, folder, session name and id, state, model</td>
+</tr>
+<tr>
+<td><code>status [--json]</code></td>
+<td>state (idle, working, asking, error), activity (streaming, thinking, or the running tool), running tools and sub-agents, queued prompts, turn elapsed time, token and context usage, model, mode, session name and id</td>
+</tr>
+<tr>
+<td><code>commands [--json]</code></td>
+<td>the slash commands this UI accepts, with their arguments</td>
+</tr>
+<tr>
+<td><code>type TEXT</code></td>
+<td>types into the input box, one key per character</td>
+</tr>
+<tr>
+<td><code>send [--queue] TEXT</code></td>
+<td>types and presses enter. Slash commands work. While a turn runs, the server queues the prompt as it does for a person; <code>--queue</code> refuses when idle</td>
+</tr>
+<tr>
+<td><code>key NAME...</code></td>
+<td>presses keys: <code>enter esc tab shift+tab up down left right pgup pgdown home end backspace ctrl+c ctrl+p ctrl+a shift+enter</code>, single characters</td>
+</tr>
+<tr>
+<td><code>menu [--json]</code></td>
+<td>the open surface, its items and the selected index</td>
+</tr>
+<tr>
+<td><code>select TEXT|INDEX</code></td>
+<td>arrows to an item of the open menu or prompt, then enter</td>
+</tr>
+<tr>
+<td><code>approve [--always]</code> / <code>deny</code></td>
+<td>answers the pending permission prompt</td>
+</tr>
+<tr>
+<td><code>read [--json] [--lines N]</code></td>
+<td>the screen as plain text (no ANSI), then the status fields, the input box, the open surface (<code>surface</code>: kind, title, items, selected) and the last assistant message</td>
+</tr>
+<tr>
+<td><code>wait COND [--timeout 120s]</code></td>
+<td>COND is <code>idle</code>, <code>working</code>, <code>asking</code>, <code>error</code>, <code>menu</code> (open and loaded), <code>queue-empty</code> or <code>text:SUBSTRING</code>. Exit 0 when met, 3 on timeout</td>
+</tr>
+<tr>
+<td><code>session [--json]</code></td>
+<td>the session’s user and assistant messages</td>
+</tr>
+<tr>
+<td><code>queue list|clear</code></td>
+<td>prompts waiting behind the turn (<code>clear</code> is not supported yet: the server has no message to drop them)</td>
+</tr>
+</tbody>
+</table>
+<p>Exit codes: 0 ok, 1 the UI refused or could not be reached, 2 bad usage or
+no single target, 3 wait timed out.</p>
+<h2 id="coverage">Coverage</h2>
+<p><code>menu</code> and <code>read --json</code> describe surfaces generically. Every picker is one
+type, so a new picker is covered without a new ctl command.</p>
+<table>
+<thead>
+<tr>
+<th>surface</th>
+<th>how to drive it</th>
+<th>test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>input box</td>
+<td><code>type</code>, <code>key backspace</code>, <code>read</code> (<code>input</code>)</td>
+<td>e2e TestCtlDrivesTUI</td>
+</tr>
+<tr>
+<td>prompt and reply</td>
+<td><code>send</code>, <code>wait idle</code>, <code>read</code> (<code>last_assistant</code>), <code>session</code></td>
+<td>e2e</td>
+</tr>
+<tr>
+<td>slash dropdown</td>
+<td><code>type /th</code>, <code>menu</code> (kind <code>slash</code>), <code>select /theme</code></td>
+<td>ui TestCtlTypeMenuSelectAnswer</td>
+</tr>
+<tr>
+<td>@file dropdown</td>
+<td><code>type @ma</code>, <code>menu</code> (kind <code>mention</code>), <code>key enter</code> or <code>select @main.go</code></td>
+<td>e2e TestMentionMenuInsertsFile</td>
+</tr>
+<tr>
+<td>slash commands</td>
+<td><code>commands</code>, <code>send /name x</code>, <code>send /clear skip</code>, output read with <code>read</code></td>
+<td>e2e (commands)</td>
+</tr>
+<tr>
+<td>model picker (<code>/models</code>, <code>/model</code>)</td>
+<td><code>send /models</code>, <code>wait menu</code>, <code>menu</code>, <code>select m1</code></td>
+<td>e2e</td>
+</tr>
+<tr>
+<td>providers (<code>/provider</code>)</td>
+<td><code>send /provider</code>, <code>menu</code>, <code>select</code></td>
+<td>e2e picker walk</td>
+</tr>
+<tr>
+<td>themes (<code>/theme</code>, live preview)</td>
+<td><code>send /theme</code>, <code>select</code> or <code>key esc</code></td>
+<td>e2e picker walk</td>
+</tr>
+<tr>
+<td>usage (<code>/usage</code>, tabs)</td>
+<td><code>send /usage</code>, <code>key tab</code> (menu <code>tab</code>)</td>
+<td>e2e picker walk</td>
+</tr>
+<tr>
+<td>context, skills, MCP, tools (<code>/context /skills /mcp /tools</code>)</td>
+<td><code>send</code>, <code>menu</code> (tabs)</td>
+<td>e2e picker walk</td>
+</tr>
+<tr>
+<td>command palette (<code>ctrl+p</code>)</td>
+<td><code>key ctrl+p</code>, <code>select</code></td>
+<td>e2e picker walk</td>
+</tr>
+<tr>
+<td>sub-agents (<code>ctrl+a</code>, full-screen view)</td>
+<td><code>key ctrl+a</code>, <code>select</code>; the view is menu kind <code>agent</code>, <code>key esc</code> returns</td>
+<td>not covered by a test (needs a sub-agent run)</td>
+</tr>
+<tr>
+<td>permission prompt</td>
+<td><code>wait asking</code>, <code>menu</code> (kind <code>prompt</code>), <code>approve [--always]</code>, <code>deny</code>, <code>select</code></td>
+<td>e2e (approve, deny), ui (always)</td>
+</tr>
+<tr>
+<td>question or hook ask</td>
+<td>same as the permission prompt; <code>type</code> an answer then <code>key enter</code> for free text</td>
+<td>ui</td>
+</tr>
+<tr>
+<td>mode (default or bypass)</td>
+<td><code>key shift+tab</code>, <code>status</code> (<code>mode</code>)</td>
+<td>e2e</td>
+</tr>
+<tr>
+<td>scroll and transcript</td>
+<td><code>key pgup pgdown ctrl+end</code></td>
+<td>not covered by a test</td>
+</tr>
+<tr>
+<td>sessions and resume</td>
+<td><code>send /sessions</code>, <code>read</code>; <code>send /resume ID</code></td>
+<td>not covered by a test</td>
+</tr>
+<tr>
+<td>queued input</td>
+<td><code>send --queue</code>, <code>queue list</code>, <code>wait queue-empty</code></td>
+<td>e2e</td>
+</tr>
+<tr>
+<td>rename and new session</td>
+<td><code>send /name x</code>, <code>send /clear skip</code>; <code>list</code> and <code>--session</code> follow</td>
+<td>e2e</td>
+</tr>
+<tr>
+<td><code>/connect</code>, external editor</td>
+<td>hand the terminal to another program: not reachable through ctl</td>
+<td>none</td>
+</tr>
+<tr>
+<td>mouse click, wheel, selection; clipboard paste</td>
+<td>not reachable (keys only); history recall works with <code>key up</code></td>
+<td>none</td>
+</tr>
+<tr>
+<td>worktree exit prompt (<code>--worktree</code>)</td>
+<td>runs after the UI and its socket close: not reachable</td>
+<td>none</td>
+</tr>
+<tr>
+<td>cancel and quit</td>
+<td><code>key esc</code> cancels a turn; <code>key ctrl+c</code> or <code>send /quit</code> exits</td>
+<td>e2e (quit removes the socket)</td>
+</tr>
+</tbody>
+</table>
+<p>Not reported: a <code>compacting</code> state, code mode on or off, and background
+jobs. The server sends the UI no signal for any of them (only a
+“context compacted” note afterwards), and this build has no <code>/codemode</code>
+command.</p>
+<h2 id="example-a-bash-e2e-script">Example: a bash e2e script</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D">#!/usr/bin/env bash</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">set</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -euo</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> pipefail</span></span>
+<span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">dir</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">$(</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">mktemp</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">) &#x26;&#x26; </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">cd</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> "</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">$dir</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"></span>
+<span class="line"><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D"># a UI in a tmux window (any terminal works; ctl needs no tmux)</span></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> new-session</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -s</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> karya-e2e</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> "karya -n e2e"</span></span>
+<span class="line"><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">until</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0"> karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> list</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> --json</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583"> |</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0"> grep</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -q</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> "</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">$dir</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">; </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">do</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0"> sleep</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> 0.2</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">; </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">done</span></span>
+<span class="line"></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> send</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> "write hello.txt with the word hi"</span></span>
+<span class="line"><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">if</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0"> karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> wait</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> asking</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> --timeout</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> 60s</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">; </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">then</span></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">  karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> menu</span></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">  karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> approve</span></span>
+<span class="line"><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">fi</span></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> wait</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> idle</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> --timeout</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> 120s</span></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> read</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> --json</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583"> |</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0"> jq</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -r</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> .last_assistant</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">test</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -f</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> hello.txt</span></span>
+<span class="line"></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> send</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> /models</span></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> wait</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> menu</span></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> select</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> 0</span></span>
+<span class="line"></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> type</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> "draft"</span></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> read</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> --json</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583"> |</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0"> jq</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -e</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> '.input == "draft"'</span></span>
+<span class="line"></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">karya</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctl</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> --session</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> e2e</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> key</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> ctrl+c</span></span>
+<span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> kill-session</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> karya-e2e</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583"> 2></span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">/dev/null</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583"> ||</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> true</span></span></code></pre> <p class="src-link">Generated from <a href="https://github.com/muthuishere/karya/blob/main/docs/ctl.md">docs/ctl.md</a> in the Karya repository. Edit it there.</p> </article> </div>  </main> <footer class="site-footer"> <div class="container footer-grid"> <div> <div class="brand small"><img src="/karya/favicon.svg" alt="" width="22" height="22"><span>Karya</span></div> <p class="muted">A coding agent runtime in one Go binary. MIT licensed.</p> <p class="muted">&copy; 2026 <a href="https://github.com/muthuishere">muthuishere</a></p> </div> <div> <h4>Product</h4> <a href="/karya/harnesses/">Harnesses</a> <a href="/karya/features/">Features</a> <a href="/karya/install/">Install</a> </div> <div> <h4>Learn</h4> <a href="/karya/docs/">Docs</a> <a href="/karya/docs/usage/">Using Karya</a> <a href="/karya/blog/">Blog</a> </div> <div> <h4>Project</h4> <a href="https://github.com/muthuishere/karya">Source on GitHub</a> <a href="https://github.com/muthuishere/karya/releases">Releases</a> <a href="https://github.com/muthuishere/karya/issues">Issues</a> <a href="https://github.com/muthuishere/karya/blob/main/LICENSE">License (MIT)</a> </div> </div> </footer> <script>(()=>{var l=(n,t)=>{let i=async()=>{await(await n())()},e=typeof t.value=="object"?t.value:void 0,s={timeout:e==null?void 0:e.timeout};"requestIdleCallback"in window?window.requestIdleCallback(i,s):setTimeout(i,s.timeout||200)};(self.Astro||(self.Astro={})).idle=l;window.dispatchEvent(new Event("astro:idle"));})();</script><astro-island uid="Z1h70dL" prefix="r3" component-url="/karya/_astro/CopyCode.DftT3sRq.js" component-export="default" renderer-url="/karya/_astro/client.C5RI7xnT.js" props="{}" ssr client="idle" opts="{&quot;name&quot;:&quot;CopyCode&quot;,&quot;value&quot;:true}"></astro-island> </body></html>

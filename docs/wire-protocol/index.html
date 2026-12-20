@@ -1,0 +1,274 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Karya wire protocol, v1 · Karya</title><meta name="description" content="The NDJSON protocol between the per-folder server and its clients."><link rel="canonical" href="https://muthuishere.github.io/karya/docs/wire-protocol/"><link rel="icon" type="image/svg+xml" href="/karya/favicon.svg"><meta property="og:title" content="Karya wire protocol, v1 · Karya"><meta property="og:description" content="The NDJSON protocol between the per-folder server and its clients."><meta property="og:type" content="website"><meta property="og:url" content="https://muthuishere.github.io/karya/docs/wire-protocol/"><meta name="author" content="muthuishere"><script>
+      (function () {
+        try {
+          var t = localStorage.getItem('karya-theme');
+          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          document.documentElement.dataset.theme = t;
+        } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+      })();
+    </script><link rel="stylesheet" href="/karya/_astro/_slug_.B8_qcqUE.css"></head> <body> <a class="skip" href="#main">Skip to content</a> <header class="site-header"> <div class="container header-row"> <a class="brand" href="/karya/" aria-label="Karya home"> <img src="/karya/favicon.svg" alt="" width="28" height="28"> <span>Karya</span> <span class="badge">v0.1.7</span> </a> <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation"> <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label> <nav class="site-nav" aria-label="Main"> <a href="/karya/harnesses/" class>Harnesses</a><a href="/karya/features/" class>Features</a><a href="/karya/install/" class>Install</a><a href="/karya/docs/" class="active">Docs</a><a href="/karya/blog/" class>Blog</a> <a href="https://github.com/muthuishere/karya" class="nav-gh" rel="noopener">GitHub</a> <style>astro-island,astro-slot,astro-static-slot{display:contents}</style><script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).load=e;window.dispatchEvent(new Event("astro:load"));})();</script><script>(()=>{var A=Object.defineProperty;var g=(i,o,a)=>o in i?A(i,o,{enumerable:!0,configurable:!0,writable:!0,value:a}):i[o]=a;var d=(i,o,a)=>g(i,typeof o!="symbol"?o+"":o,a);{let i={0:t=>m(t),1:t=>a(t),2:t=>new RegExp(t),3:t=>new Date(t),4:t=>new Map(a(t)),5:t=>new Set(a(t)),6:t=>BigInt(t),7:t=>new URL(t),8:t=>new Uint8Array(t),9:t=>new Uint16Array(t),10:t=>new Uint32Array(t),11:t=>1/0*t},o=t=>{let[l,e]=t;return l in i?i[l](e):void 0},a=t=>t.map(o),m=t=>typeof t!="object"||t===null?t:Object.fromEntries(Object.entries(t).map(([l,e])=>[l,o(e)]));class y extends HTMLElement{constructor(){super(...arguments);d(this,"Component");d(this,"hydrator");d(this,"hydrate",async()=>{var b;if(!this.hydrator||!this.isConnected)return;let e=(b=this.parentElement)==null?void 0:b.closest("astro-island[ssr]");if(e){e.addEventListener("astro:hydrate",this.hydrate,{once:!0});return}let c=this.querySelectorAll("astro-slot"),n={},h=this.querySelectorAll("template[data-astro-template]");for(let r of h){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("data-astro-template")||"default"]=r.innerHTML,r.remove())}for(let r of c){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("name")||"default"]=r.innerHTML)}let p;try{p=this.hasAttribute("props")?m(JSON.parse(this.getAttribute("props"))):{}}catch(r){let s=this.getAttribute("component-url")||"<unknown>",v=this.getAttribute("component-export");throw v&&(s+=` (export ${v})`),console.error(`[hydrate] Error parsing props for component ${s}`,this.getAttribute("props"),r),r}let u;await this.hydrator(this)(this.Component,p,n,{client:this.getAttribute("client")}),this.removeAttribute("ssr"),this.dispatchEvent(new CustomEvent("astro:hydrate"))});d(this,"unmount",()=>{this.isConnected||this.dispatchEvent(new CustomEvent("astro:unmount"))})}disconnectedCallback(){document.removeEventListener("astro:after-swap",this.unmount),document.addEventListener("astro:after-swap",this.unmount,{once:!0})}connectedCallback(){if(!this.hasAttribute("await-children")||document.readyState==="interactive"||document.readyState==="complete")this.childrenConnectedCallback();else{let e=()=>{document.removeEventListener("DOMContentLoaded",e),c.disconnect(),this.childrenConnectedCallback()},c=new MutationObserver(()=>{var n;((n=this.lastChild)==null?void 0:n.nodeType)===Node.COMMENT_NODE&&this.lastChild.nodeValue==="astro:end"&&(this.lastChild.remove(),e())});c.observe(this,{childList:!0}),document.addEventListener("DOMContentLoaded",e)}}async childrenConnectedCallback(){let e=this.getAttribute("before-hydration-url");e&&await import(e),this.start()}async start(){let e=JSON.parse(this.getAttribute("opts")),c=this.getAttribute("client");if(Astro[c]===void 0){window.addEventListener(`astro:${c}`,()=>this.start(),{once:!0});return}try{await Astro[c](async()=>{let n=this.getAttribute("renderer-url"),[h,{default:p}]=await Promise.all([import(this.getAttribute("component-url")),n?import(n):()=>()=>{}]),u=this.getAttribute("component-export")||"default";if(!u.includes("."))this.Component=h[u];else{this.Component=h;for(let f of u.split("."))this.Component=this.Component[f]}return this.hydrator=p,this.hydrate},e,this)}catch(n){console.error(`[astro-island] Error hydrating ${this.getAttribute("component-url")}`,n)}}attributeChangedCallback(){this.hydrate()}}d(y,"observedAttributes",["props"]),customElements.get("astro-island")||customElements.define("astro-island",y)}})();</script><astro-island uid="ZbnYmk" prefix="r2" component-url="/karya/_astro/ThemeToggle.CXwG70lJ.js" component-export="default" renderer-url="/karya/_astro/client.C5RI7xnT.js" props="{}" ssr client="load" opts="{&quot;name&quot;:&quot;ThemeToggle&quot;,&quot;value&quot;:true}" await-children><button type="button" class="theme-toggle" aria-label="Switch to light theme" title="Toggle theme"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"></circle><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path></g></svg></button><!--astro:end--></astro-island> </nav> </div> </header> <main id="main" class="main">  <div class="container page"> <aside class="side"> <div class="group"> <h4>Docs</h4> <a href="/karya/docs/usage/" class>Using Karya</a><a href="/karya/docs/code-mode/" class>Code Mode</a><a href="/karya/docs/ctl/" class>karya ctl: drive a running terminal UI</a><a href="/karya/docs/exec-provider/" class>Exec providers: bring your own adapter</a><a href="/karya/docs/wire-protocol/" class="active">Karya wire protocol, v1</a> </div> <div class="group"> <h4>On this page</h4> <a href="#transport" class>Transport</a><a href="#envelope" class>Envelope</a><a href="#server-to-client" class="sub">Server to client</a><a href="#client-to-server" class="sub">Client to server</a><a href="#user-commands-slash-commands" class>User commands (slash commands)</a><a href="#permissions" class>Permissions</a><a href="#decoder-behaviour-wiredecoder" class>Decoder behaviour (wire.Decoder)</a><a href="#writer-rules" class>Writer rules</a><a href="#discovery-coreportfile-coreclient" class>Discovery (core/portfile, core/client)</a><a href="#karya-p" class>karya-p</a><a href="#deviation-from-the-plan-of-record-rejections-owner-ruling-pending" class>Deviation from the plan of record: rejections (owner ruling pending)</a> </div> </aside> <article class="prose"> <div class="eyebrow">Docs</div> <h1 style="margin-top:0">Karya wire protocol, v1</h1> <p class="lead">The NDJSON protocol between the per-folder server and its clients.</p> <p>Canonical code: <code>core/wire</code> (stdlib only). Server, <code>karya-p</code> and the terminal all use it.</p>
+<h2 id="transport">Transport</h2>
+<ul>
+<li>TCP on <code>127.0.0.1</code>, one free port per working directory. Loopback limits who can reach the port over the network. It does not authenticate local users. The token in the port file does that (see Discovery).</li>
+<li>NDJSON: one UTF-8 JSON object per line, ended by <code>\n</code>. A trailing <code>\r</code> is accepted. Blank lines are skipped.</li>
+<li><code>encoding/json</code> escapes <code>\n</code> inside strings, so the only raw newline in a frame is the one that ends it. HTML escaping is off.</li>
+<li><strong>Max frame: 8 MiB</strong> (<code>wire.MaxFrame</code>), not counting the newline. A 1 MiB payload made entirely of control bytes escapes to about 6 MiB, so this covers the worst case plus the envelope.</li>
+<li>One TCP read can hold part of a frame or several frames, and one write can be short. The decoder buffers across reads, and the encoder keeps writing until the whole frame is sent (tested with 1-byte reads and 3-byte writes).</li>
+</ul>
+<h2 id="envelope">Envelope</h2>
+<p>Every frame:</p>
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>v</code></td>
+<td>int</td>
+<td>protocol version, <code>1</code>. Any other value is a recoverable <code>version</code> decode error; the server closes that connection.</td>
+</tr>
+<tr>
+<td><code>kind</code></td>
+<td>string</td>
+<td>see below. Required.</td>
+</tr>
+<tr>
+<td><code>session</code></td>
+<td>string</td>
+<td>session id, assigned by the server.</td>
+</tr>
+<tr>
+<td><code>turn</code></td>
+<td>int</td>
+<td>turn number within the session, assigned by the server.</td>
+</tr>
+<tr>
+<td><code>seq</code></td>
+<td>uint</td>
+<td><strong>Server events:</strong> strictly increasing per session, and it keeps counting across reconnects, so a client can drop replays (<code>wire.SeqTracker</code>). <strong>Client frames:</strong> increasing per connection. <code>0</code> means unset.</td>
+</tr>
+<tr>
+<td><code>token</code></td>
+<td>string</td>
+<td>client frames only: the attach token from the port file. Secret, never logged.</td>
+</tr>
+</tbody>
+</table>
+<p>Each kind uses some of the remaining fields. Empty fields are left out.</p>
+<h3 id="server-to-client">Server to client</h3>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>fields</th>
+<th>notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text</code></td>
+<td><code>text</code></td>
+<td>Streamed delta. Append it, do not replace.</td>
+</tr>
+<tr>
+<td><code>tool_call</code></td>
+<td><code>id</code>, <code>tool</code>, <code>args</code> (raw JSON), <code>parent?</code></td>
+<td><code>id</code> is stable for the whole call. <code>parent</code> is set on a sub-agent’s calls: the id of the <code>task</code> call it runs under (results carry it too).</td>
+</tr>
+<tr>
+<td><code>tool_result</code></td>
+<td><code>id</code>, <code>tool</code>, <code>output</code>, <code>is_error</code>, <code>patch?</code></td>
+<td><code>patch</code> is a unified diff, sent only for <code>edit</code> and <code>apply_patch</code>.</td>
+</tr>
+<tr>
+<td><code>ask</code></td>
+<td><code>id</code>, <code>question</code>, <code>options?</code></td>
+<td><code>id</code> is stable. While it is pending, the turn waits.</td>
+</tr>
+<tr>
+<td><code>todo</code></td>
+<td><code>todos[] {text,status}</code></td>
+<td>The full list every time. <code>status</code> is <code>pending</code>, <code>in_progress</code> or <code>done</code>.</td>
+</tr>
+<tr>
+<td><code>usage</code></td>
+<td><code>usage {input_tokens,output_tokens,cache_read,cache_write,context_tokens,context_window,model}</code></td>
+<td>Only what the provider reported. Missing numbers are omitted, never estimated. <code>input_tokens</code>/<code>output_tokens</code>/<code>cache_*</code> sum every model call of the turn (OpenAI-style input includes cached tokens; Anthropic-style excludes them). <code>context_tokens</code> is the newest call’s prompt size alone, already style-normalized: use it, not <code>input_tokens</code>, for “how full is the context”. <code>context_window</code> is the model’s window only when Karya knows it (provider config <code>context</code>, else <code>KARYA_CONTEXT_WINDOW</code>, else the cached model list, which is shown only and does not move compaction); omitted when unknown, never a default.</td>
+</tr>
+<tr>
+<td><code>compacted</code></td>
+<td><code>summary?</code>, <code>tokens_before</code>, <code>tokens_after</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>queued</code></td>
+<td><code>turn</code>, <code>reply_to</code>, <code>position</code>, <code>text</code> (the prompt)</td>
+<td>A submit accepted while a turn runs. It gets its turn number now and runs after the active turn and anything queued before it, as its own turn with its own events and <code>done</code>. Sent to every watcher; <code>reply_to</code> marks the submitter’s. It is not the live turn: clients keep answering asks for the running one. <code>position: 0</code> and no <code>reply_to</code> = a turn the server started itself (a watch fired, or a message arrived from another agent); it runs now.</td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td><code>state</code> (<code>working</code>, <code>input_needed</code>, <code>idle</code>), <code>turn</code></td>
+<td>What the session is doing, sent on every change. <code>working</code>: a turn is running. <code>input_needed</code>: the turn is waiting for an <code>answer</code> (it follows the <code>ask</code>); <code>working</code> again once every open ask is answered. <code>idle</code>: no turn is running and none is queued; it is the last frame before that turn’s <code>done</code>, so a client that stops at <code>done</code> has seen it.</td>
+</tr>
+<tr>
+<td><code>attached</code></td>
+<td><code>session</code>, <code>turn</code> (active turn, or 0), <code>state</code> (as in <code>state</code>), <code>since</code> (latest event seq), <code>reply_to</code>, <code>truncated?</code></td>
+<td>Answers <code>attach</code>, to that client only. Followed at once by the buffered events with <code>seq</code> greater than the attach’s <code>since</code>, then live events. <code>truncated</code> means some of those events were already evicted from the buffer (it keeps the newest 2048 frames / 16 MiB per session, in memory only).</td>
+</tr>
+<tr>
+<td><code>result</code></td>
+<td><code>query</code>, <code>reply_to</code>, <code>output</code>, <code>is_error?</code></td>
+<td>Answers a <code>query</code>, to that client only. No <code>seq</code>: it is not a session event and is never buffered or replayed. <code>output</code> is plain text, already rendered.</td>
+</tr>
+<tr>
+<td><code>done</code></td>
+<td><code>status</code> (<code>ok</code>, <code>error</code>, <code>cancelled</code>, <code>rejected</code>), <code>error?</code>, <code>reply_to?</code></td>
+<td>Ends the turn. Sent after the finished turn has been saved. <code>status:rejected</code> answers a refused submit: it carries <code>reply_to</code> (that submit’s client <code>seq</code>), its own fresh <code>turn</code> when a session is known, and goes to the submitter only. It never ends any other turn.</td>
+</tr>
+</tbody>
+</table>
+<p>Rejection reasons in <code>done{status:rejected}.error</code>: <code>busy</code>, <code>empty prompt</code>, or the session-resolution failure (e.g. <code>unknown session "x"</code>, <code>no session to continue</code>).</p>
+<h3 id="client-to-server">Client to server</h3>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>fields</th>
+<th>notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>submit</code></td>
+<td><code>prompt</code>, <code>mode?</code> (<code>default</code> or <code>bypass</code>; empty = default), and either <code>continue: true</code> (newest transcript) or <code>session: &#x3C;id></code> (resume) or neither (new session)</td>
+<td>The server replies with events that carry the session id and turn. One active turn per session. A submit while a turn runs is queued (<code>queued</code>, up to 8 per session); past that it gets <code>done{status:rejected, error:"busy", reply_to, turn:&#x3C;fresh>}</code>. The active turn keeps running. <code>cancel</code> without a turn stops the active turn and drops the queue (each dropped turn gets <code>done{cancelled}</code>); <code>cancel</code> with a turn stops only that one. A client ends only the turn it started: it matches <code>done</code> on <code>reply_to</code> (its own submit seq) or on its turn, and ignores a rejected <code>done</code> whose <code>reply_to</code> is not its submit.</td>
+</tr>
+<tr>
+<td><code>answer</code></td>
+<td><code>session</code>, <code>turn</code>, <code>id</code> (the ask id), <code>answer</code></td>
+<td>Must match the session, the turn and an ask that is still pending. Otherwise the server logs it and drops it, sending nothing, and the live turn continues; this happens for example after a reconnect or when the ask was already answered or cancelled. For a permission ask (its <code>options</code> are <code>yes</code>, <code>always</code>, <code>no</code>), only <code>yes</code>/<code>y</code> and <code>always</code>/<code>a</code> allow the call. Any other answer refuses it, and text that is not a plain <code>no</code> is passed to the model as what the user said. For any other ask, <code>answer</code> is the answer.</td>
+</tr>
+<tr>
+<td><code>attach</code></td>
+<td><code>session</code> or <code>continue: true</code>, <code>since?</code></td>
+<td>Watch a session without starting a turn. Used on resume and after a reconnect, with <code>since</code> = the last seq the client saw. Without a session or <code>continue</code> it is refused with <code>done{rejected}</code>.</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td><code>query</code>, <code>session?</code>, <code>text?</code> (argument)</td>
+<td>Reads server state; never starts, queues or touches a turn. Names: <code>state</code> (the session’s state as one word), <code>tools</code> (tiers + MCP status), <code>watches</code>, <code>agents</code>, <code>sessions</code> (newest 20), <code>context</code> (last usage vs window, compaction point, tier counts), <code>model</code>, <code>output-style</code> (list; with an argument, switch the session’s style; first output line is <code>output style: &#x3C;name></code>), <code>compact</code> (summarizes the session’s older messages now, with the automatic compaction’s summary call; <code>text</code> is extra instructions on what to keep; answers one line, <code>compacted: N messages → M, about X tokens → Y</code>; refused while a turn runs or when there is nothing to compact), <code>rename</code> (records a session name: the model is told on the next turn), <code>export</code> (writes the session as Markdown to the path in <code>text</code>, relative to the folder, default <code>karya-session-&#x3C;short id>.md</code>; answers <code>exported N messages to &#x3C;path></code>), <code>commands</code> (user commands, see below). An unknown name gets <code>result{is_error}</code>. Used by the terminal’s slash commands.</td>
+</tr>
+<tr>
+<td><code>cancel</code></td>
+<td><code>session?</code>, <code>turn?</code></td>
+<td>Idempotent. It <strong>never approves</strong> a pending ask: the ask is resolved as cancelled. With no session (sent before any event arrived), it targets this connection’s pending submit.</td>
+</tr>
+</tbody>
+</table>
+<p>Closing a connection <strong>detaches</strong>. It never cancels the turn or the session.</p>
+<h2 id="user-commands-slash-commands">User commands (slash commands)</h2>
+<p>Prompt files in <code>~/.karya/commands/**.md</code> and <code>&#x3C;folder>/.karya/commands/**.md</code> (docs/specs/slash-commands.md). The <strong>server</strong> owns them, so every client (terminal, <code>karya-p</code>, <code>karya acp</code>) runs them the same way and no client reads command files:</p>
+<ul>
+<li><strong>List:</strong> <code>query{query:"commands"}</code> answers <code>result.output</code> = JSON <code>{"commands":[{name, type:"prompt", scope:"user"|"project", description, argument_hint?, argument_names?, when_to_use?, allowed_tools?, model?, model_invocable, user_invocable, path}], "problems":[{path, reason}]}</code>. Bodies are never sent. Files are re-read on every query, so there is nothing to reload. On a name in both scopes the user’s command wins and the project one is listed under <code>problems</code>.</li>
+<li><strong>Run:</strong> <code>submit{prompt:"/name args"}</code>. When the first word names a command, the server expands it (<code>$ARGUMENTS</code>, <code>$ARGUMENTS[n]</code>, <code>$1</code>…, <code>$&#x3C;argument-name></code>, <code>\$</code> = <code>$</code>; arguments are appended on a new line when the body uses none) and runs that as the turn’s prompt. The <code>queued</code> frame carries the line as typed, not the expansion. A <code>/word</code> that names no command (or is not a name, like <code>/etc/hosts</code>) is sent unchanged. <strong><code>//name …</code> is the escape</strong> (when <code>name</code> is a valid command name): the model gets <code>/name …</code>, never expanded. Any other line starting with <code>//</code> (a code comment, <code>//host/path</code>) is sent unchanged. Clients send <code>//</code> lines as typed.</li>
+<li><strong>Refusals</strong> (<code>done{status:rejected, error}</code>): the expansion is over 4 000 000 characters, or the command is <code>user-invocable: false</code>.</li>
+<li><strong>Per turn:</strong> <code>allowed-tools</code> narrows that turn only, in both modes: any other tool gets an error result before the permission ask (it never grants: an allowed tool still asks in default mode). It holds for queued turns and sub-agents. <code>model: &#x3C;provider/model></code> runs that turn on a registry model and the next turn goes back to the session’s; an unknown model, no provider config, or narrowing on an ACP/exec agent ends the turn with <code>done{status:error}</code>. <code>Inject</code>ed turns (watches, messages from other agents) are never expanded.</li>
+</ul>
+<h2 id="permissions">Permissions</h2>
+<p>Two modes only, chosen per submit. <strong>default</strong>: before any tool the engine does not mark read-only (bash, write, edit, apply_patch, and any tool without hints, e.g. most MCP tools), the server sends an <code>ask</code> with <code>options: ["yes","always","no"]</code> and the <code>ask</code> id <code>perm-&#x3C;call id></code>. <code>yes</code> allows this call, <code>always</code> allows that tool for the rest of the session (in this server’s memory), <code>no</code> (or cancel) denies it: the model gets an error tool result, the turn goes on. <strong>bypass</strong>: nothing asks. <code>karya-p</code> declines every ask, so in default mode it can only use read-only tools; pass <code>--bypass</code> to let it run others.</p>
+<h2 id="decoder-behaviour-wiredecoder">Decoder behaviour (<code>wire.Decoder</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>condition</th>
+<th>result</th>
+<th>stream after</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>clean EOF between frames</td>
+<td><code>io.EOF</code></td>
+<td>ended</td>
+</tr>
+<tr>
+<td>EOF in the middle of a frame</td>
+<td><code>io.ErrUnexpectedEOF</code></td>
+<td>ended</td>
+</tr>
+<tr>
+<td>line > max</td>
+<td><code>*FrameError{Code: too_large}</code> (wraps <code>ErrFrameTooLarge</code>)</td>
+<td><strong>aligned.</strong> The rest of the line is discarded without buffering it.</td>
+</tr>
+<tr>
+<td>invalid JSON / missing kind</td>
+<td><code>*FrameError{Code: malformed}</code></td>
+<td>aligned</td>
+</tr>
+<tr>
+<td><code>v != 1</code></td>
+<td><code>*FrameError{Code: version}</code> (the frame is still returned)</td>
+<td>aligned</td>
+</tr>
+<tr>
+<td>transport error</td>
+<td>that error</td>
+<td>stop</td>
+</tr>
+</tbody>
+</table>
+<p><code>wire.Recoverable(err)</code> is true for the three <code>FrameError</code> cases. The server logs one (never the token) and closes that connection without sending a frame; other connections and running turns are unaffected. A bad or missing token, or a server-only kind sent by a client, is handled the same way. The decoder is fuzzed: it always ends, it never panics, and anything it accepts survives a re-encode.</p>
+<h2 id="writer-rules">Writer rules</h2>
+<ul>
+<li>One writer per connection. <code>wire.Writer</code> owns a goroutine and a bounded queue. <code>Send</code> never blocks: if the peer stops reading, <code>Send</code> returns <code>ErrQueueFull</code>, so the engine (and cancel especially) never waits on a slow client. What to do with that client (drop it or detach it) is the server’s choice. Frames go out in the order they were sent.</li>
+<li><code>wire.Encoder</code> writes synchronously, under a mutex so frames never interleave. Clients use it.</li>
+</ul>
+<h2 id="discovery-coreportfile-coreclient">Discovery (<code>core/portfile</code>, <code>core/client</code>)</h2>
+<ul>
+<li>Path: <code>&#x3C;RuntimeDir>/servers/&#x3C;key>.json</code>.
+<ul>
+<li><code>RuntimeDir</code> is <code>$KARYA_RUNTIME_DIR</code>, or else <code>os.UserCacheDir()/karya</code>. That is <code>~/Library/Caches/karya</code> on macOS, <code>~/.cache/karya</code> on Linux and <code>%LocalAppData%\karya</code> on Windows.</li>
+<li><code>key</code> is the first 16 hex characters of <code>sha256(canonical dir)</code>. The canonical dir is the absolute path with symlinks resolved, cleaned, with forward slashes, and lower-cased on macOS and Windows.</li>
+</ul>
+</li>
+<li>Content: <code>{"v":1,"pid":N,"addr":"127.0.0.1:PORT","dir":"&#x3C;canonical>","token":"&#x3C;32 hex>","started":"RFC3339"}</code>.</li>
+<li>Permissions: the directory is <code>0700</code> and the file is <code>0600</code>, written to a temp file and then renamed. On Unix, readers refuse a file that has any group or other bit set, or whose owner is not the current uid, and also refuse an <code>addr</code> that is not on 127.0.0.1. On Windows the per-user profile ACL is relied on.</li>
+<li>Stale file: if connecting is refused, the client deletes the file, but only if it still names the same pid. Then it reports no server, or spawns one. An insecure file is never deleted automatically.</li>
+<li>Spawn: <code>client.ExecSpawn</code> runs <code>karyad --dir &#x3C;dir></code> detached (setsid on Unix, DETACHED_PROCESS on Windows). The binary is <code>$KARYAD</code> if set, else <code>karyad</code> next to the client executable, else <code>karyad</code> on PATH. The client then polls the port file for up to 5 s.</li>
+<li>Server side: <code>portfile.Write(Info{...})</code> at startup, after listening. On shutdown, <code>portfile.Remove(dir, os.Getpid())</code>.</li>
+</ul>
+<h2 id="karya-p">karya-p</h2>
+<p><code>karya-p [--continue|-c | --resume|-r &#x3C;id>] [--dir &#x3C;path>] [--no-spawn] [--bypass] [--output-format text|json|stream-json] "prompt"</code></p>
+<ul>
+<li>
+<p><code>--output-format stream-json</code>: stdout gets every frame of this turn, one JSON object per line, in the shapes above (never the token), ending with <code>done</code>. <code>json</code>: one object when the turn ends: <code>{session, turn, status, error?, text, tool_calls[{id,tool,args,is_error,output}], usage?}</code> (tool output cut at 4000 bytes). stderr is the same in every format.</p>
+</li>
+<li>
+<p>stdout gets the text deltas only. stderr gets <code>-> tool args</code>, <code>&#x3C;- tool ok|error: …</code>, notices, and <code>session &#x3C;id></code> at the end.</p>
+</li>
+<li>
+<p>Exit codes: 0 when done is <code>ok</code>, 1 for error, rejection, lost connection or no server, 2 for bad usage, 130 for cancelled.</p>
+</li>
+<li>
+<p>Ctrl-C sends <code>cancel</code> and waits up to 3 s for <code>done</code>. A second Ctrl-C exits at once (detach).</p>
+</li>
+<li>
+<p>Asks are answered <code>no</code>, because <code>-p</code> never approves anything.</p>
+</li>
+</ul>
+<h2 id="deviation-from-the-plan-of-record-rejections-owner-ruling-pending">Deviation from the plan of record: rejections (owner ruling pending)</h2>
+<p>The plan lists the wire kinds “and nothing else”. The protocol keeps to that list for turns; the one addition is <code>query</code>/<code>result</code> (2026-11-01) for the terminal’s slash commands, which read state and never affect a turn.</p>
+<p><strong>Current behaviour (the plan-compatible fallback):</strong></p>
+<ul>
+<li><code>busy</code> (a submit while a turn is active): <code>done{status:rejected, error:"busy", reply_to:&#x3C;submit seq>}</code> with its own fresh turn number, sent to the submitter only. The active turn keeps running and ends with its own <code>done</code>. Clients (karya-p, the terminal link) end only their own turn: a rejected <code>done</code> whose <code>reply_to</code> is not their submit is ignored, and their own rejected turn number is never adopted.</li>
+<li>other refused submits (empty prompt, unknown or missing session): the same <code>done{status:rejected, error, reply_to}</code>, with no turn.</li>
+<li><code>unauthorized</code> (bad or missing token), <code>malformed</code> / <code>too_large</code> / <code>version</code> frames, and a server-only kind from a client: the server logs a diagnostic (never the token) and closes that connection. No frame is sent. Other connections and the live turn are unaffected.</li>
+<li><code>stale_ask</code> (an answer whose session, turn or ask id matches no pending ask): logged server-side and dropped. Nothing is sent; the live turn continues.</li>
+</ul>
+<p><code>reply_to</code> is a field on the existing <code>done</code> kind, not a new kind.</p>
+<p><strong>Rejected alternative, pending the owner’s ruling:</strong> a non-terminal server→client <code>error {code, error, reply_to}</code> kind. It reported every rejection explicitly instead of closing or dropping, at the cost of adding a kind the plan does not list. It was removed; it comes back only if the owner rules for it.</p> <p class="src-link">Generated from <a href="https://github.com/muthuishere/karya/blob/main/core/wire/PROTOCOL.md">core/wire/PROTOCOL.md</a> in the Karya repository. Edit it there.</p> </article> </div>  </main> <footer class="site-footer"> <div class="container footer-grid"> <div> <div class="brand small"><img src="/karya/favicon.svg" alt="" width="22" height="22"><span>Karya</span></div> <p class="muted">A coding agent runtime in one Go binary. MIT licensed.</p> <p class="muted">&copy; 2026 <a href="https://github.com/muthuishere">muthuishere</a></p> </div> <div> <h4>Product</h4> <a href="/karya/harnesses/">Harnesses</a> <a href="/karya/features/">Features</a> <a href="/karya/install/">Install</a> </div> <div> <h4>Learn</h4> <a href="/karya/docs/">Docs</a> <a href="/karya/docs/usage/">Using Karya</a> <a href="/karya/blog/">Blog</a> </div> <div> <h4>Project</h4> <a href="https://github.com/muthuishere/karya">Source on GitHub</a> <a href="https://github.com/muthuishere/karya/releases">Releases</a> <a href="https://github.com/muthuishere/karya/issues">Issues</a> <a href="https://github.com/muthuishere/karya/blob/main/LICENSE">License (MIT)</a> </div> </div> </footer> <script>(()=>{var l=(n,t)=>{let i=async()=>{await(await n())()},e=typeof t.value=="object"?t.value:void 0,s={timeout:e==null?void 0:e.timeout};"requestIdleCallback"in window?window.requestIdleCallback(i,s):setTimeout(i,s.timeout||200)};(self.Astro||(self.Astro={})).idle=l;window.dispatchEvent(new Event("astro:idle"));})();</script><astro-island uid="Z1h70dL" prefix="r3" component-url="/karya/_astro/CopyCode.DftT3sRq.js" component-export="default" renderer-url="/karya/_astro/client.C5RI7xnT.js" props="{}" ssr client="idle" opts="{&quot;name&quot;:&quot;CopyCode&quot;,&quot;value&quot;:true}"></astro-island> </body></html>

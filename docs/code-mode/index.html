@@ -1,0 +1,162 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Code Mode · Karya</title><meta name="description" content="The model writes short JavaScript that calls Karya tools, in an in-process REPL."><link rel="canonical" href="https://muthuishere.github.io/karya/docs/code-mode/"><link rel="icon" type="image/svg+xml" href="/karya/favicon.svg"><meta property="og:title" content="Code Mode · Karya"><meta property="og:description" content="The model writes short JavaScript that calls Karya tools, in an in-process REPL."><meta property="og:type" content="website"><meta property="og:url" content="https://muthuishere.github.io/karya/docs/code-mode/"><meta name="author" content="muthuishere"><script>
+      (function () {
+        try {
+          var t = localStorage.getItem('karya-theme');
+          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          document.documentElement.dataset.theme = t;
+        } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+      })();
+    </script><link rel="stylesheet" href="/karya/_astro/_slug_.B8_qcqUE.css"></head> <body> <a class="skip" href="#main">Skip to content</a> <header class="site-header"> <div class="container header-row"> <a class="brand" href="/karya/" aria-label="Karya home"> <img src="/karya/favicon.svg" alt="" width="28" height="28"> <span>Karya</span> <span class="badge">v0.1.7</span> </a> <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation"> <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label> <nav class="site-nav" aria-label="Main"> <a href="/karya/harnesses/" class>Harnesses</a><a href="/karya/features/" class>Features</a><a href="/karya/install/" class>Install</a><a href="/karya/docs/" class="active">Docs</a><a href="/karya/blog/" class>Blog</a> <a href="https://github.com/muthuishere/karya" class="nav-gh" rel="noopener">GitHub</a> <style>astro-island,astro-slot,astro-static-slot{display:contents}</style><script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).load=e;window.dispatchEvent(new Event("astro:load"));})();</script><script>(()=>{var A=Object.defineProperty;var g=(i,o,a)=>o in i?A(i,o,{enumerable:!0,configurable:!0,writable:!0,value:a}):i[o]=a;var d=(i,o,a)=>g(i,typeof o!="symbol"?o+"":o,a);{let i={0:t=>m(t),1:t=>a(t),2:t=>new RegExp(t),3:t=>new Date(t),4:t=>new Map(a(t)),5:t=>new Set(a(t)),6:t=>BigInt(t),7:t=>new URL(t),8:t=>new Uint8Array(t),9:t=>new Uint16Array(t),10:t=>new Uint32Array(t),11:t=>1/0*t},o=t=>{let[l,e]=t;return l in i?i[l](e):void 0},a=t=>t.map(o),m=t=>typeof t!="object"||t===null?t:Object.fromEntries(Object.entries(t).map(([l,e])=>[l,o(e)]));class y extends HTMLElement{constructor(){super(...arguments);d(this,"Component");d(this,"hydrator");d(this,"hydrate",async()=>{var b;if(!this.hydrator||!this.isConnected)return;let e=(b=this.parentElement)==null?void 0:b.closest("astro-island[ssr]");if(e){e.addEventListener("astro:hydrate",this.hydrate,{once:!0});return}let c=this.querySelectorAll("astro-slot"),n={},h=this.querySelectorAll("template[data-astro-template]");for(let r of h){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("data-astro-template")||"default"]=r.innerHTML,r.remove())}for(let r of c){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("name")||"default"]=r.innerHTML)}let p;try{p=this.hasAttribute("props")?m(JSON.parse(this.getAttribute("props"))):{}}catch(r){let s=this.getAttribute("component-url")||"<unknown>",v=this.getAttribute("component-export");throw v&&(s+=` (export ${v})`),console.error(`[hydrate] Error parsing props for component ${s}`,this.getAttribute("props"),r),r}let u;await this.hydrator(this)(this.Component,p,n,{client:this.getAttribute("client")}),this.removeAttribute("ssr"),this.dispatchEvent(new CustomEvent("astro:hydrate"))});d(this,"unmount",()=>{this.isConnected||this.dispatchEvent(new CustomEvent("astro:unmount"))})}disconnectedCallback(){document.removeEventListener("astro:after-swap",this.unmount),document.addEventListener("astro:after-swap",this.unmount,{once:!0})}connectedCallback(){if(!this.hasAttribute("await-children")||document.readyState==="interactive"||document.readyState==="complete")this.childrenConnectedCallback();else{let e=()=>{document.removeEventListener("DOMContentLoaded",e),c.disconnect(),this.childrenConnectedCallback()},c=new MutationObserver(()=>{var n;((n=this.lastChild)==null?void 0:n.nodeType)===Node.COMMENT_NODE&&this.lastChild.nodeValue==="astro:end"&&(this.lastChild.remove(),e())});c.observe(this,{childList:!0}),document.addEventListener("DOMContentLoaded",e)}}async childrenConnectedCallback(){let e=this.getAttribute("before-hydration-url");e&&await import(e),this.start()}async start(){let e=JSON.parse(this.getAttribute("opts")),c=this.getAttribute("client");if(Astro[c]===void 0){window.addEventListener(`astro:${c}`,()=>this.start(),{once:!0});return}try{await Astro[c](async()=>{let n=this.getAttribute("renderer-url"),[h,{default:p}]=await Promise.all([import(this.getAttribute("component-url")),n?import(n):()=>()=>{}]),u=this.getAttribute("component-export")||"default";if(!u.includes("."))this.Component=h[u];else{this.Component=h;for(let f of u.split("."))this.Component=this.Component[f]}return this.hydrator=p,this.hydrate},e,this)}catch(n){console.error(`[astro-island] Error hydrating ${this.getAttribute("component-url")}`,n)}}attributeChangedCallback(){this.hydrate()}}d(y,"observedAttributes",["props"]),customElements.get("astro-island")||customElements.define("astro-island",y)}})();</script><astro-island uid="ZbnYmk" prefix="r2" component-url="/karya/_astro/ThemeToggle.CXwG70lJ.js" component-export="default" renderer-url="/karya/_astro/client.C5RI7xnT.js" props="{}" ssr client="load" opts="{&quot;name&quot;:&quot;ThemeToggle&quot;,&quot;value&quot;:true}" await-children><button type="button" class="theme-toggle" aria-label="Switch to light theme" title="Toggle theme"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"></circle><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path></g></svg></button><!--astro:end--></astro-island> </nav> </div> </header> <main id="main" class="main">  <div class="container page"> <aside class="side"> <div class="group"> <h4>Docs</h4> <a href="/karya/docs/usage/" class>Using Karya</a><a href="/karya/docs/code-mode/" class="active">Code Mode</a><a href="/karya/docs/ctl/" class>karya ctl: drive a running terminal UI</a><a href="/karya/docs/exec-provider/" class>Exec providers: bring your own adapter</a><a href="/karya/docs/wire-protocol/" class>Karya wire protocol, v1</a> </div> <div class="group"> <h4>On this page</h4> <a href="#turn-it-on" class>Turn it on</a><a href="#what-a-script-can-call" class>What a script can call</a><a href="#how-a-run-behaves" class>How a run behaves</a><a href="#fallback-for-models-that-cant-drive-it" class>Fallback for models that can’t drive it</a><a href="#command-line" class>Command line</a><a href="#code-map" class>Code map</a><a href="#known-gaps" class>Known gaps</a> </div> </aside> <article class="prose"> <div class="eyebrow">Docs</div> <h1 style="margin-top:0">Code Mode</h1> <p class="lead">The model writes short JavaScript that calls Karya tools, in an in-process REPL.</p> <p>In Code Mode the model sees two tools, <strong>REPL</strong> and <strong>Poll</strong>, instead of the full tool list. It writes short JavaScript that calls Karya’s tools as functions, so one script can read, search, edit and test in a loop that would otherwise take a model round-trip per call.</p>
+<p>The engine is <a href="https://github.com/muthuishere/clicodemode">clicodemode</a> (v0.8.0, pinned in <code>core/go.mod</code>). Karya adds the tools, permissions, hooks and the session layer on top. Issue: #28. Model switching on failure: #25.</p>
+<h2 id="turn-it-on">Turn it on</h2>
+<p>It is <strong>off by default</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>where</th>
+<th>how</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>one session</td>
+<td><code>/codemode on</code>, <code>/codemode off</code>, <code>/codemode</code> (status), <code>/codemode reset</code></td>
+</tr>
+<tr>
+<td>this shell</td>
+<td><code>KARYA_CODE_MODE=on</code> (or <code>off</code>)</td>
+</tr>
+<tr>
+<td>your machine</td>
+<td><code>~/.karya/karya.json</code> → <code>"code_mode": {"enabled": true}</code></td>
+</tr>
+<tr>
+<td>a policy</td>
+<td><code>"code_mode": {"enabled": false}</code> turns it off; nothing overrides that</td>
+</tr>
+</tbody>
+</table>
+<p>A folder’s <code>.karya/karya.json</code> or <code>karya.local.json</code> can turn it <strong>off</strong> but never <strong>on</strong>, so a cloned repo can’t switch a user into it.</p>
+<p>The first rule that applies wins:</p>
+<ol>
+<li>ACP and exec providers (claude, codex, agy, …): always off, since they bring their own tools.</li>
+<li>Policy off.</li>
+<li>This session already fell back to normal tools.</li>
+<li><code>/codemode on|off</code> for this session.</li>
+<li><code>KARYA_CODE_MODE</code>.</li>
+<li>The folder’s <code>enabled: false</code>.</li>
+<li>Your <code>enabled</code> setting.</li>
+<li>The per-model rule.</li>
+</ol>
+<p>Full config:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"code_mode"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: {</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">  "enabled"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">true</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">,</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">  "fallback_after"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">3</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">,</span></span>
+<span class="line"><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">  "models"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: { </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"openrouter/x-ai/grok-4.7"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"on"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">, </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF">"agy/gemini-3.8-flash-low"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">: </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">"off"</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8"> }</span></span>
+<span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p>A model rule is <code>on</code>, <code>off</code> or <code>auto</code> (the default). <code>auto</code> starts a model in normal mode once it has fallen back 3 times.</p>
+<h2 id="what-a-script-can-call">What a script can call</h2>
+<p>Every call goes through the same path as a normal tool call. Permission rules, hooks (including ask and deny), key redaction, output caps and the <code>.karya/</code> filter all apply.</p>
+<table>
+<thead>
+<tr>
+<th>namespace</th>
+<th>example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>core tools</td>
+<td><code>await tools.read({path: "calc.py"})</code>, <code>tools.edit</code>, <code>tools.write</code>, <code>tools.grep</code>, <code>tools.glob</code></td>
+</tr>
+<tr>
+<td>shell</td>
+<td><code>await $`git log -n 5 ${branch}` </code> turns each <code>${…}</code> into exactly one quoted argument (POSIX shells only for now)</td>
+</tr>
+<tr>
+<td>MCP</td>
+<td><code>await mcp.github.search_issues({q: "bug"})</code>. Servers that connect late appear without a restart</td>
+</tr>
+<tr>
+<td>skills</td>
+<td><code>skills.search("release")</code>, <code>skills.load("name")</code></td>
+</tr>
+<tr>
+<td>sub-agents</td>
+<td><code>agent.run({type, prompt})</code></td>
+</tr>
+<tr>
+<td>web</td>
+<td><code>web.fetch</code>, <code>web.search</code> (the browser allowlist from #24 still applies)</td>
+</tr>
+<tr>
+<td>schemas</td>
+<td><code>describe("mcp.github")</code> returns tool schemas on demand</td>
+</tr>
+<tr>
+<td>misc</td>
+<td><code>sleep(ms)</code>, <code>console.log</code> (captured, not printed)</td>
+</tr>
+</tbody>
+</table>
+<p>The language is the clicodemode subset: no generators, <code>eval</code>, <code>delete</code>, getters or setters, or dynamic import. Regex (RE2), <code>switch</code>, classes, <code>Map</code>/<code>Set</code>/<code>Date</code> and tagged templates all work.</p>
+<h2 id="how-a-run-behaves">How a run behaves</h2>
+<ul>
+<li><strong>Checked first.</strong> Syntax, unknown functions and literal arguments are checked against each tool’s schema before anything runs. A failed check fires no tools and returns <code>line</code>, <code>col</code>, <code>kind</code>, <code>message</code> and a snippet.</li>
+<li><strong>Variables persist.</strong> Top-level declarations stay for the next REPL call in the session. A later call may redeclare a name.</li>
+<li><strong>Long work detaches.</strong> After about 30 s the REPL returns a handle and the work keeps running. <code>Poll</code> collects its output, results and errors.</li>
+<li><strong>Permission prompts pause the clock</strong>, so a slow approval doesn’t time a script out.</li>
+<li><strong>A denied call fails only that call.</strong> The script can <code>try/catch</code> it.</li>
+<li><strong>Preview:</strong> <code>REPL({code, dry_run: true})</code> lists the tool calls the script would make with their verdicts (allow, ask or deny) and runs nothing. PreToolUse hooks are not consulted in a dry run.</li>
+<li><code>/clear</code> closes the session’s scripts. So does the server shutting down.</li>
+</ul>
+<h2 id="fallback-for-models-that-cant-drive-it">Fallback for models that can’t drive it</h2>
+<p>After <code>fallback_after</code> (default 3) model-caused failures in a row (syntax, unknown function, bad arguments or an uncaught error), the session switches to normal tools mid-turn and says so in the transcript. Denials, cancels, timeouts and network errors don’t count.</p>
+<p>Each model’s fallbacks are recorded in <code>~/.karya/cache/codemode-models.json</code>. <code>/codemode reset</code> clears that record. The hook point for switching to another model (#25) is <code>codeModeFellBack</code> in <code>core/server/codemode_fallback.go</code>.</p>
+<h2 id="command-line">Command line</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>karya code check script.js        # exit 0 ok, 1 diagnostics, 2 usage; --json for machine output</span></span>
+<span class="line"><span>karya code check -                # read the script from stdin</span></span>
+<span class="line"><span>karya code ops [--json]           # the functions a script can call (MCP ops only exist inside a running session)</span></span></code></pre>
+<h2 id="code-map">Code map</h2>
+<table>
+<thead>
+<tr>
+<th>file</th>
+<th>what</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>core/codemode/</code></td>
+<td>config and on/off decision, script checks, <code>$</code> quoting</td>
+</tr>
+<tr>
+<td><code>core/server/codemode.go</code></td>
+<td>per-session script session and the tool surface</td>
+</tr>
+<tr>
+<td><code>core/server/codemode_repl.go</code></td>
+<td>the REPL and Poll tools</td>
+</tr>
+<tr>
+<td><code>core/server/codemode_ops.go</code></td>
+<td>the namespaces bridged to Karya’s tool executor</td>
+</tr>
+<tr>
+<td><code>core/server/codemode_fallback.go</code></td>
+<td>the fallback ladder</td>
+</tr>
+<tr>
+<td><code>core/cli/code/</code></td>
+<td><code>karya code check</code> and <code>karya code ops</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="known-gaps">Known gaps</h2>
+<ul>
+<li><code>karya eval</code> (normal vs Code Mode, per model) isn’t built. It decides when Code Mode becomes a default.</li>
+<li>A server that drops mid-session isn’t detected. Its ops are removed only on reconnect or on a failed connect.</li>
+<li>Two terminals on one session: ending it in one closes the other’s scripts.</li>
+<li>A backgrounded script reports to the turn that started it.</li>
+<li><code>$</code> quoting is POSIX only.</li>
+</ul> <p class="src-link">Generated from <a href="https://github.com/muthuishere/karya/blob/main/docs/code-mode.md">docs/code-mode.md</a> in the Karya repository. Edit it there.</p> </article> </div>  </main> <footer class="site-footer"> <div class="container footer-grid"> <div> <div class="brand small"><img src="/karya/favicon.svg" alt="" width="22" height="22"><span>Karya</span></div> <p class="muted">A coding agent runtime in one Go binary. MIT licensed.</p> <p class="muted">&copy; 2026 <a href="https://github.com/muthuishere">muthuishere</a></p> </div> <div> <h4>Product</h4> <a href="/karya/harnesses/">Harnesses</a> <a href="/karya/features/">Features</a> <a href="/karya/install/">Install</a> </div> <div> <h4>Learn</h4> <a href="/karya/docs/">Docs</a> <a href="/karya/docs/usage/">Using Karya</a> <a href="/karya/blog/">Blog</a> </div> <div> <h4>Project</h4> <a href="https://github.com/muthuishere/karya">Source on GitHub</a> <a href="https://github.com/muthuishere/karya/releases">Releases</a> <a href="https://github.com/muthuishere/karya/issues">Issues</a> <a href="https://github.com/muthuishere/karya/blob/main/LICENSE">License (MIT)</a> </div> </div> </footer> <script>(()=>{var l=(n,t)=>{let i=async()=>{await(await n())()},e=typeof t.value=="object"?t.value:void 0,s={timeout:e==null?void 0:e.timeout};"requestIdleCallback"in window?window.requestIdleCallback(i,s):setTimeout(i,s.timeout||200)};(self.Astro||(self.Astro={})).idle=l;window.dispatchEvent(new Event("astro:idle"));})();</script><astro-island uid="Z1h70dL" prefix="r3" component-url="/karya/_astro/CopyCode.DftT3sRq.js" component-export="default" renderer-url="/karya/_astro/client.C5RI7xnT.js" props="{}" ssr client="idle" opts="{&quot;name&quot;:&quot;CopyCode&quot;,&quot;value&quot;:true}"></astro-island> </body></html>
