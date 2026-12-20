@@ -18,9 +18,9 @@ const HARNESSES: Harness[] = [
     label: 'standard',
     tag: 'the default',
     pitch: 'Karya\'s full tool loop: tiered tool loading, prompt caching, skills, MCP servers and sub-agents.',
-    sees: ['bash', 'read', 'edit', 'write', 'grep', 'glob', 'tool_search', 'task', 'MCP', 'skills'],
+    sees: ['bash', 'read', 'edit', 'write', 'grep', 'glob', 'skill', 'skill_search', 'tool_search', 'task', 'MCP tools'],
     points: [
-      'Tools load in tiers: the most used stay loaded, the rest are fetched by tool_search when needed, within KARYA_TOOL_BUDGET.',
+      'Core tools (bash, read, edit, write, grep, glob, skill, skill_search) are always sent in full; the rest load in tiers, the most used kept loaded and others found with tool_search, within KARYA_TOOL_BUDGET.',
       'Sub-agents (task) start clean and read the parent session on demand with session_context.',
       'Skills, memory, web, LSP, threads and Plan Mode are all available.',
     ],

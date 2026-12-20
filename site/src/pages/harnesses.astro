@@ -76,7 +76,7 @@ const snip3 = `{ "harness": "freehand" }`;
       <h2 id="standard">standard <span class="pill">default</span></h2>
       <p>Karya's own tool loop. It is the right choice for most work and the only one with the full feature set.</p>
       <ul>
-        <li><b>Tiered tool loading.</b> A tool's schema costs tokens on every request, so not every tool is sent every time. Karya counts tool calls per folder (<code>.karya/tool-usage.json</code>) and keeps the most used tools loaded under budget pressure; the rest, such as LSP, are deferred until <code>tool_search</code> loads them. <code>KARYA_TOOL_BUDGET</code> sets the token budget for tool schemas.</li>
+        <li><b>Tiered tool loading.</b> A tool's schema costs tokens on every request, so not every tool is sent every time. The core tools (<code>bash</code>, <code>read</code>, <code>edit</code>, <code>write</code>, <code>grep</code>, <code>glob</code>, <code>skill</code>, <code>skill_search</code>) always go in full. For the rest, Karya counts tool calls per folder (<code>.karya/tool-usage.json</code>) and keeps the most used tools loaded under budget pressure; the rest, such as LSP, are deferred until <code>tool_search</code> loads them. <code>KARYA_TOOL_BUDGET</code> sets the token budget for tool schemas.</li>
         <li><b>Prompt caching.</b> The session's prompt prefix is pinned so it stays cacheable; memory changes reach a live session as a note before the next message instead of rewriting the prefix.</li>
         <li><b>Skills, MCP servers and sub-agents</b> (the <code>task</code> tool: <code>general</code>, <code>explore</code>, <code>advisor</code> or your own types), plus memory, web tools, LSP, threads and Plan Mode.</li>
       </ul>

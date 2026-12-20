@@ -1,22 +1,22 @@
 ---
 title: "Karya next to OpenCode, Codex and Claude Code: where it is better, where it is not"
-summary: "An honest comparison, written by the person who builds Karya, checked against the v0.1.7 code."
+summary: "An honest comparison from the Karya project, checked against the v0.1.7 code."
 date: 2026-12-20
 ---
 
-I build Karya, so read this knowing I am biased. I have tried to say only what I can check in Karya's own code, and to be blunt about the weak spots. I do not list other tools' features here; they change fast, and you should check them yourself.
+This post comes from the Karya project, so read it knowing it is biased. It says only what can be checked in Karya's own code, and it is blunt about the weak spots. It does not list other tools' features; they change fast, and you should check them yourself.
 
 ## Why Karya exists
 
-I wanted a coding agent that:
+The goal was a coding agent that:
 
 - keeps running when the terminal closes,
-- works with any model, including the agent CLIs I already use,
+- works with any model, including the agent CLIs you already use,
 - never needs a secret written in a config file,
-- lets me choose how the model works, not just which model,
+- lets you choose how the model works, not just which model,
 - can be driven from a script as easily as from a keyboard.
 
-Karya is my answer to that list. It is a runtime first and a terminal UI second.
+Karya is the answer to that list. It is a runtime first and a terminal UI second.
 
 ## Where Karya is better
 
@@ -54,6 +54,6 @@ If you want the most polished experience today, a large community, an editor ext
 
 ## What Karya is for
 
-Karya is meant to be the part of an agent that should not depend on a vendor: the session store, the tools, the permissions, the harness and the wire protocol. The model on the other end can change. I want that part to be small, inspectable and scriptable.
+Karya is meant to be the part of an agent that should not depend on a vendor: the session store, the tools, the permissions, the harness and the wire protocol. The model on the other end can change. That part should be small, inspectable and scriptable.
 
-If I got something here wrong, [open an issue](https://github.com/muthuishere/karya/issues).
+If something here is wrong, [open an issue](https://github.com/muthuishere/karya/issues).
