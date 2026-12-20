@@ -1,0 +1,121 @@
+# karya ctl: drive a running terminal UI
+
+`karya ctl` lets a script or another agent work a running interactive Karya
+UI the way a person would: type, press keys, pick from menus, answer
+permission prompts, and read the screen. It is meant for end-to-end tests
+and for agents that steer Karya.
+
+Every action is a real UI message (a key press) sent through the UI's event loop
+(key presses, then a barrier), so the screen shows exactly what automation
+did, and menus, pickers and prompts react as they do to a person.
+
+## How it connects
+
+- Each interactive UI opens a unix socket `~/.karya/run/ui-<pid>.sock`
+  (directory 0700, socket 0600) and writes `ui-<pid>.json` beside it:
+  pid, folder, session id, session name, start time. Both are removed on
+  exit. An entry whose socket does not answer is skipped, and deleted once
+  its process is gone.
+- There is no TCP listener. `KARYA_CTL=off` starts the UI without a socket.
+- Windows uses the same AF_UNIX socket (Windows 10 1803 and later), not a
+  named pipe.
+- Protocol: newline-delimited JSON. Request
+  `{"cmd":"type","arg":"hello"}`, response `{"ok":true,"data":...}` or
+  `{"ok":false,"error":"..."}`. Commands: `type send key menu select
+  answer read status session commands queue`.
+
+## Choosing the UI
+
+In order: `--pid N`, then `--session NAME|ID` (a session id or name, or a
+unique prefix of either; an exact match wins), then `--dir PATH`, then the
+only UI whose folder is the current directory. If none or several match,
+ctl exits 2 and lists the candidates. Flags can come before or after the
+command. Put `--` before text that starts with `-`.
+
+## Commands
+
+| command | does |
+|---|---|
+| `list [--json]` | running UIs: pid, folder, session name and id, state, model |
+| `status [--json]` | state (idle, working, asking, error), activity (streaming, thinking, or the running tool), running tools and sub-agents, queued prompts, turn elapsed time, token and context usage, model, mode, session name and id |
+| `commands [--json]` | the slash commands this UI accepts, with their arguments |
+| `type TEXT` | types into the input box, one key per character |
+| `send [--queue] TEXT` | types and presses enter. Slash commands work. While a turn runs, the server queues the prompt as it does for a person; `--queue` refuses when idle |
+| `key NAME...` | presses keys: `enter esc tab shift+tab up down left right pgup pgdown home end backspace ctrl+c ctrl+p ctrl+a shift+enter`, single characters |
+| `menu [--json]` | the open surface, its items and the selected index |
+| `select TEXT\|INDEX` | arrows to an item of the open menu or prompt, then enter |
+| `approve [--always]` / `deny` | answers the pending permission prompt |
+| `read [--json] [--lines N]` | the screen as plain text (no ANSI), then the status fields, the input box, the open surface (`surface`: kind, title, items, selected) and the last assistant message |
+| `wait COND [--timeout 120s]` | COND is `idle`, `working`, `asking`, `error`, `menu` (open and loaded), `queue-empty` or `text:SUBSTRING`. Exit 0 when met, 3 on timeout |
+| `session [--json]` | the session's user and assistant messages |
+| `queue list\|clear` | prompts waiting behind the turn (`clear` is not supported yet: the server has no message to drop them) |
+
+Exit codes: 0 ok, 1 the UI refused or could not be reached, 2 bad usage or
+no single target, 3 wait timed out.
+
+## Coverage
+
+`menu` and `read --json` describe surfaces generically. Every picker is one
+type, so a new picker is covered without a new ctl command.
+
+| surface | how to drive it | test |
+|---|---|---|
+| input box | `type`, `key backspace`, `read` (`input`) | e2e TestCtlDrivesTUI |
+| prompt and reply | `send`, `wait idle`, `read` (`last_assistant`), `session` | e2e |
+| slash dropdown | `type /th`, `menu` (kind `slash`), `select /theme` | ui TestCtlTypeMenuSelectAnswer |
+| @file dropdown | `type @ma`, `menu` (kind `mention`), `key enter` or `select @main.go` | e2e TestMentionMenuInsertsFile |
+| slash commands | `commands`, `send /name x`, `send /clear skip`, output read with `read` | e2e (commands) |
+| model picker (`/models`, `/model`) | `send /models`, `wait menu`, `menu`, `select m1` | e2e |
+| providers (`/provider`) | `send /provider`, `menu`, `select` | e2e picker walk |
+| themes (`/theme`, live preview) | `send /theme`, `select` or `key esc` | e2e picker walk |
+| usage (`/usage`, tabs) | `send /usage`, `key tab` (menu `tab`) | e2e picker walk |
+| context, skills, MCP, tools (`/context /skills /mcp /tools`) | `send`, `menu` (tabs) | e2e picker walk |
+| command palette (`ctrl+p`) | `key ctrl+p`, `select` | e2e picker walk |
+| sub-agents (`ctrl+a`, full-screen view) | `key ctrl+a`, `select`; the view is menu kind `agent`, `key esc` returns | not covered by a test (needs a sub-agent run) |
+| permission prompt | `wait asking`, `menu` (kind `prompt`), `approve [--always]`, `deny`, `select` | e2e (approve, deny), ui (always) |
+| question or hook ask | same as the permission prompt; `type` an answer then `key enter` for free text | ui |
+| mode (default or bypass) | `key shift+tab`, `status` (`mode`) | e2e |
+| scroll and transcript | `key pgup pgdown ctrl+end` | not covered by a test |
+| sessions and resume | `send /sessions`, `read`; `send /resume ID` | not covered by a test |
+| queued input | `send --queue`, `queue list`, `wait queue-empty` | e2e |
+| rename and new session | `send /name x`, `send /clear skip`; `list` and `--session` follow | e2e |
+| `/connect`, external editor | hand the terminal to another program: not reachable through ctl | none |
+| mouse click, wheel, selection; clipboard paste | not reachable (keys only); history recall works with `key up` | none |
+| worktree exit prompt (`--worktree`) | runs after the UI and its socket close: not reachable | none |
+| cancel and quit | `key esc` cancels a turn; `key ctrl+c` or `send /quit` exits | e2e (quit removes the socket) |
+
+Not reported: a `compacting` state, code mode on or off, and background
+jobs. The server sends the UI no signal for any of them (only a
+"context compacted" note afterwards), and this build has no `/codemode`
+command.
+
+## Example: a bash e2e script
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+dir=$(mktemp -d) && cd "$dir"
+
+# a UI in a tmux window (any terminal works; ctl needs no tmux)
+tmux new-session -d -s karya-e2e "karya -n e2e"
+until karya ctl list --json | grep -q "$dir"; do sleep 0.2; done
+
+karya ctl send "write hello.txt with the word hi"
+if karya ctl wait asking --timeout 60s; then
+  karya ctl menu
+  karya ctl approve
+fi
+karya ctl wait idle --timeout 120s
+karya ctl read --json | jq -r .last_assistant
+test -f hello.txt
+
+karya ctl send /models
+karya ctl wait menu
+karya ctl select 0
+
+karya ctl type "draft"
+karya ctl read --json | jq -e '.input == "draft"'
+
+karya ctl --session e2e key ctrl+c
+tmux kill-session -t karya-e2e 2>/dev/null || true
+```

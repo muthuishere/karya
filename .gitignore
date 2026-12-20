@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.karya/
+.crossmem/
+bin/
+dist/
+coverage.out
+/karya
+/brightness
+vhs/bin/
+vhs/output/

@@ -1,0 +1,44 @@
+version: "3"
+
+env:
+  GOWORK: "off"
+
+tasks:
+  check:
+    desc: "vet (darwin, linux, windows) and tests for core and term"
+    cmds:
+      - cd core && go vet ./... && GOOS=windows go vet ./... && GOOS=linux go vet ./...
+      - cd term && go vet ./...
+      - cd core && go test ./...
+      - cd term && go test ./...
+
+  install:
+    desc: "Build karya into bin/ (signed for macOS, preserving Full Disk Access) and link ~/.local/bin/karya to it"
+    cmds:
+      - |
+        if VER=$(git describe --tags --exact-match 2>/dev/null); then
+          (cd term && go build -ldflags "-X github.com/muthuishere/karya/term/internal/tui.Version=${VER#v}" -o ../bin/karya ./cmd/karya)
+        else
+          (cd term && go build -o ../bin/karya ./cmd/karya)
+        fi
+      - |
+        if [ "$(uname)" = Darwin ]; then
+          codesign -s - -f -i io.github.muthuishere.karya bin/karya
+        fi
+      - mkdir -p ~/.local/bin && ln -sfn "$PWD/bin/karya" ~/.local/bin/karya
+      - ~/.local/bin/karya --version
+
+  release:snapshot:
+    desc: "Build all release archives into dist/ without tagging or publishing"
+    cmds:
+      - goreleaser release --snapshot --clean --skip=publish
+
+  release:
+    desc: "Full local release: checks, tag, push, build, GitHub release. Usage: task release -- 0.1.0"
+    cmds:
+      - bash scripts/release-local.sh {{.CLI_ARGS}}
+
+  npm:publish:
+    desc: "Publish the @muthuishere/karya npm wrapper package"
+    cmds:
+      - cd npm && npm publish --access public

@@ -1,0 +1,35 @@
+# Karya UI check, driven by aos in a real Ghostty window (bypass mode).
+# Run with uicheck/run.sh, which opens the window and fills in TAB and OUT.
+steps:
+  - wait: 6s
+  - do: capture screenshot --title=TITLE --out=OUT/01-start.png
+  - tab-send: --id=TAB --text=/
+  - wait: 600
+  - do: capture screenshot --title=TITLE --out=OUT/02-dropdown.png
+  - tab-send: --id=TAB --key=backspace
+  - tab-send: --id=TAB --text="write hello.py that prints hi, run it with python3, then answer in one line"
+  - tab-send: --id=TAB --key=enter
+  - wait: 3s
+  - do: capture screenshot --title=TITLE --out=OUT/03-working.png
+  - wait: 30s
+  - do: capture screenshot --title=TITLE --out=OUT/04-answer.png
+  - tab-send: --id=TAB --text=/usage
+  - tab-send: --id=TAB --key=enter
+  - wait: 800
+  - do: capture screenshot --title=TITLE --out=OUT/05-usage.png
+  - tab-send: --id=TAB --key=escape
+  - tab-send: --id=TAB --text=/context
+  - tab-send: --id=TAB --key=enter
+  - wait: 3s
+  - do: capture screenshot --title=TITLE --out=OUT/06-context.png
+  - tab-send: --id=TAB --key=escape
+  - tab-send: --id=TAB --text=/theme
+  - tab-send: --id=TAB --key=enter
+  - wait: 500
+  - tab-send: --id=TAB --key=ctrl+n   # Ghostty takes no arrow-key names from aos; Karya lists also move with ctrl+n/ctrl+p
+  - wait: 800
+  - do: capture screenshot --title=TITLE --out=OUT/07-theme-preview.png
+  - tab-send: --id=TAB --key=escape
+  - tab-send: --id=TAB --key=ctrl+c
+  - wait: 500
+  - tab-close: --id=TAB   # leave nothing behind

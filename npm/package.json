@@ -1,0 +1,38 @@
+{
+  "name": "@muthuishere/karya",
+  "version": "0.1.7",
+  "description": "Karya — Go CLI coding agent runtime",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/muthuishere/karya.git"
+  },
+  "homepage": "https://github.com/muthuishere/karya#readme",
+  "bugs": {
+    "url": "https://github.com/muthuishere/karya/issues"
+  },
+  "bin": {
+    "karya": "bin/karya.js"
+  },
+  "files": [
+    "bin/",
+    "scripts/",
+    "README.md"
+  ],
+  "scripts": {
+    "postinstall": "node scripts/postinstall.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "karya": {
+    "repo": "muthuishere/karya",
+    "targets": {
+      "darwin-arm64": "karya_{version}_darwin_arm64.tar.gz",
+      "darwin-x64": "karya_{version}_darwin_amd64.tar.gz",
+      "linux-arm64": "karya_{version}_linux_arm64.tar.gz",
+      "linux-x64": "karya_{version}_linux_amd64.tar.gz",
+      "win32-x64": "karya_{version}_windows_amd64.zip"
+    }
+  }
+}

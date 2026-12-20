@@ -1,0 +1,5 @@
+version: "3"
+tasks:
+  check: { cmds: ["go vet ./...", "go test ./..."] }
+  run:   { cmds: ["go run ./cmd/karya-term"] }
+  s4:    { cmds: ["go run ./spikes/s4 {{.CLI_ARGS}}"] }

@@ -1,0 +1,48 @@
+# Release build for the karya binary (term/cmd/karya). Run from the Mac with
+# `task release -- <version>` (scripts/release-local.sh); no GitHub Actions.
+# The old module in legacy/ has its own config and is not released from here.
+version: 2
+project_name: karya
+
+env:
+  - GOWORK=off
+
+builds:
+  - id: karya
+    dir: term
+    main: ./cmd/karya
+    binary: karya
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/muthuishere/karya/term/internal/tui.Version={{.Version}}
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    hooks:
+      post:
+        - cmd: bash scripts/codesign-darwin.sh "{{ .Path }}" "{{ .Os }}"
+
+archives:
+  - id: default
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"
+
+changelog:
+  disable: true
