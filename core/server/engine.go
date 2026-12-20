@@ -173,6 +173,9 @@ type Toolnexus struct {
 	xmemLoadedAt   atomic.Int64           // unix seconds of last successful crossmem load
 	xmemLastErr    atomic.Pointer[string] // last crossmem load error for UI status surfacing
 	xmemRefreshing atomic.Bool            // single-flight guard for background crossmem refresh
+	xmemCtx        context.Context        // cancelled by Close: no crossmem child outlives the engine
+	xmemStop       context.CancelFunc     // cancels xmemCtx
+	xmemWG         sync.WaitGroup         // background crossmem runs; Close waits for them
 	diet           contextDiet            // native re-read dedupe + image aging (#41)
 	mem            memState               // auto-memory pause and pending notes (memory.go)
 	sys            sync.Map               // session -> *sessPrompt, fixed for the session (sysprompt.go)
@@ -302,7 +305,8 @@ func NewToolnexus(ctx context.Context, root string, p Provider, cfg loader.Confi
 	go e.startupHooks(cfg.Rules) // Setup, InstructionsLoaded (hookevents.go)
 	e.addMemorySection()         // memory.go
 	e.system = staticPrompt(popts, e.system, toolGuide(e.tk.Load(), true), e.skills.prompt())
-	go e.refreshCrossmem(context.Background()) // ready well before the first prompt is typed
+	e.xmemCtx, e.xmemStop = context.WithCancel(context.Background())
+	e.goCrossmem(e.refreshCrossmem) // ready well before the first prompt is typed
 	return e, nil
 }
 
@@ -416,6 +420,7 @@ func (e *Toolnexus) Toolkit() *tn.Toolkit { return e.tk.Load() }
 
 // Close disconnects MCP servers.
 func (e *Toolnexus) Close() {
+	e.stopCrossmem()          // a crossmem child still running would write into HOME after shutdown
 	e.endSessions("shutdown") // before MCP goes away: mcp_tool hooks need it
 	e.closeThreads()          // cancel running child threads and release their clients/harnesses
 	e.cmClose()               // scripts stop before the tools they call go away

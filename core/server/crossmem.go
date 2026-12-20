@@ -182,10 +182,35 @@ func (e *Toolnexus) maybeRefreshCrossmem(ctx context.Context) {
 	if !e.xmemRefreshing.CompareAndSwap(false, true) {
 		return
 	}
-	go func() {
+	e.goCrossmem(func(ctx context.Context) {
 		defer e.xmemRefreshing.Store(false)
 		e.refreshCrossmem(ctx)
+	})
+}
+
+// goCrossmem runs fn in the background with the engine's crossmem context,
+// which Close cancels (killing a running crossmem) and then waits for.
+func (e *Toolnexus) goCrossmem(fn func(context.Context)) {
+	ctx := e.xmemCtx
+	if ctx == nil { // an engine not made by NewToolnexus (tests)
+		ctx = context.Background()
+	}
+	if ctx.Err() != nil {
+		return // closed
+	}
+	e.xmemWG.Add(1)
+	go func() {
+		defer e.xmemWG.Done()
+		fn(ctx)
 	}()
+}
+
+// stopCrossmem cancels background crossmem runs and waits until they end.
+func (e *Toolnexus) stopCrossmem() {
+	if e.xmemStop != nil {
+		e.xmemStop()
+	}
+	e.xmemWG.Wait()
 }
 
 // refreshCrossmem loads the folder's bundle into e for the next new session.
