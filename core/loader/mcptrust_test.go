@@ -140,7 +140,7 @@ func TestProjectMCPTrust(t *testing.T) {
 	t.Run("describe never shows env or header values", func(t *testing.T) {
 		for _, s := range LoadMCP(p, nil).Servers {
 			d := s.Describe(root)
-			if s.Name == "remote" && d != "opencode.json: https://example.invalid/mcp" {
+			if s.Name == "remote" && d != `opencode.json: "https://example.invalid/mcp"` {
 				t.Fatalf("describe remote = %q", d)
 			}
 			for _, bad := range []string{"Bearer", "NODE_OPTIONS", "TOKEN"} {

@@ -126,7 +126,7 @@ func (e *Toolnexus) untrustedNote() string {
 		src, _, _ := strings.Cut(s.Describe(e.root), ": ")
 		items[i] = fmt.Sprintf("%s (%s)", s.Name, src)
 	}
-	return fmt.Sprintf("skipped %d untrusted project MCP server(s): %s. Review them (/mcp), then run /mcp trust in karya, or pass --trust-project-mcp (or set %s=1) to start them without recording trust",
+	return fmt.Sprintf("skipped %d untrusted project MCP server(s): %s. Review them (/mcp list), then run /mcp trust in karya, or pass --trust-project-mcp (or set %s=1) to start them without recording trust",
 		len(held), strings.Join(items, ", "), loader.TrustProjectMCPEnv)
 }
 
@@ -144,8 +144,8 @@ func queryMCPUntrusted(s *Server, ctx context.Context, _, _ string) (string, err
 	return e.untrustedNote(), nil
 }
 
-// queryMCP answers /mcp: every server, its state, where it comes from and
-// what it runs. "/mcp trust" trusts the folder's project servers as they
+// queryMCP answers /mcp list: every server, its state, where it comes from
+// and what it runs. "/mcp trust" trusts the folder's project servers as they
 // are on disk now and starts them; "/mcp allow" starts the held ones
 // without a record.
 func queryMCP(s *Server, ctx context.Context, _, arg string) (string, error) {
@@ -181,16 +181,25 @@ func queryMCP(s *Server, ctx context.Context, _, arg string) (string, error) {
 			names[i] = sv.Name
 		}
 		fmt.Fprintf(&b, "started %d untrusted project MCP server(s) for this server's lifetime, trust not recorded: %s\n", len(run), strings.Join(names, ", "))
-	case "":
+	case "", "list":
 	default:
-		return "", fmt.Errorf("usage: /mcp [trust]")
+		return "", fmt.Errorf("usage: /mcp [list|trust]")
 	}
 	b.WriteString(e.mcpListing())
 	return strings.TrimRight(b.String(), "\n"), nil
 }
 
 // mcpListing is one line per server: name, state, scope and what it runs.
+// A held-back project server is described as it is on disk now, which is
+// what /mcp trust would record and start, not as it was loaded.
 func (e *Toolnexus) mcpListing() string {
+	home, _ := os.UserHomeDir()
+	fresh := map[string]loader.MCPServer{}
+	for _, sv := range loader.LoadMCP(loader.Paths{Root: e.root, Home: home}, nil).Servers {
+		if sv.Scope == loader.ScopeProject {
+			fresh[sv.Name] = sv
+		}
+	}
 	e.mu.Lock()
 	type row struct{ name, st, scope, what string }
 	var rows []row
@@ -203,8 +212,19 @@ func (e *Toolnexus) mcpListing() string {
 		if st == mcpUntrusted {
 			held = true
 			r.st = "untrusted: run /mcp trust"
+			if sv, ok := fresh[name]; ok {
+				r.what = sv.Describe(e.root)
+			} else {
+				r.what = "(no longer in the folder's config)"
+			}
 		}
 		rows = append(rows, r)
+	}
+	for name, sv := range fresh { // added since start: /mcp trust would start it
+		if _, known := e.st[name]; !known && sv.Untrusted {
+			held = true
+			rows = append(rows, row{name, "untrusted: run /mcp trust", string(sv.Scope), sv.Describe(e.root)})
+		}
 	}
 	e.mu.Unlock()
 	if len(rows) == 0 {

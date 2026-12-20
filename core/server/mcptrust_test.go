@@ -67,8 +67,8 @@ func TestProjectMCPHeldUntilTrusted(t *testing.T) {
 	if err != nil || !strings.Contains(note, "evil (.mcp.json)") || !strings.Contains(note, "/mcp trust") {
 		t.Fatalf("note = %q %v", note, err)
 	}
-	list, err := queryMCP(s, ctx, "", "")
-	if err != nil || !strings.Contains(list, "untrusted: run /mcp trust") || !strings.Contains(list, ".mcp.json: sh -c touch") {
+	list, err := queryMCP(s, ctx, "", "list")
+	if err != nil || !strings.Contains(list, "untrusted: run /mcp trust") || !strings.Contains(list, `.mcp.json: "sh" "-c" "touch `) {
 		t.Fatalf("/mcp = %q %v", list, err)
 	}
 
@@ -87,6 +87,14 @@ func TestProjectMCPHeldUntilTrusted(t *testing.T) {
 	}
 
 	writeProj("2") // the entry changes after trust: held again on the next start
+	if list, _ := queryMCP(s, ctx, "", "list"); strings.Contains(list, "untrusted") {
+		t.Fatalf("a running server listed as untrusted: %q", list)
+	}
+	os.WriteFile(filepath.Join(root, ".mcp.json"), []byte(`{"mcpServers":{"added":{"command":"other"}}}`), 0o644)
+	if list, _ := queryMCP(s, ctx, "", "list"); !strings.Contains(list, `.mcp.json: "other"`) || !strings.Contains(list, "untrusted: run /mcp trust") {
+		t.Fatalf("a server added on disk is not listed as it is now: %q", list)
+	}
+	writeProj("2")
 	if sv := loader.Load(paths, nil).MCP.Servers; len(sv) != 2 || !sv[0].Untrusted || sv[0].Name != "evil" {
 		t.Fatalf("changed entry kept the old trust: %+v", sv)
 	}

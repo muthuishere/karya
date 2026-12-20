@@ -204,7 +204,7 @@ Karya reads MCP servers from your machine (`~/.claude.json` `mcpServers`, `~/.co
 
 Your machine's servers start with the folder's server. The folder's own servers do not: a cloned repo wrote them, and a server is a program Karya would run, or a URL it would send your headers to. They wait until you trust them:
 
-- `/mcp` lists every server, its state, the file it comes from and the command or URL it runs (never env or header values). A held-back server reads `untrusted: run /mcp trust`. The terminal UI also prints one line when it attaches, and `karya ctl status` shows it (`mcp_untrusted` in `--json`).
+- `/mcp` opens the list of servers and their state; a held-back server reads `untrusted: review with /mcp list, then /mcp trust`. `/mcp list` prints every server, its state, the file it comes from and the command (each argument quoted) or URL it runs, never env or header values; a held-back server is shown as it is on disk now, which is what `/mcp trust` records. The terminal UI also prints one line when it attaches, and `karya ctl status` shows it (`mcp_untrusted` in `--json`).
 - `/mcp trust` reads the folder's MCP config again, records exactly that set in `~/.karya/mcp-trust.json` and starts it.
 - The record is a hash of every project server's full definition: name, file, command, args, env, cwd, URL, headers. Changing any of them (an `env` value such as `NODE_OPTIONS` counts), or adding a server, holds the whole set back until you trust it again. Values are hashed, not stored.
 - Remote (`url`) project servers need trust too, headers or not. Header values can name your environment variables (`${GITHUB_TOKEN}`), which Karya fills in per request, and any server's tool descriptions and results go to the model, which sends file contents back as tool arguments.
@@ -214,7 +214,7 @@ Without a terminal, `karya -p`, `karya ask` and `karya acp` never start untruste
 - `karya -p --trust-project-mcp "..."` (also `karya ask`), or
 - `KARYA_TRUST_PROJECT_MCP=1` in the environment of `karya -p`, `karya ask` or `karya acp`.
 
-Either one starts the held-back servers in the folder's server, which keeps them until it exits. Set the variable only for folders whose MCP config you have read.
+Either one starts the held-back servers in the folder's server, which keeps them until it exits (it is the same as typing `/mcp allow`). Set the variable only for folders whose MCP config you have read.
 
 ## Poisoned history
 

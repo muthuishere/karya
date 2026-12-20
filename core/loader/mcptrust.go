@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -150,8 +151,10 @@ func TrustProjectMCP(p Paths) ([]MCPServer, error) {
 }
 
 // Describe is one line naming where a server comes from and what it runs or
-// reaches: the file relative to root, then the argv or the URL. Env and
-// header values never appear.
+// reaches: the file relative to root, then every argv element or the URL,
+// each quoted, uncut, so control characters or padding cannot hide part of
+// a command from the user who is asked to trust it. Env and header values
+// never appear.
 func (s MCPServer) Describe(root string) string {
 	src := s.Source
 	if root != "" {
@@ -159,12 +162,12 @@ func (s MCPServer) Describe(root string) string {
 			src = r
 		}
 	}
-	what := s.Config.URL
-	if len(s.Config.Command) > 0 {
-		what = strings.Join(s.Config.Command, " ")
+	var what []string
+	for _, a := range s.Config.Command {
+		what = append(what, strconv.Quote(a))
 	}
-	if r := []rune(what); len(r) > 120 {
-		what = string(r[:120]) + "..."
+	if len(what) == 0 {
+		what = []string{strconv.Quote(s.Config.URL)}
 	}
-	return src + ": " + what
+	return src + ": " + strings.Join(what, " ")
 }
