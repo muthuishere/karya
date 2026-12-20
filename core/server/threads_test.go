@@ -183,9 +183,9 @@ func TestThreadsSpawnTwoDifferentModelsAndHarnesses(t *testing.T) {
 	if len(gotB) != 1 || gotB[0].Model != "beta-model" {
 		t.Fatalf("provB requests = %+v", gotB)
 	}
-	// A freehand thread gets bash and history, nothing else.
-	if !slices.Equal(gotB[0].Tools, []string{"bash", "history"}) {
-		t.Fatalf("freehand thread offers %v, want exactly bash and history (standard thread: %v)", gotB[0].Tools, gotA[0].Tools)
+	// A freehand thread gets freehandThreadTools, nothing else.
+	if !slices.Equal(gotB[0].Tools, freehandThreadTools) {
+		t.Fatalf("freehand thread offers %v, want exactly %v (standard thread: %v)", gotB[0].Tools, freehandThreadTools, gotA[0].Tools)
 	}
 
 	listRes := callTool(t, eng, "thread_list", map[string]any{}, sess)

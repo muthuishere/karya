@@ -81,15 +81,15 @@ func fhTurn(t *testing.T, e *Toolnexus, sid, prompt string) {
 	}
 }
 
-// With no MCP server freehand sends bash and history alone: no tiers, no
-// tool_search.
+// With no MCP server freehand sends its own tools alone (freehandThreadTools):
+// no tiers, no tool_search.
 func TestFreehandWithoutMCPSendsBashAndHistory(t *testing.T) {
 	prov := &cmProvider{}
 	e := fhEngine(t, prov, 0, nil)
 	fhTurn(t, e, "20261220-000000-fhplain", "what is 1 + 1")
 	prov.mu.Lock()
 	defer prov.mu.Unlock()
-	if got := strings.Join(prov.tools[0], ","); got != "bash,history" {
+	if got, want := strings.Join(prov.tools[0], ","), strings.Join(freehandThreadTools, ","); got != want {
 		t.Fatalf("freehand tools = %s", got)
 	}
 }

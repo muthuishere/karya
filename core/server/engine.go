@@ -657,6 +657,10 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 	hMode, _ := e.harnessFor(session, p)
 	sc.harnessName = hMode
 	hooks := sc.sharedHooks(e)
+	sp := e.sessionPrompt(session, p)
+	if hMode == HarnessFreehand {
+		sp = e.freehandSystem(session)
+	}
 	var harness tn.Harness
 	switch hMode {
 	case HarnessFreehand:
@@ -666,7 +670,16 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 			defer sc.mu.Unlock()
 			return sc.mode == ModePlan || e.InPlanMode(session)
 		}
-		harness, err = buildHarness(hMode, e.root, planMode, true)
+		prov, _, _ := strings.Cut(p.Ref, "/")
+		harness, err = buildHarness(hMode, e.root, harnessOpts{
+			planMode:      planMode,
+			prompt:        sp.System,
+			replacePrompt: true,
+			hooks:         hooks,
+			provider:      prov,
+			model:         p.Model,
+			contextWindow: p.shownWindow(),
+		})
 		if err != nil {
 			return nil, fmt.Errorf("harness %s: %w", hMode, err)
 		}
@@ -681,10 +694,6 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 	// call_tool beside them.
 	if sc.code = code; code {
 		tiers = nil
-	}
-	sp := e.sessionPrompt(session, p)
-	if hMode == HarnessFreehand {
-		sp = e.freehandSystem(session)
 	}
 	// The session's CachePlan is fixed with its client; its adapter marks
 	// every request (BodyTransform) and the HTTP client meters cache use.

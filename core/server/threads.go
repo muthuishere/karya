@@ -633,7 +633,13 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 	var harness tn.Harness
 	if te.meta.Harness != "" && te.meta.Harness != HarnessStandard {
 		var err error
-		harness, err = buildHarness(te.meta.Harness, workDir, nil, false)
+		prov, _, _ := strings.Cut(p.Ref, "/")
+		harness, err = buildHarness(te.meta.Harness, workDir, harnessOpts{
+			hooks:         hooks,
+			provider:      prov,
+			model:         p.Model,
+			contextWindow: p.shownWindow(),
+		})
 		if err != nil {
 			return fmt.Errorf("harness %s: %w", te.meta.Harness, err)
 		}
