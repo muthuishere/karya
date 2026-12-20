@@ -55,6 +55,9 @@ func exportMarkdown(session, model string, at time.Time, hist []any) (string, in
 		head := ""
 		switch mm["role"] {
 		case "user":
+			if isHarnessNote(mm) {
+				continue // a harness's meter or note, not the user's words
+			}
 			if isToolResultMsg(mm) {
 				for _, b := range blocksOf(mm) {
 					if b["type"] == "tool_result" {

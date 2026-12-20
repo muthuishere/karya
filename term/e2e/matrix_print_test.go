@@ -111,11 +111,16 @@ func TestMatrixPrint(t *testing.T) {
 					Prompt string `json:"prompt"`
 				}
 				err := json.Unmarshal([]byte(so), &out)
-				if err == nil && code == 0 && out.OK && strings.HasPrefix(out.Prompt, "[meter]") {
-					knownBug(t, "freehand-rewind-meter", "rewind counted the freehand meter line as the newest prompt (core/server/rewind.go:36 treats every non-tool user message as a prompt); it rewound %q, not %q", out.Prompt, "back to the first")
-				}
 				if err != nil || code != 0 || !out.OK || out.Prompt != "back to the first" {
 					t.Fatalf("exit %d %v %+v\nstdout %s\nstderr %s", code, err, out, so, se)
+				}
+				// The next turn must not carry the dropped prompt back (freehand
+				// also keeps the conversation in its transcript.json).
+				r := e.runJSON(dir, "fake/m1", nil, "--resume", first, "after the rewind")
+				mustOK(t, r)
+				all := api.all()
+				if last := all[len(all)-1].allText(); strings.Contains(last, "back to the first") || !strings.Contains(last, "after the rewind") {
+					t.Fatalf("the turn after the rewind still carries the dropped prompt (or lacks the new one): %.600s", last)
 				}
 			})
 			t.Run("export", func(t *testing.T) {

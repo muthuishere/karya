@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	tn "github.com/muthuishere/toolnexus/golang"
 )
@@ -105,4 +106,39 @@ func TestRewindPastAPoisonedSummary(t *testing.T) {
 		t.Errorf("prompt = %q", res.Prompt)
 	}
 	runTurn(t, e, "s1", "carry on")
+}
+
+// A freehand session's saved history carries the harness's "[meter] ..."
+// line as a user message; rewind goes back to the prompt the user typed.
+func TestRewindSkipsTheFreehandMeterLine(t *testing.T) {
+	isolate(t)
+	rec := &recorder{}
+	srv := anthropicLong(t, rec, func(n int, afterSummary bool) map[string]any {
+		return map[string]any{"input_tokens": 50, "output_tokens": 1}
+	})
+	e, _, st := newEngine(t, Provider{BaseURL: srv.URL, Style: tn.StyleAnthropic, Model: "claude-test", KeyValue: "fake-local-key", ContextWindow: 200000})
+	hist := []any{
+		map[string]any{"role": "user", "content": "first"},
+		map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "text", "text": "one"}}},
+		map[string]any{"role": "user", "content": "back to the first"},
+		map[string]any{"role": "user", "content": "[meter] context 1.2k tokens | cache hit 0% | cost n/a"},
+		map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "text", "text": "two"}}},
+	}
+	if err := st.Save("s1", hist); err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.Rewind("s1", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Prompt != "back to the first" || res.Remaining != 2 {
+		t.Fatalf("rewind = %+v, want the typed prompt and 2 messages left", res)
+	}
+	if _, err := e.Rewind("s1", 2); err == nil {
+		t.Fatal("rewind 2 with one prompt left: want an error (the meter is not a prompt)")
+	}
+	md, n := exportMarkdown("s1", "m", time.Now(), hist)
+	if strings.Contains(md, "[meter]") || n != 4 {
+		t.Fatalf("export wrote the meter line or a wrong count (%d):\n%s", n, md)
+	}
 }

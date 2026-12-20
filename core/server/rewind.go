@@ -33,7 +33,7 @@ func (e *Toolnexus) Rewind(session string, n int) (RewindResult, error) {
 	}
 	var starts []int // index of each real user prompt
 	for i, m := range hist {
-		if mm, ok := m.(map[string]any); ok && mm["role"] == "user" && !isToolResultMsg(mm) {
+		if mm, ok := m.(map[string]any); ok && mm["role"] == "user" && !isToolResultMsg(mm) && !isHarnessNote(mm) {
 			starts = append(starts, i)
 		}
 	}
@@ -74,6 +74,15 @@ func isToolResultMsg(m map[string]any) bool {
 		}
 	}
 	return false
+}
+
+// isHarnessNote reports whether a user message is a line a freehand harness
+// added, not something the user typed: ToolNexus's "[meter] context ..."
+// usage line and its "[harness] ..." notes. They reach the saved history, but
+// they are not prompts to rewind to, export or name a session by.
+func isHarnessNote(m map[string]any) bool {
+	t := strings.TrimSpace(promptText(m))
+	return strings.HasPrefix(t, "[meter] ") || strings.HasPrefix(t, "[harness] ")
 }
 
 // promptText is the text of a user message, for putting back in the composer.
