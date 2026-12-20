@@ -22,11 +22,11 @@ Karya is my answer to that list. It is a runtime first and a terminal UI second.
 
 **The server outlives the client.** Each folder has its own background server. Close the terminal, lose the SSH connection or crash the UI, and the turn continues. Reopen and the session is there. This is the design, not a feature added later.
 
-**The harness is configurable.** Three harnesses ship: `standard` (tiered tool loading, prompt caching, skills, MCP, sub-agents), `freehand` (a one-paragraph prompt with only `bash` and `history`, plus your MCP tools) and `codemode` (the model writes JavaScript against Karya's tools in an embedded, in-process REPL). Switch per session with `/harness`, per call with `--harness`, per shell with `KARYA_HARNESS`, or in `settings.json`. Permissions and hooks apply on all three. See [Harnesses](../../harnesses/).
+**The harness is configurable.** Three harnesses ship: `standard` (tiered tool loading, prompt caching, skills, MCP, sub-agents), `freehand` (a one-paragraph prompt with only `bash` and `history`, plus your MCP tools) and `codemode` (the model writes JavaScript against Karya's tools in an embedded, in-process REPL). Switch per session with `/harness`, per call with `--harness`, through `KARYA_HARNESS`, or in `settings.json`. Permissions and hooks apply on all three. See [Harnesses](../../harnesses/).
 
-**One wire protocol for every client.** The terminal, `karya -p`, `karya ask --json` and `karya ctl` all talk to the same server through one documented NDJSON protocol. Scripting a running UI is a normal use, and Karya's own end-to-end tests do it.
+**One wire protocol for every client.** The terminal, `karya -p` and `karya ask --json` all talk to the same server through one documented NDJSON protocol. Scripting is a normal use: `karya ctl` drives a running UI over its own local socket, and Karya's own end-to-end tests do it.
 
-**Models are not locked in.** API providers, local models with no key (Ollama, LM Studio), ACP agents, and a small exec adapter for anything else. A session can change model in the middle, and an optional fallback list switches automatically on credit, auth, rate-limit, overload, network or stuck-loop errors.
+**Models are not locked in.** API providers, local models with no key (Ollama, LM Studio), ACP agents, and a small exec adapter for anything else. A session can change model in the middle, and an opt-in fallback list switches automatically on credit, auth, rate-limit, overload, network or stuck-loop errors.
 
 **Keys are references.** Config accepts `env:NAME`, `sec:NAME`, `dotenv:NAME` or a `${command}`. A literal key is refused.
 
@@ -39,8 +39,8 @@ Karya is my answer to that list. It is a runtime first and a terminal UI second.
 ## Where Karya is worse
 
 - **It is young.** The first release was v0.1.0 and the current one is v0.1.7. Expect rough edges and fast changes. It has tests, but far fewer users than the established tools, so fewer bugs have been found by other people.
-- **No Homebrew tap.** Install scripts for macOS, Linux and Windows, an npm wrapper and signed release archives exist, but there is no Homebrew formula.
-- **macOS is the tested platform.** Linux and Windows build and pass `go vet`, but they see less daily testing than macOS.
+- **No Homebrew tap.** Install scripts for macOS, Linux and Windows, an npm wrapper and release archives exist, but there is no Homebrew formula yet.
+- **macOS is the tested platform.** Linux and Windows release builds exist and `task check` vets the core for both, but they see less daily testing than macOS. The macOS binaries are ad-hoc codesigned, not notarized.
 - **ACP agents keep their own loop.** When Codex, OpenCode or another agent runs through Karya over ACP, it brings its own tools: Karya's harness choice and Code Mode do not apply, and `/compact` and `/rewind` refuse because the agent owns its history. Its permission requests do come to Karya's prompt.
 - **No subscription login of its own.** Karya does not sign in to a vendor subscription. Bring an API key, or drive an agent CLI you are already signed in to over ACP. Your accounts, your terms: check the terms of whatever you connect.
 - **Only two permission modes.** Default (asks) and bypass (never asks). There is a read-only Plan Mode, but no accept-edits mode.

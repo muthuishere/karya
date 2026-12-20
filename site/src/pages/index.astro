@@ -5,18 +5,18 @@ import HarnessTabs from '../islands/HarnessTabs';
 import { u, REPO, RELEASES, VERSION } from '../lib/site';
 
 const why = [
-  { ico: '1', title: 'One binary', text: 'karya opens the terminal UI, karya -p runs one prompt, karya connect adds a key. Signed macOS builds plus Linux and Windows archives.', href: '/install/' },
+  { ico: '1', title: 'One binary', text: 'karya opens the terminal UI, karya -p runs one prompt, karya connect adds a key. Prebuilt archives for macOS (ad-hoc codesigned), Linux and Windows.', href: '/install/' },
   { ico: 'S', title: 'A server per folder', text: 'Every folder gets its own background server. Close the terminal, lose SSH, crash the UI: the running turn keeps going and the session is there when you return.', href: '/features/#server' },
   { ico: 'H', title: 'A configurable harness', text: 'Pick how the model works: standard (tiered tools, MCP, sub-agents), freehand (bash and history only) or Code Mode (in-process JavaScript). Per session, per call, or in settings.', href: '/harnesses/' },
   { ico: 'M', title: 'Any model, local or API', text: 'Anthropic, OpenAI, Google, OpenRouter, Groq, xAI, Mistral and more, or Ollama and LM Studio with no key at all. Agent CLIs over ACP, anything else as an exec provider.', href: '/features/#providers' },
   { ico: 'K', title: 'Keys are references', text: 'Config holds env:NAME, sec:NAME, dotenv:NAME or a ${command}. A literal key in a config file is refused, so there is no secret to commit by mistake.', href: '/features/#keys' },
-  { ico: 'R', title: 'Built to recover', text: 'File-restoring /rewind without Git, /compact on demand, automatic model fallback on credit, rate-limit or overload errors, and a guard against poisoned history.', href: '/features/#rewind' },
+  { ico: 'R', title: 'Built to recover', text: 'File-restoring /rewind without Git, /compact on demand, opt-in model fallback on credit, rate-limit or overload errors, and a guard against poisoned history.', href: '/features/#rewind' },
 ];
 
 const inside = [
-  ['Terminal UI', '37 built-in slash commands plus your own, @-file mentions, themes, a context inspector.', '/features/#tui'],
+  ['Terminal UI', '41 built-in slash commands plus your own, @-file mentions, themes, a context inspector.', '/features/#tui'],
   ['Headless', 'karya -p and karya ask with text, JSON or stream-json output.', '/features/#headless'],
-  ['Usage ledger', '/usage: tokens, cache, cost, turns, tools and models, priced from prices.json.', '/features/#usage'],
+  ['Usage ledger', '/usage: tokens, cache, cost, turns, tools and models, priced from shipped defaults plus your prices.json.', '/features/#usage'],
   ['Sessions', 'Resume, name, export to Markdown, import other agents\' sessions.', '/features/#sessions'],
   ['Memory', 'Auto-memory per scope, handover notes on /clear, /dream to consolidate.', '/features/#memory'],
   ['Skills and MCP', 'Reads the skill folders you already have and the usual .mcp.json configs.', '/features/#skills'],
@@ -99,7 +99,7 @@ karya -p "explain the changes in this repository"`;
       <div class="section-head">
         <div class="eyebrow">The harness is configurable</div>
         <h2>Three ways for the model to work. You choose.</h2>
-        <p class="lead">A harness is what the model is given: its prompt, its tools, and how it calls them. Karya ships three and lets you switch per session (<code>/harness</code>), per call (<code>--harness</code>), per shell (<code>KARYA_HARNESS</code>) or in <code>settings.json</code>.</p>
+        <p class="lead">A harness is what the model is given: its prompt, its tools, and how it calls them. Karya ships three and lets you switch per session (<code>/harness</code>), per call (<code>--harness</code>), by environment (<code>KARYA_HARNESS</code>) or in <code>settings.json</code>.</p>
       </div>
       <HarnessTabs client:visible />
       <p style="margin-top:18px"><a href={u('/harnesses/')}>Compare the harnesses in depth &rarr;</a></p>
@@ -118,7 +118,6 @@ karya -p "explain the changes in this repository"`;
           <h4>Clients</h4>
           <span class="chip">karya<small>terminal UI</small></span>
           <span class="chip">karya -p / ask<small>one-shot, text or JSON</small></span>
-          <span class="chip">karya ctl<small>script a running UI</small></span>
           <span class="chip">karya acp<small>Agent Client Protocol for editors</small></span>
           <span class="chip">karya thread / mcp<small>threads, headless or over MCP</small></span>
         </div>

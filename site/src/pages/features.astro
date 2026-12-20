@@ -138,7 +138,7 @@ karya ctl read --lines 40`;
       <h2 id="fallback">Model fallback</h2>
       <p>Off by default. When a turn fails for a listed cause, the session moves to the next model in your list and continues the same task with the work already done. The status line shows the model it fell back to.</p>
       <Cmd lang="json" title="~/.karya/karya.json" code={snip3} />
-      <p>Causes: <code>credit</code> (402 or a billing 403), <code>auth</code>, <code>rate</code> (429), <code>overload</code> (5xx after retries), <code>network</code>, and <code>stuck</code> (the same tool calls, or nothing, for <code>stuck_rounds</code> rounds). With no fallback left, a rate limit waits for <code>Retry-After</code>; <code>/retry</code> ends the wait. Before every send, a poisoned-history guard also leaves out orphaned tool calls and results.</p>
+      <p>Causes: <code>credit</code> (402 or a billing 403), <code>auth</code>, <code>rate</code> (429), <code>overload</code> (500, 502, 503 or 529 after retries), <code>network</code>, and <code>stuck</code> (the same tool calls, or nothing, for <code>stuck_rounds</code> rounds). With no fallback left, a rate limit waits for <code>Retry-After</code>; <code>/retry</code> ends the wait. Before every send, a poisoned-history guard also leaves out orphaned tool calls and results.</p>
 
       <h2 id="context">Context windows and compaction</h2>
       <ul>
@@ -172,7 +172,7 @@ karya ctl read --lines 40`;
 
       <h2 id="skills">Skills and MCP</h2>
       <ul>
-        <li><b>Skills</b> are read from <code>.claude/skills</code>, <code>.agents/skills</code> and <code>.opencode/skills</code> in the folder, then the same folders in your home directory. Pin skills so they are always listed with <code>skills.json</code>. <code>/skills</code> shows what this session has.</li>
+        <li><b>Skills:</b> in the folder and in your home directory, Karya uses the first of <code>.agents/skills</code>, <code>.claude/skills</code> and <code>.opencode/skills</code> that has skills (in the home directory the opencode one is <code>~/.config/opencode/skills</code>); extensions' skills come last. Pin skills so they are always listed with <code>skills.json</code>. <code>/skills</code> shows what this session has.</li>
         <li><b>MCP client:</b> servers come from the usual <code>.mcp.json</code>-style configs and from extensions; <code>/mcp</code> shows their status.</li>
         <li><b>MCP server:</b> <code>karya mcp</code> serves MCP over stdio, exposing Karya's thread orchestration tools backed by the running server.</li>
       </ul>
@@ -196,7 +196,7 @@ karya ctl read --lines 40`;
       </ul>
 
       <h2 id="permissions">Permissions</h2>
-      <p>Two modes: <b>default</b> asks before anything that is not read-only, and <b>bypass</b> never asks. Shift+Tab or <code>--bypass</code> switches. A permission prompt that cannot be answered fails closed. ACP agents' own permission requests go through the same prompt (yes, always, no).</p>
+      <p>Two modes: <b>default</b> asks before anything that is not read-only, and <b>bypass</b> never asks. Shift+Tab or <code>--bypass</code> switches. A permission prompt that cannot be answered fails closed. ACP agents' own permission requests go through the same prompt (yes, no, and always when the agent offers it).</p>
 
       <h2 id="hooks">Hooks</h2>
       <p>Lifecycle hooks fire on every harness. Events include <code>Setup</code>, <code>SessionStart</code>, <code>UserPromptSubmit</code>, <code>PreToolUse</code>, <code>PostToolUse</code>, <code>PostToolUseFailure</code>, <code>PostToolBatch</code>, <code>PermissionRequest</code>, <code>Notification</code>, <code>Stop</code>, <code>StopFailure</code>, <code>PreCompact</code>, <code>SubagentStart</code>, <code>PreModelSwitch</code>, <code>ConfigChange</code>, <code>FileChanged</code>, <code>WorktreeCreate</code> and more.</p>
@@ -217,7 +217,7 @@ karya ctl read --lines 40`;
       <h2 id="ctl">karya ctl and the wire protocol</h2>
       <p><code>karya ctl</code> drives a running terminal UI the way a person would, over a private unix socket: type, press keys, pick from menus, approve or deny, read the screen, and wait for a state. It is how Karya's own end-to-end tests work.</p>
       <Cmd code={snip5} />
-      <p>Every client, including the terminal itself, talks to the folder's server over one documented NDJSON protocol: <a href={u('/docs/ctl/')}>karya ctl</a> · <a href={u('/docs/wire-protocol/')}>wire protocol</a>.</p>
+      <p><code>karya ctl</code> talks to the UI process over its own local socket (<a href={u('/docs/ctl/')}>karya ctl guide</a>). The UI itself, <code>karya -p</code> and <code>karya ask</code> talk to the folder's server over one documented NDJSON protocol (<a href={u('/docs/wire-protocol/')}>wire protocol</a>).</p>
 
       <h2 id="acp">karya acp for editors</h2>
       <p><code>karya acp</code> speaks the Agent Client Protocol on stdio, so an editor that supports ACP can use Karya as its agent, including <code>session/set_model</code>.</p>

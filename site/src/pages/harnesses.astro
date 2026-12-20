@@ -28,7 +28,7 @@ const snip2 = `# in the terminal UI
 karya -p --harness freehand "run the tests and fix what fails"
 karya ask --json --harness codemode "list the TODOs in core/" | jq -r .final_output
 
-# every session started from this shell
+# read by the folder's server when it starts
 export KARYA_HARNESS=codemode`;
 const snip3 = `{ "harness": "freehand" }`;
 ---
@@ -111,9 +111,9 @@ const snip3 = `{ "harness": "freehand" }`;
       <p>Highest precedence first. A session override beats everything below it.</p>
       <ol class="steps">
         <li><b>Per session, in the terminal UI.</b> <code>/harness standard|freehand|codemode|reset</code> (alias <code>/mode</code>). With no argument it prints the current harness and why. <code>reset</code> drops the override.</li>
-        <li><b>Per call, headless.</b> <code>karya -p --harness freehand "..."</code> or <code>karya ask --harness codemode "..."</code>.</li>
+        <li><b>Per call, headless.</b> <code>karya -p --harness freehand "..."</code> or <code>karya ask --harness codemode "..."</code>. It applies to the new session that call starts; with <code>-c</code> it sets the folder server's default instead, until <code>/harness reset</code> or a restart.</li>
         <li><b>Per server.</b> <code>karya serve --harness freehand</code>.</li>
-        <li><b>Per shell.</b> <code>KARYA_HARNESS=freehand</code>.</li>
+        <li><b>Environment.</b> <code>KARYA_HARNESS=freehand</code>, read by the folder's server process. A server that is already running keeps its value; restart it, or use <code>/harness</code>.</li>
         <li><b>Settings file.</b> <code>~/.karya/settings.json</code> or <code>&lt;folder&gt;/.karya/settings.json</code>: <code>&#123;"harness": "freehand"&#125;</code>.</li>
       </ol>
       <Cmd title="Examples" code={snip2} />

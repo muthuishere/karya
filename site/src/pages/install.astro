@@ -40,9 +40,9 @@ task install   # builds bin/karya (signed on macOS) and links ~/.local/bin/karya
       <table>
         <thead><tr><th>Platform</th><th>Architectures</th><th>Notes</th></tr></thead>
         <tbody>
-          <tr><td>macOS</td><td><code>arm64</code>, <code>amd64</code></td><td>Developer ID signed, hardened runtime. The primary tested platform.</td></tr>
-          <tr><td>Linux</td><td><code>amd64</code>, <code>arm64</code></td><td>Builds and passes <code>go vet</code>; less daily testing.</td></tr>
-          <tr><td>Windows</td><td><code>amd64</code></td><td>Builds and passes <code>go vet</code>; less daily testing.</td></tr>
+          <tr><td>macOS</td><td><code>arm64</code>, <code>amd64</code></td><td>Release binaries are ad-hoc codesigned (not notarized). The primary tested platform.</td></tr>
+          <tr><td>Linux</td><td><code>amd64</code>, <code>arm64</code></td><td>Release builds; <code>task check</code> vets the core for this OS. Less daily testing.</td></tr>
+          <tr><td>Windows</td><td><code>amd64</code></td><td>Release builds; <code>task check</code> vets the core for this OS. Less daily testing.</td></tr>
         </tbody>
       </table>
       <p>For model access, any one of these works:</p>
