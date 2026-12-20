@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -120,7 +119,7 @@ func TestMatrixHarnessPrecedence(t *testing.T) {
 				return
 			}
 			if tc.known != "" {
-				knownBug(t, tc.known, "got %s, want %s (docs/usage.md: karya serve --harness beats KARYA_HARNESS; core/server/harness.go:122 ignores a server default equal to standard)", got, tc.want)
+				knownBug(t, tc.known, "got %s, want %s (docs/usage.md: karya serve --harness beats KARYA_HARNESS; core/server/harness.go:124 ignores a server default equal to standard)", got, tc.want)
 				return
 			}
 			t.Fatalf("harness %s, want %s", got, tc.want)
@@ -157,16 +156,8 @@ func TestMatrixThreads(t *testing.T) {
 			if len(calls) == 0 {
 				t.Fatal("the thread made no request")
 			}
-			// A sub-agent's standard tool set is flat (no tool_search).
 			names := toolNames(calls[0])
-			got := "standard"
-			switch {
-			case slices.Contains(names, "REPL"):
-				got = "codemode"
-			case slices.Contains(names, "history") && !slices.Contains(names, "edit"):
-				got = "freehand"
-			}
-			if got != h {
+			if got := threadHarnessOf(calls[0]); got != h {
 				if h == "codemode" {
 					knownBug(t, "thread-codemode-ignored", "a thread spawned with --harness codemode reports harness=codemode but its requests carry the standard sub-agent tools %v (core/server/threads.go:634 calls buildHarness, which returns nil for codemode, core/server/harness.go:147)", names)
 					return
@@ -238,12 +229,24 @@ func TestMatrixMCPServer(t *testing.T) {
 	for _, h := range harnesses {
 		t.Run("thread_spawn/"+h, func(t *testing.T) {
 			id++
+			n := len(api.all())
 			r := c.call(id, "tools/call", map[string]any{"name": "thread_spawn", "arguments": map[string]any{
 				"prompt": "what is 1 + 1", "name": "m-" + h, "harness": h, "background": false}}, 60*time.Second)
 			res, _ := r["result"].(map[string]any)
 			b, _ := json.Marshal(res)
 			if res["isError"] == true || !strings.Contains(string(b), "harness="+h) {
 				t.Fatalf("thread_spawn: %s", b)
+			}
+			calls := api.all()[n:]
+			if len(calls) == 0 {
+				t.Fatal("the thread made no request")
+			}
+			if got := threadHarnessOf(calls[0]); got != h {
+				if h == "codemode" {
+					knownBug(t, "thread-codemode-ignored", "thread_spawn over karya mcp with harness=codemode ran with the standard sub-agent tools %v", toolNames(calls[0]))
+					return
+				}
+				t.Fatalf("the thread's request was built by %s, want %s", got, h)
 			}
 		})
 	}
@@ -358,7 +361,7 @@ func TestMatrixACPAgent(t *testing.T) {
 				r := c.call(14, "no/such", map[string]any{}, 10*time.Second)
 				if code := errCode(r); code != -32601 {
 					if code == -32603 {
-						knownBug(t, "acp-method-not-found-code", "karya acp answers an unknown method with -32603 (internal error), JSON-RPC 2.0 says -32601; karya mcp gets it right: %v", r)
+						knownBug(t, "acp-method-not-found-code", "karya acp answers an unknown method with -32603 (internal error), JSON-RPC 2.0 says -32601; karya mcp gets it right (core/cli/acp/acp.go:349 returns a plain error, which acp.go:177 sends as -32603): %v", r)
 						return
 					}
 					t.Fatalf("unknown method reply %v", r)

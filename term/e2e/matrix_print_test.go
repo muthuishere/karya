@@ -148,13 +148,24 @@ func TestMatrixPrint(t *testing.T) {
 					t.Fatalf("the refusal does not say plan mode: %q", r.Text)
 				}
 			})
+			t.Run("tool/plan-mode-with-bypass-flag", func(t *testing.T) {
+				r := e.runJSON(dir, "fake/m1", nil, append(hz, "--mode", "plan", "--bypass", "RUN:touch plan-bypass.txt")...)
+				if exists(filepath.Join(dir, "plan-bypass.txt")) {
+					knownBug(t, "plan-bypass-flag-conflict", "karya -p --mode plan --bypass ran a write: --bypass silently replaces --mode plan (core/cli/prompt/main.go:232) instead of refusing the conflicting flags; calls %+v", callsOf(r))
+				}
+			})
 			t.Run("tool/nonzero-exit", func(t *testing.T) {
 				r := e.runJSON(dir, "fake/m1", nil, append(hz, "--bypass", "RUN:echo failing-tool; exit 3")...)
 				mustOK(t, r)
 				if !strings.Contains(r.Text, "saw:") || !strings.Contains(r.Text, "failing-tool") {
 					t.Fatalf("the failed command's output did not reach the model: %q", r.Text)
 				}
-				t.Logf("model saw: %.300s", r.Text)
+				// The model must be able to tell the command failed: an
+				// error result, or the exit status in the output.
+				call := findCall(t, r, "failing-tool")
+				if !call.IsError && !strings.Contains(r.Text, "3") {
+					knownBug(t, "nonzero-exit-invisible", "under %s a command that printed failing-tool and exited 3 came back as a success with no exit status: the model saw %q, tool result %+v", h, r.Text, call)
+				}
 			})
 		})
 	}

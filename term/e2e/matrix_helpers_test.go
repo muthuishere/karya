@@ -86,6 +86,20 @@ func harnessOf(c apiCall) string {
 	return fmt.Sprintf("unknown%v", names)
 }
 
+// threadHarnessOf names the harness of a sub-agent thread's request. A
+// sub-agent's standard tool set is flat (no tool_search), so it is told
+// apart by edit.
+func threadHarnessOf(c apiCall) string {
+	names := toolNames(c)
+	switch {
+	case slices.Contains(names, "REPL"):
+		return "codemode"
+	case slices.Contains(names, "history") && !slices.Contains(names, "edit"):
+		return "freehand"
+	}
+	return "standard"
+}
+
 // exe runs `karya args...` in dir with the env's variables plus extra,
 // bounded by limit. Exit code -1 means it was killed at the limit.
 func (e *env) exe(dir string, limit time.Duration, extra []string, stdin string, args ...string) (string, string, int) {
