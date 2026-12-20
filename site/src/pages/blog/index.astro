@@ -1,0 +1,24 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { u } from '../../lib/site';
+const posts = (await getCollection('blog')).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+---
+<Base title="Blog" description="Notes on Karya: design choices and honest comparisons.">
+  <div class="page-hero">
+    <div class="container">
+      <div class="eyebrow">Blog</div>
+      <h1>Notes</h1>
+      <p class="lead">Design choices, comparisons, and what changed.</p>
+    </div>
+  </div>
+  <div class="container" style="padding: 40px 24px 80px; max-width: 860px">
+    {posts.map((p) => (
+      <a class="card" href={u(`/blog/${p.id}/`)} style="display:block; margin-bottom:16px">
+        <p class="post-meta">{p.data.date.toISOString().slice(0, 10)}</p>
+        <h3>{p.data.title}</h3>
+        <p>{p.data.summary}</p>
+      </a>
+    ))}
+  </div>
+</Base>

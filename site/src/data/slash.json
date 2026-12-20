@@ -1,0 +1,138 @@
+[
+ [
+  "/help",
+  "list commands"
+ ],
+ [
+  "/clear [skip]",
+  "write .karya/HANDOVER.md, then start a new session (skip: no note)"
+ ],
+ [
+  "/handover [note]",
+  "write the handover note without clearing"
+ ],
+ [
+  "/resume <id>",
+  "switch to a stored session"
+ ],
+ [
+  "/resume-global",
+  "this folder's sessions across Karya and other agents (needs crossmem)"
+ ],
+ [
+  "/sessions",
+  "stored sessions, newest first"
+ ],
+ [
+  "/name <name>",
+  "name this session (tab title, header, /sessions)"
+ ],
+ [
+  "/memory [pause|resume|off|on|lint]",
+  "auto-memory: folders and state; pause or resume for this session"
+ ],
+ [
+  "/dream [store]",
+  "consolidate a memory store now (one model call)"
+ ],
+ [
+  "/context",
+  "what fills the context window: usage bar, skills, MCP, tools"
+ ],
+ [
+  "/skills · /mcp · /tools",
+  "agent skills, MCP servers and status, every tool with its source, tier and size"
+ ],
+ [
+  "/usage [today|week|month|all] [folder|all]",
+  "usage analytics: tokens, cache, cost, turns, tools, models"
+ ],
+ [
+  "/theme",
+  "colour themes with live preview"
+ ],
+ [
+  "/provider [id]",
+  "switch provider (its default model); not set up yet: add its key"
+ ],
+ [
+  "/model [model]",
+  "switch model within this provider"
+ ],
+ [
+  "/models [search]",
+  "search every provider's models and switch"
+ ],
+ [
+  "/connect <provider>",
+  "add a provider key (stored in the sec vault)"
+ ],
+ [
+  "/think [off|low|medium|high|adaptive|reset]",
+  "thinking or reasoning level for the next message"
+ ],
+ [
+  "/plan [off|<provider/model>]",
+  "enter or exit read-only Plan Mode, optionally with a planning model"
+ ],
+ [
+  "/harness · /mode [standard|freehand|codemode|reset]",
+  "harness status, or switch it"
+ ],
+ [
+  "/codemode [on|off|reset]",
+  "Code Mode status, or switch it for this session"
+ ],
+ [
+  "/compact [what to keep]",
+  "summarize older messages now; the session log keeps everything"
+ ],
+ [
+  "/rewind [n]",
+  "undo the last n prompts; files changed by the edit tools are put back"
+ ],
+ [
+  "/export [path]",
+  "write this session as Markdown"
+ ],
+ [
+  "/retry",
+  "after a rate limit: retry now instead of waiting for the reset"
+ ],
+ [
+  "/reload",
+  "re-read provider config"
+ ],
+ [
+  "/extensions",
+  "extension folders and what each adds"
+ ],
+ [
+  "/hooks [trust|reload]",
+  "lifecycle hooks loaded and left out; trust this folder's hooks"
+ ],
+ [
+  "/threads",
+  "list and switch to persistent child threads"
+ ],
+ [
+  "/watches",
+  "this session's listeners"
+ ],
+ [
+  "/agents",
+  "Karya servers on this machine"
+ ],
+ [
+  "/huddle <question>",
+  "discuss a decision with a room of expert personas"
+ ],
+ [
+  "/personas [search]",
+  "huddle personas you can seat"
+ ],
+ [
+  "/quit",
+  "detach and exit (turns keep running)"
+ ]
+]

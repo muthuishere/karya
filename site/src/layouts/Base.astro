@@ -1,0 +1,89 @@
+---
+import '../styles/global.css';
+import { u, NAV, REPO, RELEASES, VERSION, AUTHOR, AUTHOR_URL } from '../lib/site';
+import CopyCode from '../islands/CopyCode';
+import ThemeToggle from '../islands/ThemeToggle';
+
+interface Props { title?: string; description?: string; wide?: boolean }
+const { title, description = 'Karya is an open-source coding agent runtime in one Go binary: a per-folder background server, a configurable harness (standard, freehand, Code Mode), and any model, local or API.', wide = false } = Astro.props;
+const fullTitle = title ? `${title} · Karya` : 'Karya · a coding agent runtime with a configurable harness';
+const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/+$/, ''), '') || '/';
+const active = (href: string) => (href !== '/' && path.startsWith(href.replace(/\/$/, ''))) ? 'active' : '';
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={u('/favicon.svg')} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta name="author" content={AUTHOR} />
+    <script is:inline>
+      (function () {
+        try {
+          var t = localStorage.getItem('karya-theme');
+          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          document.documentElement.dataset.theme = t;
+        } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container header-row">
+        <a class="brand" href={u('/')} aria-label="Karya home">
+          <img src={u('/favicon.svg')} alt="" width="28" height="28" />
+          <span>Karya</span>
+          <span class="badge">v{VERSION}</span>
+        </a>
+        <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" />
+        <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+        <nav class="site-nav" aria-label="Main">
+          {NAV.map((l) => <a href={u(l.href)} class={active(l.href)}>{l.label}</a>)}
+          <a href={REPO} class="nav-gh" rel="noopener">GitHub</a>
+          <ThemeToggle client:load />
+        </nav>
+      </div>
+    </header>
+    <main id="main" class={wide ? 'main wide' : 'main'}>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <div class="brand small"><img src={u('/favicon.svg')} alt="" width="22" height="22" /><span>Karya</span></div>
+          <p class="muted">A coding agent runtime in one Go binary. MIT licensed.</p>
+          <p class="muted">&copy; 2026 <a href={AUTHOR_URL}>{AUTHOR}</a></p>
+        </div>
+        <div>
+          <h4>Product</h4>
+          <a href={u('/harnesses/')}>Harnesses</a>
+          <a href={u('/features/')}>Features</a>
+          <a href={u('/install/')}>Install</a>
+        </div>
+        <div>
+          <h4>Learn</h4>
+          <a href={u('/docs/')}>Docs</a>
+          <a href={u('/docs/usage/')}>Using Karya</a>
+          <a href={u('/blog/')}>Blog</a>
+        </div>
+        <div>
+          <h4>Project</h4>
+          <a href={REPO}>Source on GitHub</a>
+          <a href={RELEASES}>Releases</a>
+          <a href={REPO + '/issues'}>Issues</a>
+          <a href={REPO + '/blob/main/LICENSE'}>License (MIT)</a>
+        </div>
+      </div>
+    </footer>
+    <CopyCode client:idle />
+  </body>
+</html>

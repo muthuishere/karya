@@ -1,0 +1,137 @@
+---
+import Base from '../layouts/Base.astro';
+import Cmd from '../components/Cmd.astro';
+import HarnessTabs from '../islands/HarnessTabs';
+import { u, REPO } from '../lib/site';
+const toc = [
+  ['what', 'What a harness is'],
+  ['compare', 'Side by side'],
+  ['standard', 'standard'],
+  ['freehand', 'freehand'],
+  ['codemode', 'codemode (Code Mode)'],
+  ['select', 'Selecting a harness'],
+  ['codemode-switch', '/harness vs /codemode'],
+  ['providers', 'ACP and exec providers'],
+  ['choose', 'Which one to use'],
+];
+const snip1 = `const hits = await tools.grep({pattern: "func ParseHarness", path: "core"});
+const log = await $\`git log -n 5 --oneline\`;
+const issues = await mcp.github.search_issues({q: "harness"});
+const src = await tools.read({path: "core/server/harness.go"});
+const test = await $\`cd core && go test ./server/...\`;`;
+const snip2 = `# in the terminal UI
+/harness                 # harness: standard (default) ... available: standard, freehand, codemode
+/harness freehand        # applies from the next message
+/harness reset
+
+# headless
+karya -p --harness freehand "run the tests and fix what fails"
+karya ask --json --harness codemode "list the TODOs in core/" | jq -r .final_output
+
+# every session started from this shell
+export KARYA_HARNESS=codemode`;
+const snip3 = `{ "harness": "freehand" }`;
+---
+<Base title="Harnesses" description="Karya's harness is configurable: standard, freehand (bash and history only) and in-process Code Mode. How each works, how to switch, and when to use which.">
+  <div class="page-hero">
+    <div class="container">
+      <div class="eyebrow">Configurable harness</div>
+      <h1>standard, freehand, codemode</h1>
+      <p class="lead">Same server, same sessions, same permissions and hooks. What changes is how the model is asked to work: which tools it sees, how big its prompt is, and whether it calls tools one at a time or from a script.</p>
+    </div>
+  </div>
+  <div class="container page">
+    <aside class="side">
+      <div class="group">
+        <h4>On this page</h4>
+        {toc.map(([id, t]) => <a href={'#' + id}>{t}</a>)}
+      </div>
+      <div class="group">
+        <h4>Reference</h4>
+        <a href={u('/docs/usage/#toolnexus-harnesses-standard-freehand-codemode')}>Usage: harnesses</a>
+        <a href={u('/docs/code-mode/')}>Code Mode guide</a>
+        <a href={REPO + '/blob/main/core/server/harness.go'}>harness.go</a>
+      </div>
+    </aside>
+    <article class="prose">
+      <h2 id="what">What a harness is</h2>
+      <p>A harness is the contract between Karya and the model for a turn: the system prompt, the tool list, and the loop that runs the tools. Karya runs on ToolNexus (v0.32.0) and offers three harness styles for HTTP API providers. You can change it in the middle of a session; the change applies from the next message.</p>
+      <HarnessTabs client:visible />
+
+      <h2 id="compare">Side by side</h2>
+      <table>
+        <thead><tr><th></th><th><code>standard</code></th><th><code>freehand</code></th><th><code>codemode</code></th></tr></thead>
+        <tbody>
+          <tr><td>Tools the model sees</td><td>Tiered: core tools loaded, the rest found with <code>tool_search</code></td><td><code>bash</code>, <code>history</code>, connected MCP tools</td><td><code>REPL</code> and <code>Poll</code></td></tr>
+          <tr><td>System prompt</td><td>Full: rules files, skills index, memory, tools</td><td>One short paragraph, rules files, the folder, where skills and memories are on disk</td><td>The session's pinned prompt, plus a short Code Mode section</td></tr>
+          <tr><td>Sub-agents (<code>task</code>)</td><td>Yes, with <code>session_context</code></td><td>No</td><td>Yes, as <code>agent.run(...)</code></td></tr>
+          <tr><td>Skills</td><td>Yes</td><td>Paths only (read them with bash)</td><td><code>skills.search</code>, <code>skills.load</code></td></tr>
+          <tr><td>MCP</td><td>Yes</td><td>Yes</td><td><code>mcp.&lt;server&gt;.&lt;tool&gt;(...)</code></td></tr>
+          <tr><td>Context management</td><td>Automatic compaction, <code>/compact</code></td><td>The model drops stale output with <code>history</code>; overflow compaction as a backstop</td><td>Automatic compaction, <code>/compact</code></td></tr>
+          <tr><td>Permissions and hooks</td><td>Yes</td><td>Yes</td><td>Yes, for every call a script makes</td></tr>
+          <tr><td>Runtime needed</td><td>None</td><td><code>bash</code> on <code>PATH</code> (Unix)</td><td>None (embedded, no Node or Bun)</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="standard">standard <span class="pill">default</span></h2>
+      <p>Karya's own tool loop. It is the right choice for most work and the only one with the full feature set.</p>
+      <ul>
+        <li><b>Tiered tool loading.</b> A tool's schema costs tokens on every request, so not every tool is sent every time. Karya counts tool calls per folder (<code>.karya/tool-usage.json</code>) and keeps the most used tools loaded under budget pressure; the rest, such as LSP, are deferred until <code>tool_search</code> loads them. <code>KARYA_TOOL_BUDGET</code> sets the token budget for tool schemas.</li>
+        <li><b>Prompt caching.</b> The session's prompt prefix is pinned so it stays cacheable; memory changes reach a live session as a note before the next message instead of rewriting the prefix.</li>
+        <li><b>Skills, MCP servers and sub-agents</b> (the <code>task</code> tool: <code>general</code>, <code>explore</code>, <code>advisor</code> or your own types), plus memory, web tools, LSP, threads and Plan Mode.</li>
+      </ul>
+
+      <h2 id="freehand">freehand</h2>
+      <p>Bash for everything. The model gets two tools and a one-paragraph prompt, and is told that its context is its own to manage.</p>
+      <ul>
+        <li><b><code>bash</code></b> runs commands in the folder; a command that exits non-zero is reported as a failed call (and fires <code>PostToolUseFailure</code>). The model sets <code>timeout_seconds</code> for slow commands.</li>
+        <li><b><code>history</code></b> lets the model drop old tool results by call id, replacing them with stubs. Overflow compaction stays on as a backstop for a model that never prunes.</li>
+        <li><b>MCP tools</b> from any server you connected are added, sent in full.</li>
+        <li>Each request ends with a <b>meter line</b>: context used and cache hit.</li>
+        <li><b>Not available:</b> sub-agents, threads, skills or memory tools. The prompt says where skills and memories are on disk so the model can read them with bash.</li>
+        <li><b>Plan Mode</b> blocks bash, so <code>read</code>, <code>grep</code>, <code>glob</code>, <code>write_plan</code> and <code>exit_plan_mode</code> are added while it is on.</li>
+      </ul>
+      <p>This is the whole freehand behaviour prompt, as shipped in <code>core/server/harness.go</code>:</p>
+      <blockquote>You are Karya, a coding agent working in one project folder through bash: run commands, write scripts, read and edit files with it. Set timeout_seconds for slow commands. Any other tool you are given comes from an MCP server the user connected. Your context is yours to manage: when old tool output is no longer needed, call history with drop=[call ids] to replace those results with stubs. Work until the task is done, then answer briefly.</blockquote>
+
+      <h2 id="codemode">codemode (Code Mode)</h2>
+      <p>The model sees <code>REPL</code> and <code>Poll</code> instead of the full tool list, and writes short JavaScript that calls Karya's tools as functions. The engine is <a href="https://github.com/muthuishere/clicodemode">clicodemode</a> (v0.8.0), embedded in-process.</p>
+      <Cmd lang="js" title="What a Code Mode script looks like" code={snip1} />
+      <ul>
+        <li><b>Namespaces:</b> core tools (<code>tools.read</code>, <code>edit</code>, <code>write</code>, <code>grep</code>, <code>glob</code>), the shell (<code>&#36;&#96;...&#96;</code>, each <code>&#36;&#123;...&#125;</code> one quoted argument), <code>mcp.*</code>, <code>skills.*</code>, <code>agent.run</code>, <code>web.fetch</code> / <code>web.search</code>, and <code>describe(...)</code> for schemas on demand.</li>
+        <li><b>Checked first.</b> Syntax, unknown functions and literal arguments are checked against each tool's schema before anything runs; a failed check fires no tools.</li>
+        <li><b>Variables persist</b> between REPL calls. Work longer than about 30 s detaches and is collected with <code>Poll</code>. Permission prompts pause the clock.</li>
+        <li><b>Dry run:</b> <code>REPL(&#123;code, dry_run: true&#125;)</code> lists the calls a script would make with their verdicts and runs nothing.</li>
+        <li><b>Fallback:</b> after <code>fallback_after</code> (default 3) model-caused failures in a row, the session switches to normal tools mid-turn and says so. Fallbacks are recorded per model in <code>~/.karya/cache/codemode-models.json</code>.</li>
+        <li><b>From the command line:</b> <code>karya code check script.js</code> checks a script; <code>karya code ops</code> lists what a script can call.</li>
+      </ul>
+      <p><a href={u('/docs/code-mode/')}>Read the full Code Mode guide &rarr;</a></p>
+
+      <h2 id="select">Selecting a harness</h2>
+      <p>Highest precedence first. A session override beats everything below it.</p>
+      <ol class="steps">
+        <li><b>Per session, in the terminal UI.</b> <code>/harness standard|freehand|codemode|reset</code> (alias <code>/mode</code>). With no argument it prints the current harness and why. <code>reset</code> drops the override.</li>
+        <li><b>Per call, headless.</b> <code>karya -p --harness freehand "..."</code> or <code>karya ask --harness codemode "..."</code>.</li>
+        <li><b>Per server.</b> <code>karya serve --harness freehand</code>.</li>
+        <li><b>Per shell.</b> <code>KARYA_HARNESS=freehand</code>.</li>
+        <li><b>Settings file.</b> <code>~/.karya/settings.json</code> or <code>&lt;folder&gt;/.karya/settings.json</code>: <code>&#123;"harness": "freehand"&#125;</code>.</li>
+      </ol>
+      <Cmd title="Examples" code={snip2} />
+      <Cmd lang="json" title="~/.karya/settings.json or <folder>/.karya/settings.json" code={snip3} />
+      <div class="note"><b>Aliases.</b> <code>karya</code> and <code>default</code> mean <code>standard</code>; <code>cli</code>, <code>code-mode</code> and <code>code_mode</code> mean <code>codemode</code>. Asking for <code>freehand</code> without bash on <code>PATH</code> fails right away instead of on the next message.</div>
+
+      <h2 id="codemode-switch">/harness codemode vs /codemode on</h2>
+      <p>Code Mode can also be turned on inside the <code>standard</code> harness, with <code>/codemode on</code>, <code>KARYA_CODE_MODE=on</code> or <code>"code_mode": &#123;"enabled": true&#125;</code> in <code>~/.karya/karya.json</code>, with per-model rules (<code>on</code>, <code>off</code>, <code>auto</code>). The harness decides first: the <code>codemode</code> harness always runs scripts, and <code>freehand</code> never does. A folder's own config can turn Code Mode off but never on, so a cloned repo cannot switch you into it.</p>
+
+      <h2 id="providers">ACP and exec providers keep their own loop</h2>
+      <p>Harnesses apply to HTTP API providers. When the model is an agent CLI reached over ACP (claude, codex, copilot, grok, kimi, devin, opencode) or an exec provider (such as <code>agy</code>), that agent brings its own tools, so Karya reports the harness as <code>standard</code> with the reason "provider brings its own tools", and Code Mode is always off.</p>
+
+      <h2 id="choose">Which one to use</h2>
+      <div class="grid c3">
+        <div class="card"><h3>standard</h3><p>The default for real work: long sessions, sub-agents, skills, MCP, memory and Plan Mode. Works with every model.</p></div>
+        <div class="card"><h3>freehand</h3><p>A strong model that is at home in a shell, where you want the smallest prompt and the model managing its own context.</p></div>
+        <div class="card"><h3>codemode</h3><p>Multi-step edits and test loops where model round-trips dominate. If a model cannot drive it, Karya falls back for you.</p></div>
+      </div>
+    </article>
+  </div>
+</Base>

@@ -1,0 +1,96 @@
+---
+import Base from '../layouts/Base.astro';
+import Cmd from '../components/Cmd.astro';
+import { u, REPO, RELEASES, VERSION } from '../lib/site';
+const snip1 = `curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | KARYA_VERSION=0.1.7 sh
+curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | KARYA_INSTALL_DIR=/usr/local/bin sh`;
+const snip2 = `npm install -g @muthuishere/karya
+karya --version`;
+const snip3 = `git clone https://github.com/muthuishere/karya.git
+cd karya
+cd term && GOWORK=off go build -o ../bin/karya ./cmd/karya`;
+const snip4 = `task check     # vet (darwin, linux, windows) and tests for core and term
+task install   # builds bin/karya (signed on macOS) and links ~/.local/bin/karya to it`;
+---
+<Base title="Install" description="Install Karya on macOS, Linux or Windows: install.sh, install.cmd, npm, GitHub Releases, the agent skill, or build from source.">
+  <div class="page-hero">
+    <div class="container">
+      <div class="eyebrow">Install</div>
+      <h1>Get Karya v{VERSION}</h1>
+      <p class="lead">One binary, <code>karya</code>. Pick whichever path suits your machine; the installers verify the release against its SHA-256 checksum.</p>
+    </div>
+  </div>
+  <div class="container page">
+    <aside class="side">
+      <div class="group">
+        <h4>On this page</h4>
+        <a href="#requirements">Requirements</a>
+        <a href="#unix">macOS and Linux</a>
+        <a href="#windows">Windows</a>
+        <a href="#npm">npm</a>
+        <a href="#skill">Agent skill</a>
+        <a href="#releases">GitHub Releases</a>
+        <a href="#source">Build from source</a>
+        <a href="#first-run">First run</a>
+        <a href="#update">Update and uninstall</a>
+      </div>
+    </aside>
+    <article class="prose">
+      <h2 id="requirements">Requirements</h2>
+      <table>
+        <thead><tr><th>Platform</th><th>Architectures</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>macOS</td><td><code>arm64</code>, <code>amd64</code></td><td>Developer ID signed, hardened runtime. The primary tested platform.</td></tr>
+          <tr><td>Linux</td><td><code>amd64</code>, <code>arm64</code></td><td>Builds and passes <code>go vet</code>; less daily testing.</td></tr>
+          <tr><td>Windows</td><td><code>amd64</code></td><td>Builds and passes <code>go vet</code>; less daily testing.</td></tr>
+        </tbody>
+      </table>
+      <p>For model access, any one of these works:</p>
+      <ul>
+        <li><b>Local, no API key:</b> <a href="https://ollama.com">Ollama</a> or <a href="https://lmstudio.ai">LM Studio</a> running locally.</li>
+        <li><b>An API key</b> for Anthropic, OpenAI, Google, OpenRouter or another supported provider, kept as a reference (<code>env:</code>, <code>sec:</code>, <code>dotenv:</code>).</li>
+        <li><b>An agent CLI you already use:</b> Codex, OpenCode, Devin or another, over ACP or the exec-provider protocol.</li>
+      </ul>
+      <div class="note"><b>Optional extras.</b> The <code>freehand</code> harness needs <code>bash</code> on <code>PATH</code> (Unix). Cross-agent session import (<code>--resume-global</code>) needs <code>crossmem</code> on <code>PATH</code>.</div>
+
+      <h2 id="unix">macOS and Linux</h2>
+      <Cmd code="curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | sh" />
+      <p>Installs the latest release, verified with SHA-256, to <code>~/.local/bin/karya</code>. Override with environment variables:</p>
+      <Cmd code={snip1} />
+
+      <h2 id="windows">Windows</h2>
+      <Cmd lang="bat" code="curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -o install.cmd && install.cmd" />
+      <p>Downloads the latest <code>windows/amd64</code> release, verifies SHA-256, installs to <code>%LOCALAPPDATA%\karya\bin\karya.exe</code> and adds it to your user <code>PATH</code>. <code>KARYA_VERSION</code> and <code>KARYA_INSTALL_DIR</code> work here too.</p>
+
+      <h2 id="npm">npm</h2>
+      <Cmd code={snip2} />
+      <p>During <code>postinstall</code> the package downloads the matching prebuilt binary and <code>checksums.txt</code> from GitHub Releases and verifies the checksum. Supported: macOS and Linux (<code>arm64</code>, <code>x64</code>), Windows (<code>x64</code>). <code>KARYA_SKIP_DOWNLOAD=1</code> skips the download.</p>
+
+      <h2 id="skill">Agent skill</h2>
+      <p>Install the Karya skill so your coding agents know how Karya is configured: providers, keys, models, memory, and how to report a bug.</p>
+      <Cmd code="npx skills add muthuishere/karya" />
+      <p>The skill lives in the repo at <a href={REPO + '/blob/main/skills/karya/SKILL.md'}>skills/karya/SKILL.md</a>.</p>
+
+      <h2 id="releases">GitHub Releases</h2>
+      <p>Download the archive for your OS and architecture from <a href={RELEASES}>GitHub Releases</a> (<code>tar.gz</code> on macOS and Linux, <code>zip</code> on Windows), verify it against <code>checksums.txt</code>, and put <code>karya</code> on your <code>PATH</code>.</p>
+
+      <h2 id="source">Build from source</h2>
+      <p>Requires Go 1.26+. Run Go commands with <code>GOWORK=off</code>.</p>
+      <Cmd code={snip3} />
+      <p>With <a href="https://taskfile.dev">Task</a> installed:</p>
+      <Cmd code={snip4} />
+      <p>Because <code>~/.local/bin/karya</code> is a symlink, every <code>task install</code> updates the binary you run. A running folder server keeps the old binary until it restarts.</p>
+
+      <h2 id="first-run">First run</h2>
+      <ol class="steps">
+        <li><b>Point Karya at a model.</b> <code>karya connect</code> lists every provider as ready or missing; <code>karya connect anthropic</code> stores a key and writes the reference. No key? Run Ollama and use <code>karya --model ollama/qwen3:30b</code>.</li>
+        <li><b>Open a folder.</b> <code>cd</code> into a project and run <code>karya</code>. The folder's server starts on its own.</li>
+        <li><b>Pick a harness if you like.</b> <code>/harness</code> shows the current one; see <a href={u('/harnesses/')}>Harnesses</a>.</li>
+        <li><b>Check spend.</b> <code>/usage</code> shows tokens and estimated cost; add your own rates in <code>~/.karya/prices.json</code>.</li>
+      </ol>
+
+      <h2 id="update">Update and uninstall</h2>
+      <p>Re-run the installer (or <code>npm install -g @muthuishere/karya</code>) to update. After an update, a folder's running server keeps the old binary until it restarts. To uninstall, delete the <code>karya</code> binary; per-folder state lives in <code>&lt;folder&gt;/.karya/</code> and machine config in <code>~/.karya/</code> and <code>~/.config/karya/</code>.</p>
+    </article>
+  </div>
+</Base>

@@ -1,0 +1,7 @@
+---
+import { Code } from 'astro:components';
+interface Props { code: string; lang?: string; title?: string }
+const { code, lang = 'sh', title } = Astro.props;
+---
+{title && <p class="code-title">{title}</p>}
+<Code code={code.replace(/^\n/, '').replace(/\s+$/, '')} lang={lang as any} themes={{ light: 'github-light', dark: 'github-dark' }} defaultColor={false} />
