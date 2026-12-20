@@ -32,11 +32,8 @@ var emptyBudget = map[string]int{"standard": 20_000, "freehand": 4_000, "codemod
 
 const mcpHeadroom = 32_000
 
-// knownBloat names harnesses whose MCP budget fails on main for a bug that
-// is being fixed. Drop the entry when the fix lands (branch fix-context-bloat:
-// freehand keeps every MCP tool schema in full, core/server/harness.go
-// freehandHarness.Tools, and the engine sets tiers=nil for freehand).
-var knownBloat = map[string]string{"freehand": "fix-context-bloat"}
+// knownBloat (tags_*_test.go) names harnesses whose MCP budget fails in this
+// build for a bug whose fix is waiting on a dependency.
 
 // requestBreakdown is where a request's bytes go.
 func requestBreakdown(c apiCall) string {
@@ -165,7 +162,7 @@ func TestPromptBudgetWithManyMCPTools(t *testing.T) {
 			if h == "standard" { // a small request is no good if it lost the core tools
 				for _, core := range []string{"bash", "read", "edit"} {
 					if !slices.Contains(toolNames(c), core) {
-						knownBug(t, "standard-mcp-drops-core-tools", "with %d MCP tools connected the standard request no longer offers %s (fixed on fix-context-bloat d7be8f2); tools %v", mcpToolCount, core, toolNames(c))
+						t.Errorf("with %d MCP tools connected the standard request no longer offers %s; tools %v", mcpToolCount, core, toolNames(c))
 					}
 				}
 			}

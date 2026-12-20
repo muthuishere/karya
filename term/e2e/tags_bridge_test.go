@@ -8,4 +8,5 @@ var (
 	buildTags       = []string{"-tags", "tnbridge"}
 	freehandOffered = []string{"bash"}
 	freehandHidden  = []string{"history", "edit", "write", "call_tool", "REPL", "task", "thread_spawn", "skill"}
+	knownBloat      = map[string]string{}
 )

@@ -78,8 +78,8 @@ func harnessOf(c apiCall) string {
 	switch {
 	case slices.Contains(names, "REPL"):
 		return "codemode"
-	case slices.Contains(names, "history") && slices.Contains(names, "bash") && !slices.Contains(names, "tool_search"):
-		return "freehand"
+	case slices.Contains(names, "bash") && !slices.Contains(names, "tool_search") && !slices.Contains(names, "edit"):
+		return "freehand" // bash and history, or bash alone with the tn-tool bridge
 	case slices.Contains(names, "tool_search"):
 		return "standard"
 	}
@@ -94,7 +94,7 @@ func threadHarnessOf(c apiCall) string {
 	switch {
 	case slices.Contains(names, "REPL"):
 		return "codemode"
-	case slices.Contains(names, "history") && !slices.Contains(names, "edit"):
+	case slices.Contains(names, "bash") && !slices.Contains(names, "edit"):
 		return "freehand"
 	}
 	return "standard"
