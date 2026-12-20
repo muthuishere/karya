@@ -33,7 +33,10 @@ func recordHooks(t *testing.T, block string, events ...hooks.Event) (fired func(
 	return func(ev hooks.Event) []string {
 		var out []string
 		raw, _ := os.ReadFile(log)
-		for _, line := range strings.Split(string(raw), "\n") {
+		lines := strings.Split(string(raw), "\n")
+		// The last element is "" or a line a hook is still writing (the event
+		// name is printed before the input): count only finished lines.
+		for _, line := range lines[:len(lines)-1] {
 			if name, in, ok := strings.Cut(line, "\t"); ok && name == string(ev) {
 				out = append(out, strings.ReplaceAll(in, `": `, `":`))
 			}
