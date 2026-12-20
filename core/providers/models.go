@@ -247,12 +247,16 @@ func (r *Registry) acpLive(ctx context.Context, p *Provider, cacheDir string, re
 	dir, _ := os.MkdirTemp("", "karya-models")
 	defer os.RemoveAll(dir)
 	cmd.Dir = dir
+	// Agents are often launchers (copilot starts its real binary): kill the
+	// whole process group, or the child lives on and writes into HOME.
+	setProcGroup(cmd)
+	cmd.Cancel = func() error { killProcGroup(cmd); return nil }
 	stdin, _ := cmd.StdinPipe()
 	stdout, _ := cmd.StdoutPipe()
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("%s: %w", p.ID, err)
 	}
-	defer func() { stdin.Close(); cmd.Process.Kill(); cmd.Wait() }()
+	defer func() { stdin.Close(); killProcGroup(cmd); cmd.Wait() }()
 	dec := json.NewDecoder(stdout)
 	call := func(id int, method string, params any) (json.RawMessage, error) {
 		b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
