@@ -174,7 +174,11 @@ func (a *Agent) reply(id *json.RawMessage, result any, err error) {
 		return // notification
 	}
 	if err != nil {
-		a.write(rpcMsg{ID: id, Error: &rpcError{Code: -32603, Message: err.Error()}})
+		code := -32603
+		if errors.Is(err, errMethodNotFound) {
+			code = -32601
+		}
+		a.write(rpcMsg{ID: id, Error: &rpcError{Code: code, Message: err.Error()}})
 		return
 	}
 	b, _ := json.Marshal(result)
@@ -346,8 +350,12 @@ func (a *Agent) handle(ctx context.Context, m rpcMsg) (any, error) {
 		}
 		return nil, nil
 	}
-	return nil, fmt.Errorf("method not found: %s", m.Method)
+	return nil, fmt.Errorf("%w: %s", errMethodNotFound, m.Method)
 }
+
+// errMethodNotFound is answered with JSON-RPC's -32601, every other error
+// with -32603.
+var errMethodNotFound = errors.New("method not found")
 
 func (a *Agent) get(id string) *session {
 	a.mu.Lock()

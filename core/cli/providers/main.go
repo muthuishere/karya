@@ -30,6 +30,7 @@ const usage = "usage: karya providers test <id|id/model> [--json]"
 
 // Result is what test reports; --json prints it as one object.
 type Result struct {
+	OK        bool   `json:"ok"`
 	Provider  string `json:"provider"`
 	Model     string `json:"model"`
 	Status    string `json:"status"` // ok | failed
@@ -59,27 +60,35 @@ func run(args []string, out, errw io.Writer) int {
 		fmt.Fprintln(errw, usage)
 		return 2
 	}
+	// fail reports an error that stops the test before it runs: with --json
+	// as one object on stdout, so a script always gets JSON.
+	fail := func(code int, msg string) int {
+		if *asJSON {
+			b, _ := json.Marshal(map[string]any{"ok": false, "provider": id, "error": msg})
+			fmt.Fprintln(out, string(b))
+		} else {
+			fmt.Fprintln(errw, "karya providers:", msg)
+		}
+		return code
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		fmt.Fprintln(errw, "karya providers:", err)
-		return 1
+		return fail(1, err.Error())
 	}
 	wd, _ := os.Getwd()
 	reg, err := providers.Load(home, wd)
 	if err != nil {
-		fmt.Fprintln(errw, "karya providers:", err)
-		return 1
+		return fail(1, err.Error())
 	}
 	res, err := reg.Resolve(id)
 	if err != nil {
-		fmt.Fprintln(errw, "karya providers:", err)
-		return 1
+		return fail(1, err.Error())
 	}
 	if res.P.Kind != providers.KindHTTP {
-		fmt.Fprintln(errw, res.P.ID+": not an http provider")
-		return 2
+		return fail(2, res.P.ID+": not an http provider")
 	}
 	r := test(context.Background(), reg, res, filepath.Join(home, ".karya", "cache"))
+	r.OK = r.Status == "ok"
 	if *asJSON {
 		b, _ := json.Marshal(r)
 		fmt.Fprintln(out, string(b))

@@ -205,9 +205,29 @@ func Main(args []string) int {
 	return run(context.Background(), args, os.Stdout, os.Stderr, intr, client.ExecSpawn)
 }
 
+// checkModes rejects an unknown --mode or --harness before any server is
+// started, as a usage error (exit 2). The harness names are core/server's
+// ParseHarness; the server checks them again.
+func checkModes(o options) error {
+	switch o.mode {
+	case "", "default", "plan", "bypass":
+	default:
+		return fmt.Errorf("unknown --mode %q (want: default, plan, bypass)", o.mode)
+	}
+	switch strings.ToLower(strings.TrimSpace(o.harness)) {
+	case "", "standard", "default", "karya", "freehand", "codemode", "code-mode", "code_mode", "cli":
+	default:
+		return fmt.Errorf("unknown harness %q (want: standard, freehand, codemode)", o.harness)
+	}
+	return nil
+}
+
 // run is main without process globals, so tests drive it in-process.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, intr <-chan struct{}, spawn client.SpawnFunc) int {
 	o, err := parseArgs(args)
+	if err == nil {
+		err = checkModes(o)
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "karya-p: %v\nusage: karya-p [--continue | --resume <id>] [--dir <path>] [--no-spawn] [--bypass] [--model <provider/model>] [--max-turns <n>] [--harness <mode>] [--output-format text|json|stream-json] \"prompt\"\n", err)
 		return exitUsage
@@ -229,17 +249,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, intr <-ch
 	defer conn.Close() // detach; never cancels by itself
 
 	mode := o.mode
-	if o.bypass {
+	if o.bypass && mode != "plan" { // Plan Mode wins: --mode plan --bypass stays read-only
 		mode = "bypass"
 	}
-	switch mode {
-	case "", "default", "plan", "bypass":
-		if mode == "default" {
-			mode = ""
-		}
-	default:
-		fmt.Fprintf(stderr, "karya-p: unknown --mode %q (want: default, plan, bypass)\n", mode)
-		return exitErr
+	if mode == "default" {
+		mode = ""
 	}
 	sess := o.resume
 	if (o.harness != "" || o.model != "" || o.maxTurns > 0 || mode == "plan") && sess == "" && !o.cont {

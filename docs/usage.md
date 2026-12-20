@@ -4,7 +4,7 @@
 
 ```
 karya                         terminal UI for this folder (-n NAME, -c, --resume ID, --resume-global, --bypass, --model <provider/model>)
-karya -p "prompt"             one prompt, printed (--model <provider/model>, --max-turns <n>, --harness <mode>, --output-format text|json|stream-json; KARYA_MAX_TURNS)
+karya -p "prompt"             one prompt, printed (--model <provider/model>, --max-turns <n>, --harness <mode>, --mode default|plan|bypass, --output-format text|json|stream-json; KARYA_MAX_TURNS)
 karya ask "prompt"            same as -p
 karya ask --json "prompt"     one JSON object; .final_output is the answer
 karya code check|ops          Code Mode script checks (docs/code-mode.md)
@@ -204,7 +204,7 @@ Before every send, Karya leaves out tool results with no tool call, tool calls w
 
 ## Permission modes
 
-There are two: **default** (asks) and **bypass** (never asks). Switch with Shift+Tab or `--bypass`.
+There are three: **default** (asks), **plan** (read-only: reads, plus writes to `.karya/plans/<session>.md` and `docs/specs/*.md`) and **bypass** (never asks). Shift+Tab cycles default, plan, bypass; headless, use `karya -p --mode plan|bypass` or `--bypass`. Plan Mode wins: `karya -p --mode plan --bypass` stays read-only, and `--bypass` only skips the prompts for what Plan Mode allows. An unknown `--mode` or `--harness` is a usage error (exit 2).
 
 ## Code Mode
 

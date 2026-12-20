@@ -45,8 +45,19 @@ func TestProvidersTestAndConnect(t *testing.T) {
 	store := filepath.Join(e.home, ".config", "karya", "providers.yaml")
 	t.Run("flags-before-id", func(t *testing.T) {
 		so, se, code := e.exe(dir, 30*time.Second, nil, "", "connect", "--url", api.srv.URL+"/v1", "--env", "FAKE_KEY", "--model", "m1", "early")
-		if b, _ := os.ReadFile(store); !strings.Contains(string(b), "early") {
-			knownBug(t, "connect-flags-before-id", "karya connect --url U --env K --model M early exits %d, saves nothing and prints the provider list: the id is only read from args[0] (core/cli/connect/main.go:70), so flag parsing leaves it in fs.Args() and every flag is dropped; stdout %.200q stderr %q", code, so, se)
+		if b, _ := os.ReadFile(store); code != 0 || !strings.Contains(string(b), "early") {
+			t.Fatalf("connect with the flags first: exit %d, saved %v; stdout %.200q stderr %q", code, strings.Contains(string(b), "early"), so, se)
+		}
+	})
+	t.Run("flags-without-id-fail", func(t *testing.T) {
+		so, se, code := e.exe(dir, 30*time.Second, nil, "", "connect", "--url", api.srv.URL+"/v1", "--model", "m1")
+		if code == 0 {
+			t.Fatalf("connect with flags and no id exited 0: stdout %.200q stderr %q", so, se)
+		}
+	})
+	t.Run("extra-args-fail", func(t *testing.T) {
+		if so, se, code := e.exe(dir, 30*time.Second, nil, "", "connect", "one", "--model", "m1", "two"); code == 0 {
+			t.Fatalf("connect with a stray argument exited 0: stdout %.200q stderr %q", so, se)
 		}
 	})
 	so, se, code := e.exe(dir, 30*time.Second, nil, "", "connect", "mine", "--url", api.srv.URL+"/v1", "--env", "FAKE_KEY", "--model", "m1")
@@ -75,8 +86,8 @@ func TestProvidersTestAndConnect(t *testing.T) {
 			t.Fatalf("providers test of an unknown provider exited 0: %q %q", so, se)
 		}
 		var out map[string]any
-		if json.Unmarshal([]byte(so), &out) != nil {
-			knownBug(t, "providers-test-json-error", "providers test --json prints its error as plain text, not JSON: stdout %q stderr %q", so, se)
+		if err := json.Unmarshal([]byte(so), &out); err != nil || code != 1 || out["ok"] != false || out["error"] == "" {
+			t.Fatalf("providers test --json on an error: exit %d, want 1 and {\"ok\":false,\"error\":...} on stdout; stdout %q stderr %q", code, so, se)
 		}
 	})
 }
@@ -158,8 +169,8 @@ func TestPrintFailurePaths(t *testing.T) {
 	}{
 		{"no-prompt", []string{"-p"}, 2, "no prompt"},
 		{"bad-format", []string{"-p", "--output-format", "xml", "x"}, 2, "--output-format"},
-		{"bad-mode", []string{"-p", "--mode", "yolo", "x"}, 1, "unknown --mode"}, // exit 1, though --output-format's usage error is 2
-		{"bad-harness", []string{"-p", "--harness", "bogus", "x"}, 1, "unknown harness"},
+		{"bad-mode", []string{"-p", "--mode", "yolo", "x"}, 2, "unknown --mode"},
+		{"bad-harness", []string{"-p", "--harness", "bogus", "x"}, 2, "unknown harness"},
 		{"unknown-provider", []string{"-p", "--model", "nope/m1", "x"}, 1, "unknown provider"},
 		{"resume-unknown-session", []string{"-p", "--resume", "no-such-session", "x"}, 1, "no-such-session"},
 	}

@@ -60,7 +60,15 @@ func ParseHarness(s string) (string, error) {
 }
 
 // SetDefaultHarness sets the server-wide default harness (e.g. from --harness).
+// An empty mode (no --harness, no KARYA_HARNESS) leaves it unset, so
+// settings.json still applies; an explicit "standard" beats env and settings.
 func (e *Toolnexus) SetDefaultHarness(mode string) error {
+	if strings.TrimSpace(mode) == "" {
+		e.hr.mu.Lock()
+		e.hr.defaultMode = ""
+		e.hr.mu.Unlock()
+		return nil
+	}
 	m, err := ParseHarness(mode)
 	if err != nil {
 		return err
@@ -121,7 +129,7 @@ func (e *Toolnexus) harnessFor(session string, p Provider) (string, string) {
 	if ov != "" {
 		return ov, "session override"
 	}
-	if def != "" && def != HarnessStandard {
+	if def != "" {
 		return def, "server --harness flag"
 	}
 	if env := strings.TrimSpace(os.Getenv("KARYA_HARNESS")); env != "" {

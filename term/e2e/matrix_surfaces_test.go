@@ -85,7 +85,7 @@ func TestMatrixHarnessPrecedence(t *testing.T) {
 		{name: "flag-beats-env", env: "codemode", flag: "freehand", want: "freehand"},
 		{name: "flag-standard-beats-env", env: "freehand", flag: "standard", want: "standard"},
 		{name: "serve-beats-env", env: "freehand", serve: "codemode", want: "codemode"},
-		{name: "serve-standard-beats-env", env: "freehand", serve: "standard", want: "standard", known: "serve-harness-standard-ignored"},
+		{name: "serve-standard-beats-env", env: "freehand", serve: "standard", want: "standard"},
 		{name: "flag-beats-serve", serve: "freehand", flag: "codemode", want: "codemode"},
 	}
 	for _, tc := range cases {
@@ -119,7 +119,7 @@ func TestMatrixHarnessPrecedence(t *testing.T) {
 				return
 			}
 			if tc.known != "" {
-				knownBug(t, tc.known, "got %s, want %s (docs/usage.md: karya serve --harness beats KARYA_HARNESS; core/server/harness.go:124 ignores a server default equal to standard)", got, tc.want)
+				knownBug(t, tc.known, "got %s, want %s", got, tc.want)
 				return
 			}
 			t.Fatalf("harness %s, want %s", got, tc.want)
@@ -360,11 +360,7 @@ func TestMatrixACPAgent(t *testing.T) {
 			t.Run("malformed/unknown-method", func(t *testing.T) {
 				r := c.call(14, "no/such", map[string]any{}, 10*time.Second)
 				if code := errCode(r); code != -32601 {
-					if code == -32603 {
-						knownBug(t, "acp-method-not-found-code", "karya acp answers an unknown method with -32603 (internal error), JSON-RPC 2.0 says -32601; karya mcp gets it right (core/cli/acp/acp.go:349 returns a plain error, which acp.go:177 sends as -32603): %v", r)
-						return
-					}
-					t.Fatalf("unknown method reply %v", r)
+					t.Fatalf("unknown method reply %v, want -32601 (method not found)", r)
 				}
 			})
 		})

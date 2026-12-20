@@ -73,6 +73,18 @@ func run(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if id == "" && fs.NArg() > 0 { // the flags came first: karya connect --url U myid
+		id = fs.Arg(0)
+		if err := fs.Parse(fs.Args()[1:]); err != nil {
+			return err
+		}
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected arguments %q (usage: karya connect [id] [flags])", fs.Args())
+	}
+	if id == "" && fs.NFlag() > 0 {
+		return fmt.Errorf("flags need a provider id: karya connect <id> --url https://host/v1 --model NAME")
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err

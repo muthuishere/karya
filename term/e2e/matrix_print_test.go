@@ -148,10 +148,14 @@ func TestMatrixPrint(t *testing.T) {
 					t.Fatalf("the refusal does not say plan mode: %q", r.Text)
 				}
 			})
-			t.Run("tool/plan-mode-with-bypass-flag", func(t *testing.T) {
+			t.Run("tool/plan-mode-wins-over-bypass", func(t *testing.T) {
 				r := e.runJSON(dir, "fake/m1", nil, append(hz, "--mode", "plan", "--bypass", "RUN:touch plan-bypass.txt")...)
+				// Plan Mode wins: --bypass only skips the prompts for what plan allows.
 				if exists(filepath.Join(dir, "plan-bypass.txt")) {
-					knownBug(t, "plan-bypass-flag-conflict", "karya -p --mode plan --bypass ran a write: --bypass silently replaces --mode plan (core/cli/prompt/main.go:232) instead of refusing the conflicting flags; calls %+v", callsOf(r))
+					t.Fatalf("--mode plan --bypass ran a write: calls %+v", callsOf(r))
+				}
+				if !strings.Contains(r.Text, "plan mode") {
+					t.Fatalf("the refusal does not say plan mode: %q", r.Text)
 				}
 			})
 			t.Run("tool/nonzero-exit", func(t *testing.T) {
