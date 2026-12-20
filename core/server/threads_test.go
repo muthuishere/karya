@@ -499,3 +499,32 @@ func TestThreadsEndToEndWireFrameAndQuery(t *testing.T) {
 		t.Fatalf("unexpected threads query output: %q", qres.Output)
 	}
 }
+
+// A thread asked for the codemode harness is refused, never run as a
+// standard thread that reports harness=codemode.
+func TestThreadSpawnRefusesCodeMode(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "fake-local-key")
+	t.Setenv("KARYA_WEB", "off")
+	srv, reqs, mu := newRecordingProvider(t, nil)
+	root := t.TempDir()
+	st, err := transcript.Open(filepath.Join(root, ".karya", "sessions"), transcript.Options{Sync: transcript.SyncNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	cfg := loader.Load(loader.Paths{Root: root, Home: t.TempDir()}, nil)
+	eng, err := NewToolnexus(context.Background(), root, Provider{BaseURL: srv.URL, Style: tn.StyleOpenAI, Model: "m", KeyEnv: "OPENAI_API_KEY"}, cfg, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(eng.Close)
+	res := callTool(t, eng, "thread_spawn", map[string]any{"name": "c", "prompt": "what is 1 + 1", "harness": "codemode", "background": false}, "sess-cm")
+	if !res.IsError || !strings.Contains(res.Output, "codemode") {
+		t.Fatalf("thread_spawn harness=codemode = %+v, want a refusal that names codemode", res)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(*reqs) != 0 {
+		t.Fatalf("a refused thread made %d request(s)", len(*reqs))
+	}
+}

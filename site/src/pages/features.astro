@@ -181,7 +181,7 @@ karya ctl read --lines 40`;
       <ul>
         <li>On the <code>standard</code> harness the model hands work to a sub-agent with <code>task</code>: <code>general</code>, <code>explore</code>, <code>advisor</code>, or a type you define in <code>~/.karya/agents/&lt;name&gt;.md</code> or <code>&lt;folder&gt;/.karya/agents/&lt;name&gt;.md</code>.</li>
         <li>A sub-agent starts with a clean context and returns only its report. It has one extra read-only tool, <code>session_context</code>, to pull the parent's decisions, file names or errors on demand instead of having them pasted in.</li>
-        <li><b>Threads</b> are persistent child sessions: <code>/threads</code> in the UI, or <code>karya thread list|spawn|send|read|watch|stop|archive</code> headlessly. A thread can run its own harness.</li>
+        <li><b>Threads</b> are persistent child sessions: <code>/threads</code> in the UI, or <code>karya thread list|spawn|send|read|watch|stop|archive</code> headlessly. A thread can run its own harness, <code>standard</code> or <code>freehand</code>.</li>
         <li><code>KARYA_SUBAGENTS=off</code> turns sub-agents off.</li>
       </ul>
 

@@ -147,6 +147,15 @@ func TestMatrixThreads(t *testing.T) {
 		t.Run("spawn-send-read/"+h, func(t *testing.T) {
 			name := "t-" + h
 			n := len(api.all())
+			if h == "codemode" { // threads refuse Code Mode rather than run it as standard
+				so, se, code := e.exe(dir, 60*time.Second, model, "", "thread", "spawn", "--name", name, "--harness", h, "--foreground", "--json", "what is 1 + 1")
+				var out map[string]any
+				_ = json.Unmarshal([]byte(so), &out)
+				if out["ok"] == true || !strings.Contains(so+se, "codemode") || len(api.all()) != n {
+					t.Fatalf("a codemode thread was not refused with a message naming codemode: exit %d\nstdout %s\nstderr %s", code, so, se)
+				}
+				return
+			}
 			out := thread(t, "spawn", "--name", name, "--harness", h, "--foreground", "--json", "what is 1 + 1")
 			th, _ := out["thread"].(map[string]any)
 			if th["harness"] != h || th["last_reply"] != "2" || th["status"] != "idle" {
@@ -158,10 +167,6 @@ func TestMatrixThreads(t *testing.T) {
 			}
 			names := toolNames(calls[0])
 			if got := threadHarnessOf(calls[0]); got != h {
-				if h == "codemode" {
-					knownBug(t, "thread-codemode-ignored", "a thread spawned with --harness codemode reports harness=codemode but its requests carry the standard sub-agent tools %v (core/server/threads.go:634 calls buildHarness, which returns nil for codemode, core/server/harness.go:147)", names)
-					return
-				}
 				t.Fatalf("the thread's request was built by %s, want %s; tools %v", got, h, names)
 			}
 			out = thread(t, "send", "--foreground", "--json", name, "say kiwi")
@@ -177,7 +182,7 @@ func TestMatrixThreads(t *testing.T) {
 	t.Run("list", func(t *testing.T) {
 		out := thread(t, "list", "--json")
 		ths, _ := out["threads"].([]any)
-		if len(ths) != len(harnesses) {
+		if len(ths) != len(harnesses)-1 { // the codemode thread was refused
 			t.Fatalf("list: %v", out)
 		}
 	})
@@ -234,6 +239,12 @@ func TestMatrixMCPServer(t *testing.T) {
 				"prompt": "what is 1 + 1", "name": "m-" + h, "harness": h, "background": false}}, 60*time.Second)
 			res, _ := r["result"].(map[string]any)
 			b, _ := json.Marshal(res)
+			if h == "codemode" { // refused, never run as a standard thread
+				if res["isError"] != true || !strings.Contains(string(b), "codemode") || len(api.all()) != n {
+					t.Fatalf("thread_spawn harness=codemode was not refused: %s", b)
+				}
+				return
+			}
 			if res["isError"] == true || !strings.Contains(string(b), "harness="+h) {
 				t.Fatalf("thread_spawn: %s", b)
 			}
@@ -242,10 +253,6 @@ func TestMatrixMCPServer(t *testing.T) {
 				t.Fatal("the thread made no request")
 			}
 			if got := threadHarnessOf(calls[0]); got != h {
-				if h == "codemode" {
-					knownBug(t, "thread-codemode-ignored", "thread_spawn over karya mcp with harness=codemode ran with the standard sub-agent tools %v", toolNames(calls[0]))
-					return
-				}
 				t.Fatalf("the thread's request was built by %s, want %s", got, h)
 			}
 		})
@@ -254,8 +261,8 @@ func TestMatrixMCPServer(t *testing.T) {
 		r := c.call(20, "tools/call", map[string]any{"name": "thread_list", "arguments": map[string]any{}}, 30*time.Second)
 		b, _ := json.Marshal(r)
 		for _, h := range harnesses {
-			if !strings.Contains(string(b), "m-"+h) {
-				t.Errorf("thread_list lacks m-%s: %s", h, b)
+			if has := strings.Contains(string(b), "m-"+h); has != (h != "codemode") {
+				t.Errorf("thread_list has m-%s = %v (the codemode thread is refused): %s", h, has, b)
 			}
 		}
 	})

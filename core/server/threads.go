@@ -536,6 +536,12 @@ func (te *threadEntry) sharedHooks(e *Toolnexus) *tn.Hooks {
 	}
 }
 
+// errThreadCodeMode refuses a Code Mode thread. A thread's client has no
+// REPL session of its own, and a script would reach every tool, past the
+// agent type's allowlist; it used to run as a standard thread while
+// reporting harness=codemode.
+var errThreadCodeMode = errors.New("threads do not run the codemode harness: spawn the thread with --harness standard or freehand")
+
 func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty subagentType, p Provider, mode string) error {
 	te.mu.Lock()
 	defer te.mu.Unlock()
@@ -630,6 +636,9 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 		return nil
 	}
 
+	if te.meta.Harness == HarnessCodeMode { // never a silent standard thread
+		return errThreadCodeMode
+	}
 	var harness tn.Harness
 	if te.meta.Harness != "" && te.meta.Harness != HarnessStandard {
 		var err error
@@ -1363,7 +1372,7 @@ func (e *Toolnexus) threadSpawnTool(agentNames []string) tn.Tool {
 				"style":            map[string]any{"type": "string", "enum": []string{ThreadStyleFresh, ThreadStyleFork}, "description": "Context style: fresh (default) or fork (inherits coordinator conversation, tools, and model)."},
 				"isolation":        map[string]any{"type": "string", "enum": []string{ThreadIsolationShared, ThreadIsolationWorktree}, "description": "Workspace isolation: shared (default) or worktree (isolated git worktree; refuses loudly if unavailable)."},
 				"model":            map[string]any{"type": "string", "description": "Optional model override (ignored when style=fork)."},
-				"harness":          map[string]any{"type": "string", "enum": []string{HarnessStandard, HarnessFreehand, HarnessCodeMode}, "description": "Optional harness (standard, freehand, codemode; ignored when style=fork)."},
+				"harness":          map[string]any{"type": "string", "enum": []string{HarnessStandard, HarnessFreehand}, "description": "Optional harness: standard or freehand (a thread cannot run codemode; ignored when style=fork)."},
 				"background":       map[string]any{"type": "boolean", "description": "Run in the background and return immediately (default true; pass false for foreground). Completion arrives automatically."},
 				"max_turns":        map[string]any{"type": "integer", "description": "Optional turn budget for this thread (stops with incomplete + max_turns)."},
 				"max_tool_calls":   map[string]any{"type": "integer", "description": "Optional tool-call budget for this thread (stops with incomplete + max_tool_calls)."},
@@ -1439,6 +1448,9 @@ func (e *Toolnexus) threadSpawnTool(agentNames []string) tn.Tool {
 				}
 			} else {
 				hMode, err = ParseHarness(harnessArg)
+				if err == nil && hMode == HarnessCodeMode {
+					err = errThreadCodeMode
+				}
 				if err != nil {
 					return tn.ToolResult{IsError: true, Output: err.Error()}, nil
 				}
