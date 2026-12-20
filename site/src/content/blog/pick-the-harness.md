@@ -55,11 +55,19 @@ Three harnesses ship.
 
 **standard** is the default. Karya's full tool loop: tiered tool loading, prompt caching, skills, MCP servers, sub-agents, memory, Plan Mode. Eight core tools (`bash`, `read`, `edit`, `write`, `grep`, `glob`, `skill`, `skill_search`) always go in full. The rest load in tiers, and the model finds them with `tool_search`.
 
-**freehand** is bash for everything. Two tools, `bash` and `history`, plus any MCP tools you connected. The whole behaviour prompt is 76 words:
+**freehand** is bash for everything. One tool, `bash`. Nothing else goes in the request.
 
-> You are Karya, a coding agent working in one project folder through bash: run commands, write scripts, read and edit files with it. Set timeout_seconds for slow commands. Any other tool you are given comes from an MCP server the user connected. Your context is yours to manage: when old tool output is no longer needed, call history with drop=[call ids] to replace those results with stubs. Work until the task is done, then answer briefly.
+MCP servers and Karya's other tools stay connected in the background. When the model needs one, it asks from bash:
 
-The model manages its own context. It drops old tool output by call id with `history`. Compaction stays on as a backstop for a model that never prunes.
+```sh
+tn-tool list
+tn-tool help NAME
+tn-tool call NAME '<json>'
+```
+
+Context is a file, `transcript.json`, written after every turn. The model can edit it with bash, and its version is what gets sent next.
+
+Why this matters: I had an MCP server with 207 tools connected. The old freehand sent every schema, and "what is 1 + 1" cost 328,941 tokens. With tn-tool it is 4,400.
 
 **codemode** is in-process JavaScript. The model sees `REPL` and `Poll` instead of the full tool list, and writes a short script that calls the tools as functions.
 
@@ -121,6 +129,8 @@ Every model call lands in a local usage ledger, `~/.karya/usage/YYYY-MM.jsonl`. 
 
 An unknown model says `unknown`. Not `$0`.
 
+And when the context looks too big, `/context` shows what is in it, part by part: system prompt, rules files, tools, each MCP server, messages.
+
 ## When a turn goes wrong
 
 A tool call fails halfway. The provider times out. Now the history has a tool call with no result, and the next request gets rejected.
@@ -135,12 +145,13 @@ Context too big? `/compact` when you ask. The log on disk still keeps every mess
 
 I would rather say this myself.
 
-- **It is young.** v0.1.7. Expect rough edges and fast changes. Far fewer people have used it than the tools I mentioned at the start.
+- **It is young.** v0.1.8. Expect rough edges and fast changes. Far fewer people have used it than the tools I mentioned at the start.
 - **macOS is where I test.** Linux and Windows builds exist and pass `go vet`, but they get less daily use. The macOS binaries are ad-hoc signed, not notarized.
 - **ACP agents keep their own loop.** When Codex or OpenCode runs through Karya, it brings its own tools. The harness choice doesn't apply, and `/compact` and `/rewind` refuse because the agent owns its history.
 - **No subscription login.** Bring an API key, run a local model, or drive an agent CLI you are already signed in to.
 - **Two permission modes.** Ask, or never ask. Plus a read-only Plan Mode. No accept-edits mode.
 - **No editor extension, no Homebrew tap, no plugin marketplace.** Extensions are plain folders.
+- **Freehand needs a POSIX shell.** The tn-tool bridge uses named pipes, so on Windows freehand refuses and points you to standard or codemode.
 
 If you want the most polished experience today, or a vendor's own subscription, use that vendor's agent. It is the right tool for that.
 
