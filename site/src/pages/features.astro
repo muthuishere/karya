@@ -173,7 +173,7 @@ karya ctl read --lines 40`;
       <h2 id="skills">Skills and MCP</h2>
       <ul>
         <li><b>Skills:</b> in the folder and in your home directory, Karya uses the first of <code>.agents/skills</code>, <code>.claude/skills</code> and <code>.opencode/skills</code> that has skills (in the home directory the opencode one is <code>~/.config/opencode/skills</code>); extensions' skills come last. Pin skills so they are always listed with <code>skills.json</code>. <code>/skills</code> shows what this session has.</li>
-        <li><b>MCP client:</b> servers come from the usual <code>.mcp.json</code>-style configs and from extensions; <code>/mcp</code> shows their status.</li>
+        <li><b>MCP client:</b> servers come from the usual <code>.mcp.json</code>-style configs and from extensions; <code>/mcp</code> shows their status. A project's own servers (its <code>.mcp.json</code>, <code>opencode.json</code> or project extensions) do not start until you <code>/mcp trust</code>, and changing them asks again. Scripts can pass <code>--trust-project-mcp</code> or set <code>KARYA_TRUST_PROJECT_MCP=1</code>.</li>
         <li><b>MCP server:</b> <code>karya mcp</code> serves MCP over stdio, exposing Karya's thread orchestration tools backed by the running server.</li>
       </ul>
 
@@ -204,7 +204,7 @@ karya ctl read --lines 40`;
         <li>A <code>PreToolUse</code> hook that exits 2 stops the call; its stderr is what the model is told.</li>
         <li><code>UserPromptSubmit</code> can rewrite the prompt (<code>updatedPrompt</code>); <code>PostToolUse</code> can rewrite a tool's output (<code>updatedToolOutput</code>), including in sub-agents and Code Mode.</li>
         <li>A <code>Notification</code> hook is the way to be called back when a session needs input.</li>
-        <li>Project hooks do not run until you <code>/hooks trust</code>, and changing them asks again.</li>
+        <li>Project hooks do not run until you <code>/hooks trust</code>, and changing them asks again. Project MCP servers work the same way, with <code>/mcp trust</code>.</li>
       </ul>
       <p><a href={u('/docs/usage/#hooks-what-a-hook-can-change')}>Full hook reference &rarr;</a></p>
 

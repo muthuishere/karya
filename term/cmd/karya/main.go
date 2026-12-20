@@ -102,7 +102,8 @@ karya --worktree [name]
                       removed on exit if unchanged. Add --tmux for a tmux
                       session with dev-server panes when package.json has them
 karya -p "prompt"     run one prompt and print the answer
-                      (--output-format text|json|stream-json, --harness standard|freehand|codemode, -c, --resume ID, --bypass)
+                      (--output-format text|json|stream-json, --harness standard|freehand|codemode, -c, --resume ID, --bypass,
+                      --trust-project-mcp: start this folder's untrusted MCP servers without recording trust)
 karya rewind [N]      go back N prompts (default 1) in the newest session, or --resume ID,
                       without a terminal; --json for scripts (files the edit tools changed are put back; bash changes are not)
 karya export [path]   write the newest session (or --session ID) as Markdown;

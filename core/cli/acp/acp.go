@@ -386,7 +386,26 @@ func (a *Agent) open(ctx context.Context, cwd, load string) (*session, error) {
 	a.sessions[s.id] = s
 	a.mu.Unlock()
 	go a.read(s)
+	// A cloned repo's MCP servers (.mcp.json, opencode.json) start only once
+	// trusted: say on stderr which were skipped, or start them when
+	// KARYA_TRUST_PROJECT_MCP=1 asks to (no trust is recorded).
+	if trustProjectMCPEnv() {
+		if _, err := s.query(ctx, "mcp", "allow"); err != nil {
+			fmt.Fprintln(os.Stderr, "karya acp: KARYA_TRUST_PROJECT_MCP:", err)
+		}
+	} else if note, err := s.query(ctx, "mcp_untrusted", ""); err == nil && note != "" { // an older server: nothing to say
+		fmt.Fprintln(os.Stderr, "karya acp:", note)
+	}
 	return s, nil
+}
+
+// trustProjectMCPEnv reports KARYA_TRUST_PROJECT_MCP=1.
+func trustProjectMCPEnv() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("KARYA_TRUST_PROJECT_MCP"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
 }
 
 // promptText flattens ACP content blocks into one prompt. An image block is

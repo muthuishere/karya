@@ -17,7 +17,7 @@ There are three ways to plug something in, from least to most work:
 
 A text CLI that can list its models gets two more optional fields. `modelsCmd` prints one `<id>  <name>` per line; lines ending in `...` or `:` are skipped. `modelArgs` is appended (with `{model}` filled in) when the chosen model isn't `default`. The built-in `agy` entry uses `"modelsCmd": ["agy","models"]` and `"modelArgs": ["--model","{model}"]`.
 
-Exec providers go only in the machine file `~/.karya/karya.json`. A folder config may not declare one, so a cloned repo can never make Karya run a program.
+Exec providers go only in the machine file `~/.karya/karya.json`. A folder config may not declare one, so a cloned repo can never make Karya run a program through a provider. The folder's other ways to name a program are gated as well: project MCP servers (`.mcp.json`, `opencode.json`) do not start until you `/mcp trust` them, and project hooks do not run until you `/hooks trust` them ([Usage](usage.md#mcp-servers-and-trust)).
 
 ```json
 {
@@ -101,7 +101,7 @@ Every field from `karya.json`'s `provider` section works here. A model's entry t
 - `compactAt`: where compaction starts for this model: a fraction of the window (0 to 1), or a token count when above 1. Wins over `KARYA_COMPACT_FRACTION`.
 - `params`: extra request body keys (`temperature`, `reasoning_effort`, ...), added only when the request does not set them.
 
-A folder's file may set these too: they change a request's size and shape, not where it goes. A folder's file may not declare commands, and may not set a `baseURL` on a provider that has a key, so a cloned repo can't run programs or send your key elsewhere.
+A folder's file may set these too: they change a request's size and shape, not where it goes. A folder's file may not declare commands, and may not set a `baseURL` on a provider that has a key, so a cloned repo can't run programs or send your key elsewhere through provider config. Project MCP servers wait for `/mcp trust` ([Usage](usage.md#mcp-servers-and-trust)).
 
 ## Test your adapter
 

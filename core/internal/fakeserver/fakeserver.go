@@ -38,17 +38,51 @@ type Server struct {
 	Dir   string
 	mu    sync.Mutex
 	Got   []wire.Frame // every client frame the handler read via Recv
+	// Untrusted is the answer to karya-p's "mcp_untrusted" query ("": no
+	// project MCP server held back). Recv answers that query and "mcp"
+	// itself, as the real server does before a submit, and records them in
+	// MCP instead of Got.
+	Untrusted string
+	MCP       []wire.Frame
 }
 
-// Recv reads one client frame and records it.
+// Recv reads one client frame and records it. The project MCP queries are
+// answered here and skipped (see Untrusted).
 func (srv *Server) Recv(s *Session) (wire.Frame, error) {
-	f, err := s.Dec.Decode()
-	if err == nil {
+	for {
+		f, err := s.Dec.Decode()
+		if err != nil {
+			return f, err
+		}
 		srv.mu.Lock()
+		if f.Kind == wire.KindQuery && (f.Query == "mcp_untrusted" || f.Query == "mcp") {
+			srv.MCP = append(srv.MCP, f)
+			out := srv.Untrusted
+			if f.Query == "mcp" {
+				out = "started"
+			}
+			srv.mu.Unlock()
+			s.Emit(wire.Frame{Kind: wire.KindResult, ReplyTo: f.Seq, Query: f.Query, Output: out})
+			continue
+		}
 		srv.Got = append(srv.Got, f)
 		srv.mu.Unlock()
+		return f, nil
 	}
-	return f, err
+}
+
+// MCPFrames returns a copy of the project MCP queries Recv answered.
+func (srv *Server) MCPFrames() []wire.Frame {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	return append([]wire.Frame(nil), srv.MCP...)
+}
+
+// SetUntrusted sets the answer to "mcp_untrusted".
+func (srv *Server) SetUntrusted(note string) {
+	srv.mu.Lock()
+	srv.Untrusted = note
+	srv.mu.Unlock()
 }
 
 // Frames returns a copy of recorded client frames.

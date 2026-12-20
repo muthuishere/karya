@@ -73,7 +73,11 @@ func (p *picker) fillContext(m *Model, out string) error {
 	}
 	var mcp []pickItem
 	for _, s := range inv.MCP {
-		mcp = append(mcp, pickItem{label: s.Name, detail: fmt.Sprintf("%s · %d tools", s.Status, s.Tools)})
+		detail := fmt.Sprintf("%s · %d tools", s.Status, s.Tools)
+		if s.Status == "untrusted" { // a project server held back (core/server/mcptrust.go)
+			detail = "untrusted: review it, then /mcp trust"
+		}
+		mcp = append(mcp, pickItem{label: s.Name, detail: detail})
 	}
 	if len(mcp) == 0 {
 		mcp = []pickItem{{label: "no MCP servers configured", detail: ".karya/mcp.json or ~/.karya/mcp.json"}}

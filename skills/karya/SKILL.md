@@ -20,7 +20,7 @@ You are running inside Karya, a coding agent that works in one project folder. T
 | `<folder>/.crossmem/` | what other agents (claude, codex, copilot, devin, opencode) did here | written by `crossmem update` after `/clear`; needs the `crossmem` CLI |
 | `~/.karya/skills.json`, `<folder>/.karya/skills.json` | `{ "pinned": ["name"] }` skills always listed in the prompt | |
 
-Skills are read from `.claude/skills`, `.agents/skills`, `.opencode/skills` in the folder, then `~/.claude/skills`, `~/.agents/skills`, `~/.config/opencode/skills`. MCP servers come from the usual `.mcp.json` style configs.
+Skills are read from `.claude/skills`, `.agents/skills`, `.opencode/skills` in the folder, then `~/.claude/skills`, `~/.agents/skills`, `~/.config/opencode/skills`. MCP servers come from the usual `.mcp.json` style configs. A folder's own servers (its `.mcp.json`, `opencode.json` or project extensions) do not start until the user runs `/mcp trust`, and changing one asks again; `/mcp` shows which are held back. Headless runs (`karya -p`, `karya ask`, `karya acp`) skip them with one stderr line unless given `--trust-project-mcp` or `KARYA_TRUST_PROJECT_MCP=1`.
 
 ## providers.yaml
 

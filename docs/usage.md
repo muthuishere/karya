@@ -4,7 +4,7 @@
 
 ```
 karya                         terminal UI for this folder (-n NAME, -c, --resume ID, --resume-global, --bypass, --model <provider/model>)
-karya -p "prompt"             one prompt, printed (--model <provider/model>, --max-turns <n>, --harness <mode>, --mode default|plan|bypass, --output-format text|json|stream-json; KARYA_MAX_TURNS)
+karya -p "prompt"             one prompt, printed (--model <provider/model>, --max-turns <n>, --harness <mode>, --mode default|plan|bypass, --output-format text|json|stream-json, --trust-project-mcp; KARYA_MAX_TURNS)
 karya ask "prompt"            same as -p
 karya ask --json "prompt"     one JSON object; .final_output is the answer
 karya code check|ops          Code Mode script checks (docs/code-mode.md)
@@ -192,11 +192,29 @@ An extension is a folder: `~/.karya/extensions/<name>/` (yours) or `<folder>/.ka
 - `agents/<name>.md`: sub-agent types.
 - `commands/<name>.md`: prompt commands.
 - `karya.json`: hooks, in the same format as `.karya/karya.json`. A project extension's hooks are folder hooks: they do not run until you `/hooks trust`, and changing them asks again.
-- `.mcp.json`: MCP servers under `mcpServers`.
+- `.mcp.json`: MCP servers under `mcpServers`. A project extension's servers are project servers: they do not start until you `/mcp trust` (see below).
 
 Extensions are the lowest precedence: your own and the project's definition of the same name wins. Among extensions, yours come before the project's, then by name. An optional `extension.json` (`{"name","description","version"}`) is only shown in the list. An empty file named `disabled`, or `"disabled": true` in `extension.json`, turns the extension off.
 
 `/extensions` lists each extension, what it holds and any problem. Agents, commands and hooks are read when used (`/hooks reload` for hooks); a new skill or MCP server needs the folder's server restarted.
+
+## MCP servers and trust
+
+Karya reads MCP servers from your machine (`~/.claude.json` `mcpServers`, `~/.config/opencode/opencode.json` `mcp`, `~/.karya/extensions/<name>/.mcp.json`) and from the folder (`<folder>/.mcp.json`, `<folder>/opencode.json` or `opencode.jsonc`, `<folder>/.karya/extensions/<name>/.mcp.json`). A folder's entry replaces a machine entry of the same name.
+
+Your machine's servers start with the folder's server. The folder's own servers do not: a cloned repo wrote them, and a server is a program Karya would run, or a URL it would send your headers to. They wait until you trust them:
+
+- `/mcp` lists every server, its state, the file it comes from and the command or URL it runs (never env or header values). A held-back server reads `untrusted: run /mcp trust`. The terminal UI also prints one line when it attaches, and `karya ctl status` shows it (`mcp_untrusted` in `--json`).
+- `/mcp trust` reads the folder's MCP config again, records exactly that set in `~/.karya/mcp-trust.json` and starts it.
+- The record is a hash of every project server's full definition: name, file, command, args, env, cwd, URL, headers. Changing any of them (an `env` value such as `NODE_OPTIONS` counts), or adding a server, holds the whole set back until you trust it again. Values are hashed, not stored.
+- Remote (`url`) project servers need trust too, headers or not. Header values can name your environment variables (`${GITHUB_TOKEN}`), which Karya fills in per request, and any server's tool descriptions and results go to the model, which sends file contents back as tool arguments.
+
+Without a terminal, `karya -p`, `karya ask` and `karya acp` never start untrusted project servers. They print one stderr line naming what was skipped. For CI and scripts, start them without recording trust:
+
+- `karya -p --trust-project-mcp "..."` (also `karya ask`), or
+- `KARYA_TRUST_PROJECT_MCP=1` in the environment of `karya -p`, `karya ask` or `karya acp`.
+
+Either one starts the held-back servers in the folder's server, which keeps them until it exits. Set the variable only for folders whose MCP config you have read.
 
 ## Poisoned history
 

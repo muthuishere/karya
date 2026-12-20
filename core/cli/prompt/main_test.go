@@ -357,3 +357,34 @@ func TestMaxTurnsEnvAndValidation(t *testing.T) {
 		t.Fatalf("bad env code=%d, want %d", r.code, exitUsage)
 	}
 }
+
+// A cloned repo's MCP servers: karya-p prints the server's one-line note on
+// stderr; --trust-project-mcp (or KARYA_TRUST_PROJECT_MCP=1) asks the server
+// to start them instead, and prints nothing.
+func TestUntrustedProjectMCP(t *testing.T) {
+	t.Setenv("KARYA_TRUST_PROJECT_MCP", "")
+	dir, srv := setup(t, func(srv *fakeserver.Server, s *fakeserver.Session) {
+		srv.Recv(s)
+		s.Emit(wire.Frame{Kind: wire.KindDone, Turn: 1, Status: wire.StatusOK})
+	})
+	srv.SetUntrusted("skipped 1 untrusted project MCP server(s): evil (.mcp.json). Review them")
+	r := runP(t, dir, nil, "x")
+	if r.code != exitOK || !strings.Contains(r.stderr, "karya-p: skipped 1 untrusted project MCP server(s): evil (.mcp.json)") {
+		t.Fatalf("%+v", r)
+	}
+	if q := srv.MCPFrames(); len(q) != 1 || q[0].Query != "mcp_untrusted" {
+		t.Fatalf("queries %+v", q)
+	}
+	for _, c := range []struct {
+		env  string
+		args []string
+	}{{"", []string{"--trust-project-mcp", "x"}}, {"1", []string{"x"}}} {
+		t.Setenv("KARYA_TRUST_PROJECT_MCP", c.env)
+		n := len(srv.MCPFrames())
+		r := runP(t, dir, nil, c.args...)
+		q := srv.MCPFrames()[n:]
+		if r.code != exitOK || strings.Contains(r.stderr, "untrusted") || len(q) != 1 || q[0].Query != "mcp" || q[0].Text != "allow" {
+			t.Fatalf("env=%q args=%v: %+v queries %+v", c.env, c.args, r, q)
+		}
+	}
+}

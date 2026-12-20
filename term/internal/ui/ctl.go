@@ -33,6 +33,7 @@ type CtlState struct {
 	ElapsedSec    int        `json:"elapsed_sec,omitempty"`
 	Usage         CtlUsage   `json:"usage"`
 	LastError     string     `json:"last_error,omitempty"`
+	MCPUntrusted  string     `json:"mcp_untrusted,omitempty"` // project MCP servers held back until /mcp trust
 	Busy          bool       `json:"busy"`
 	State         string     `json:"state"` // idle | busy | asking
 	Input         string     `json:"input"`
@@ -96,7 +97,7 @@ type CtlMessage struct {
 
 // CtlState snapshots the UI.
 func (m *Model) CtlState() CtlState {
-	s := CtlState{Mode: "default", Model: m.usage.Model, FellBackFrom: m.fellFrom, Session: m.session, SessionName: m.sessName, Queue: append([]string{}, m.ctlQueue...), LastError: m.ctlErr,
+	s := CtlState{Mode: "default", Model: m.usage.Model, FellBackFrom: m.fellFrom, Session: m.session, SessionName: m.sessName, Queue: append([]string{}, m.ctlQueue...), LastError: m.ctlErr, MCPUntrusted: m.mcpUntrusted,
 		Usage: CtlUsage{Input: m.usage.Input, Output: m.usage.Output, Context: m.usage.Context, Window: m.usage.Window}, Busy: m.busy, State: "idle",
 		Input: m.comp.Value(), Surface: m.CtlMenu(), Screen: ansi.Strip(m.ViewString())}
 	s.Menu = s.Surface.Kind

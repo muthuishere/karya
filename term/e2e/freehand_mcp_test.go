@@ -49,6 +49,7 @@ func TestFreehandKeepsMCPTools(t *testing.T) {
 	cfg, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"tracker": map[string]any{
 		"command": exe, "env": map[string]string{"KARYA_FAKE": "mcp", "KARYA_FAKE_MCP_LOG": calls}}}})
 	writeFile(t, filepath.Join(dir, ".mcp.json"), string(cfg))
+	e.vars = append(e.vars, "KARYA_TRUST_PROJECT_MCP=1") // a project server starts only once trusted
 
 	// MCP servers connect beside startup; a new session picks the tools up.
 	// Default mode first: the call must be asked about, and karya -p says no.

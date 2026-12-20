@@ -155,6 +155,7 @@ type Toolnexus struct {
 	mu     sync.Mutex                   // mcp bookkeeping
 	mcp    map[string]*tn.McpSource
 	st     map[string]tn.McpStatus
+	mt     mcpTrust // held project servers (mcptrust.go)
 
 	usage *toolUsage // per-folder tool use counts, for tier ordering
 
@@ -368,6 +369,7 @@ func (e *Toolnexus) rebuild(ctx context.Context) error {
 // that fails is logged by name and skipped. done (may be nil) is called once
 // every server has finished connecting or failing.
 func (e *Toolnexus) StartMCP(ctx context.Context, servers []loader.MCPServer, done func()) {
+	servers = e.holdUntrusted(ctx, servers) // untrusted project servers never start (mcptrust.go)
 	var wg sync.WaitGroup
 	for _, s := range servers {
 		wg.Add(1)

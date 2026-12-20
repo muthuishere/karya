@@ -21,6 +21,9 @@ type MCPServer struct {
 	Scope  Scope
 	Source string // file path, or "backend"
 	Config tn.ServerConfig
+	// Untrusted: a project server whose folder set the user has not trusted
+	// (mcptrust.go). The server never starts it.
+	Untrusted bool
 }
 
 // MCPIssue is a file or entry that was skipped. Detail never contains env or
@@ -113,6 +116,7 @@ func LoadMCP(p Paths, backend *Backend) MCPResult {
 		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	markProjectMCP(p, out)
 	return MCPResult{Servers: out, Issues: issues}
 }
 

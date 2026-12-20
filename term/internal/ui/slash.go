@@ -72,7 +72,14 @@ var baseCommands = []command{
 	{name: "theme", desc: "colours: karya, claude, opencode, grok… (live preview)", run: func(m *Model, _ string) tea.Cmd { m.openThemes(); return nil }},
 	{name: "usage", args: "[today|week|month|all] [folder|all]", desc: "usage analytics: tokens, cache, cost, turns, tools, models", run: func(m *Model, arg string) tea.Cmd { m.openUsage(arg); return nil }},
 	{name: "skills", desc: "agent skills available to this session", run: func(m *Model, _ string) tea.Cmd { m.openContext(1); return nil }},
-	{name: "mcp", desc: "MCP servers and their status", run: func(m *Model, _ string) tea.Cmd { m.openContext(2); return nil }},
+	{name: "mcp", args: "[trust]", desc: "MCP servers and their status; trust this folder's project servers", run: func(m *Model, arg string) tea.Cmd {
+		if a := strings.TrimSpace(arg); a != "" {
+			m.cfg.Send(wire.Query{Name: "mcp", Arg: a})
+			return nil
+		}
+		m.openContext(2)
+		return nil
+	}},
 	{name: "tools", desc: "every tool, its source, tier and size", run: func(m *Model, _ string) tea.Cmd { m.openContext(3); return nil }},
 	{name: "watches", desc: "this session's listeners", query: "watches"},
 	{name: "agents", desc: "Karya servers on this machine", query: "agents"},

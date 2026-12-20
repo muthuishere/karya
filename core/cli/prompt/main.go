@@ -50,6 +50,7 @@ type options struct {
 	harness  string // standard | freehand | codemode
 	model    string // provider/model
 	maxTurns int    // > 0 overrides the server's max-turns limit
+	trustMCP bool   // start the folder's untrusted project MCP servers, without recording trust
 }
 
 // jsonResult is the --output-format json object.
@@ -149,6 +150,8 @@ func parseArgs(args []string) (options, error) {
 			o.maxTurns = n
 		case a == "--no-spawn":
 			o.noSpawn = true
+		case a == "--trust-project-mcp":
+			o.trustMCP = true
 		case a == "--":
 			rest = append(rest, args[i+1:]...)
 			i = len(args)
@@ -182,6 +185,16 @@ func parseArgs(args []string) (options, error) {
 		return o, errors.New("no prompt")
 	}
 	return o, nil
+}
+
+// trustProjectMCPEnv reports KARYA_TRUST_PROJECT_MCP=1 (the same switch the
+// server reads at start; this covers a server that is already running).
+func trustProjectMCPEnv() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("KARYA_TRUST_PROJECT_MCP"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
 }
 
 func parsePositiveInt(s string) (int, error) {
@@ -229,7 +242,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, intr <-ch
 		err = checkModes(o)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "karya-p: %v\nusage: karya-p [--continue | --resume <id>] [--dir <path>] [--no-spawn] [--bypass] [--model <provider/model>] [--max-turns <n>] [--harness <mode>] [--output-format text|json|stream-json] \"prompt\"\n", err)
+		fmt.Fprintf(stderr, "karya-p: %v\nusage: karya-p [--continue | --resume <id>] [--dir <path>] [--no-spawn] [--bypass] [--model <provider/model>] [--max-turns <n>] [--harness <mode>] [--trust-project-mcp] [--output-format text|json|stream-json] \"prompt\"\n", err)
 		return exitUsage
 	}
 	if o.dir == "" {
@@ -259,23 +272,34 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, intr <-ch
 	if (o.harness != "" || o.model != "" || o.maxTurns > 0 || mode == "plan") && sess == "" && !o.cont {
 		sess = fmt.Sprintf("p-%d", time.Now().UnixNano())
 	}
-	sendQuery := func(name, text string) error {
+	queryOut := func(name, text string) (string, error) {
 		qSeq, err := conn.Send(wire.Frame{Kind: wire.KindQuery, Query: name, Session: sess, Text: text})
 		if err != nil {
-			return fmt.Errorf("send %s: %w", name, err)
+			return "", fmt.Errorf("send %s: %w", name, err)
 		}
 		for {
 			f, err := conn.Recv()
 			if err != nil {
-				return fmt.Errorf("%s: %w", name, err)
+				return "", fmt.Errorf("%s: %w", name, err)
 			}
 			if f.Kind == wire.KindResult && f.ReplyTo == qSeq {
 				if f.IsError {
-					return fmt.Errorf("%s: %s", name, f.Output)
+					return "", fmt.Errorf("%s: %s", name, f.Output)
 				}
-				return nil
+				return f.Output, nil
 			}
 		}
+	}
+	sendQuery := func(name, text string) error { _, err := queryOut(name, text); return err }
+	// A cloned repo's MCP servers (.mcp.json, opencode.json) start only once
+	// trusted: say which were skipped, or start them when asked to.
+	if o.trustMCP || trustProjectMCPEnv() {
+		if err := sendQuery("mcp", "allow"); err != nil {
+			fmt.Fprintf(stderr, "karya-p: --trust-project-mcp: %v\n", err)
+			return exitErr
+		}
+	} else if note, err := queryOut("mcp_untrusted", ""); err == nil && note != "" { // an older server: no such query, nothing to say
+		fmt.Fprintf(stderr, "karya-p: %s\n", note)
 	}
 	if o.harness != "" {
 		if err := sendQuery("harness", o.harness); err != nil {

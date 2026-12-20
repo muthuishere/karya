@@ -37,7 +37,7 @@ command. Put `--` before text that starts with `-`.
 | command | does |
 |---|---|
 | `list [--json]` | running UIs: pid, folder, session name and id, state, model |
-| `status [--json]` | state (idle, working, asking, error), activity (streaming, thinking, or the running tool), running tools and sub-agents, queued prompts, turn elapsed time, token and context usage, model, mode, session name and id |
+| `status [--json]` | state (idle, working, asking, error), activity (streaming, thinking, or the running tool), running tools and sub-agents, queued prompts, turn elapsed time, token and context usage, model, mode, session name and id, and project MCP servers held back until `/mcp trust` (`mcp_untrusted`) |
 | `commands [--json]` | the slash commands this UI accepts, with their arguments |
 | `type TEXT` | types into the input box, one key per character |
 | `send [--queue] TEXT` | types and presses enter. Slash commands work. While a turn runs, the server queues the prompt as it does for a person; `--queue` refuses when idle |

@@ -103,7 +103,7 @@ Keys are references, never values:
 
 `env:`, `sec:`, `dotenv:` or a command. A literal key in a config file is refused.
 
-A cloned repo gets less say than you. Exec providers and ACP commands are accepted only in your machine config. A project's `.karya/karya.json` can turn Code Mode off, never on. Project hooks don't run until you `/hooks trust`.
+A cloned repo gets less say than you. Exec providers and ACP commands are accepted only in your machine config. A project's `.karya/karya.json` can turn Code Mode off, never on. Project hooks don't run until you `/hooks trust`, and project MCP servers (`.mcp.json`, `opencode.json`) don't start until you `/mcp trust`.
 
 ## Drive it from a script
 

@@ -126,6 +126,7 @@ type Model struct {
 	gres          *globalResume // /resume-global's picker until both lists load (resumeglobal.go)
 	ctlQueue      []string      // prompts the server queued behind the turn (ctl status)
 	ctlErr        string        // the last turn's failure, until the next turn (ctl status)
+	mcpUntrusted  string        // the server's note on project MCP servers held back until /mcp trust (ctl status)
 }
 
 const maxComposerLines = 8
@@ -186,10 +187,11 @@ func composerStyles() textarea.Styles {
 }
 
 func (m *Model) Init() tea.Cmd {
-	m.cfg.Send(wire.Query{Name: "inventory"}) // skills / MCP / tools counts for the footer
-	m.askCodeMode()                           // Code Mode on/off for the footer
-	m.askHarness()                            // active harness mode for banner/composer
-	m.refreshUserCommands()                   // prompt commands for the slash menu (usercmds.go)
+	m.cfg.Send(wire.Query{Name: "inventory"})     // skills / MCP / tools counts for the footer
+	m.cfg.Send(wire.Query{Name: "mcp_untrusted"}) // project MCP servers held back until trusted
+	m.askCodeMode()                               // Code Mode on/off for the footer
+	m.askHarness()                                // active harness mode for banner/composer
+	m.refreshUserCommands()                       // prompt commands for the slash menu (usercmds.go)
 	if m.cfg.SwitchModel != "" {
 		m.cfg.Send(wire.Query{Name: "model", Arg: m.cfg.SwitchModel}) // --model: the answer is shown and sets the info line
 	} else {
@@ -492,6 +494,19 @@ func (m *Model) handleIn(in wire.In) {
 			m.setModel(to)
 		}
 	case wire.Result:
+		if v.Query == "mcp_untrusted" { // project MCP servers held back until trusted; an older server: error, ignored
+			if !v.Error && v.Output != m.mcpUntrusted {
+				m.mcpUntrusted = v.Output
+				if v.Output != "" {
+					m.tr.addNote(v.Output)
+				}
+			}
+			break
+		}
+		if v.Query == "mcp" && !v.Error { // /mcp trust may have started servers: refresh the note and the counts
+			m.cfg.Send(wire.Query{Name: "mcp_untrusted"})
+			m.cfg.Send(wire.Query{Name: "inventory"})
+		}
 		if v.Query == "karya-sessions" {
 			m.gotKaryaSessions(v)
 			break

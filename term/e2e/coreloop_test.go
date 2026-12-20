@@ -105,6 +105,7 @@ func TestStandardFindsAndCallsAnMCPTool(t *testing.T) {
 	cfg, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"tracker": map[string]any{
 		"command": exe, "env": map[string]string{"KARYA_FAKE": "mcp", "KARYA_FAKE_MCP_LOG": calls}}}})
 	writeFile(t, filepath.Join(dir, ".mcp.json"), string(cfg))
+	e.vars = append(e.vars, "KARYA_TRUST_PROJECT_MCP=1") // a project server starts only once trusted
 	var r result
 	for i := 0; i < 40; i++ { // the server connects beside startup
 		r = e.runJSON(dir, "fake/m1", nil, "--bypass", "look up T-7")

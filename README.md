@@ -110,6 +110,7 @@ Run `/usage` in the terminal to inspect session token usage and estimated costs.
 
 - **Extensions:** drop a folder into `~/.karya/extensions/<name>/` or `<folder>/.karya/extensions/<name>/` containing `skills/`, `agents/`, `commands/`, `karya.json` (hooks), or `.mcp.json` (MCP servers). Inspect with `/extensions`.
 - **Hooks:** lifecycle hooks across all three harnesses (`PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Notification`, `PreCompact`, `StopFailure`, and more). Project hooks require explicit `/hooks trust`.
+- **Project MCP servers:** servers from a folder's `.mcp.json`, `opencode.json` or project extensions start only after `/mcp trust` (headless: `--trust-project-mcp` or `KARYA_TRUST_PROJECT_MCP=1`). Your own servers (`~/.claude.json`, `~/.config/opencode`) start as before.
 - **Scriptable UI & wire protocol:** drive a running terminal with `karya ctl` or integrate directly over the local NDJSON protocol.
 
 ## Repository layout

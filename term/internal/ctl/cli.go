@@ -427,6 +427,9 @@ func printStatus(w io.Writer, s State) {
 	if s.LastError != "" {
 		fmt.Fprintf(w, "error: %s\n", s.LastError)
 	}
+	if s.MCPUntrusted != "" {
+		fmt.Fprintf(w, "mcp: %s\n", s.MCPUntrusted)
+	}
 	fmt.Fprintf(w, "last_assistant: %s\n", s.LastAssistant)
 }
 
@@ -447,11 +450,12 @@ type State struct {
 		Context int `json:"context,omitempty"`
 		Window  int `json:"window,omitempty"`
 	} `json:"usage"`
-	LastError string `json:"last_error,omitempty"`
-	Busy      bool   `json:"busy"`
-	State     string `json:"state"`
-	Input     string `json:"input"`
-	Prompt    *struct {
+	LastError    string `json:"last_error,omitempty"`
+	MCPUntrusted string `json:"mcp_untrusted,omitempty"`
+	Busy         bool   `json:"busy"`
+	State        string `json:"state"`
+	Input        string `json:"input"`
+	Prompt       *struct {
 		Text     string   `json:"text"`
 		Options  []string `json:"options"`
 		Selected int      `json:"selected"`
