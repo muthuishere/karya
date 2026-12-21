@@ -1,7 +1,10 @@
 @echo off
-REM Karya installer for Windows (amd64).
+REM Karya installer for Windows (amd64, arm64).
 REM
+REM   Command Prompt:
 REM   curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -o install.cmd && install.cmd
+REM   PowerShell:
+REM   irm https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -OutFile install.cmd; .\install.cmd
 REM
 REM Optional environment variables:
 REM   KARYA_VERSION      Install a specific version (e.g. 0.1.7 or v0.1.7)
@@ -15,6 +18,10 @@ if defined KARYA_INSTALL_DIR (
 ) else (
     set "INSTALL_DIR=%LOCALAPPDATA%\karya\bin"
 )
+
+set "ARCH=amd64"
+if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "ARCH=arm64"
+if /i "%PROCESSOR_ARCHITEW6432%"=="ARM64" set "ARCH=arm64"
 
 set "HAS_CURL=0"
 where curl.exe >nul 2>&1 && set "HAS_CURL=1"
@@ -49,21 +56,22 @@ if defined KARYA_VERSION (
     if "!VER:~0,1!"=="v" set "VER=!VER:~1!"
 )
 
-set "ARCHIVE=karya_!VER!_windows_amd64.zip"
 set "BASE_URL=https://github.com/%REPO%/releases/download/!TAG!"
-
-echo Downloading !ARCHIVE! (!TAG!)...
-call :download "!BASE_URL!/!ARCHIVE!" "%TMPDIR%\!ARCHIVE!" || goto :fail
 call :download "!BASE_URL!/checksums.txt" "%TMPDIR%\checksums.txt" || goto :fail
 
-set "EXPECTED="
-for /f "usebackq tokens=1,2" %%A in ("%TMPDIR%\checksums.txt") do (
-    if "%%B"=="!ARCHIVE!" set "EXPECTED=%%A"
+call :checksum
+if not defined EXPECTED if "!ARCH!"=="arm64" (
+    REM Releases up to v0.1.8 have no arm64 build; Windows on ARM runs the amd64 one.
+    set "ARCH=amd64"
+    call :checksum
 )
 if not defined EXPECTED (
     echo karya install: checksum for !ARCHIVE! not found in checksums.txt >&2
     goto :fail
 )
+
+echo Downloading !ARCHIVE! (!TAG!)...
+call :download "!BASE_URL!/!ARCHIVE!" "%TMPDIR%\!ARCHIVE!" || goto :fail
 
 set "ACTUAL="
 for /f "skip=1 delims=" %%H in ('certutil -hashfile "%TMPDIR%\!ARCHIVE!" SHA256') do (
@@ -96,14 +104,26 @@ copy /y "%TMPDIR%\extracted\karya.exe" "%INSTALL_DIR%\karya.exe" >nul || (
     goto :fail
 )
 
+REM The registry value is read and written as it is: [Environment] would replace
+REM every %%NAME%% in the user's PATH by its value of today. Setting a variable
+REM through [Environment] tells running programs that the environment changed.
 powershell -NoProfile -NonInteractive -Command ^
-  "$dir = '%INSTALL_DIR%'; $p = [Environment]::GetEnvironmentVariable('Path', 'User'); if (-not $p) { $p = '' }; $parts = $p -split ';' | Where-Object { $_ -ne '' }; if ($parts -notcontains $dir) { [Environment]::SetEnvironmentVariable('Path', (($parts + $dir) -join ';'), 'User'); Write-Host ('Added ' + $dir + ' to user PATH (open a new terminal to use karya).') }"
+  "$dir = $env:INSTALL_DIR; $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true); $p = [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames'); $has = $p -split ';' | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -eq $dir.TrimEnd('\') }; if (-not $has) { $kind = 'ExpandString'; if ($p) { $kind = $k.GetValueKind('Path') }; $k.SetValue('Path', ($p.TrimEnd(';') + ';' + $dir).TrimStart(';'), $kind); [Environment]::SetEnvironmentVariable('KARYA_PATH_CHANGED', '1', 'User'); [Environment]::SetEnvironmentVariable('KARYA_PATH_CHANGED', $null, 'User'); Write-Host ('Added ' + $dir + ' to user PATH (open a new terminal to use karya).') }"
 
 echo Installed karya to %INSTALL_DIR%\karya.exe
 "%INSTALL_DIR%\karya.exe" --version
 
 rmdir /s /q "%TMPDIR%" >nul 2>&1
 endlocal
+exit /b 0
+
+REM :checksum sets ARCHIVE for ARCH, and EXPECTED if the release has it.
+:checksum
+set "ARCHIVE=karya_!VER!_windows_!ARCH!.zip"
+set "EXPECTED="
+for /f "usebackq tokens=1,2" %%A in ("%TMPDIR%\checksums.txt") do (
+    if "%%B"=="!ARCHIVE!" set "EXPECTED=%%A"
+)
 exit /b 0
 
 :download

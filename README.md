@@ -10,13 +10,13 @@ Each folder gets its own background server (`karya serve`), started automaticall
 
 ## Requirements
 
-- **OS:** macOS (`arm64`, `amd64` — signed release binaries), Linux (`amd64`, `arm64`), or Windows (`amd64`).
+- **OS:** macOS (`arm64`, `amd64` — signed release binaries), Linux (`amd64`, `arm64`), or Windows (`amd64`, `arm64`).
 - **Model access (either works):**
   - **Local, no API key:** [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) running locally.
   - **API provider:** an API key for Anthropic, OpenAI, Google, OpenRouter, or another supported provider. Keys are stored as references (`env:NAME` or `sec:NAME`); literal keys in config files are refused.
   - **Existing agent CLI:** Codex, OpenCode, Devin, or a custom CLI via ACP or the exec-provider protocol.
 - **Caveats:**
-  - macOS is the primary tested platform; Linux and Windows build and pass `go vet` but see less daily testing.
+  - macOS is the primary tested platform; Linux and Windows see less daily testing. The end-to-end tests run on Windows 11 too, except those of the `freehand` harness.
   - The `freehand` harness requires `bash` on `PATH` and macOS or Linux (it is refused on Windows).
   - Cross-agent session import (`--resume-global`) requires `crossmem` on `PATH`.
   - Building from source requires Go 1.26+.
@@ -37,7 +37,13 @@ Installs the latest release (verified with SHA-256) to `~/.local/bin/karya`. Set
 curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -o install.cmd && install.cmd
 ```
 
-Downloads the latest `windows/amd64` release, verifies SHA-256, installs to `%LOCALAPPDATA%\karya\bin\karya.exe`, and adds it to your user `PATH`.
+In PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -OutFile install.cmd; .\install.cmd
+```
+
+Downloads the latest release for your machine (`arm64` from the release after v0.1.8, `amd64` until then), verifies SHA-256, installs to `%LOCALAPPDATA%\karya\bin\karya.exe`, and adds it to your user `PATH`.
 
 ### npm
 

@@ -195,6 +195,7 @@ Where to read it:
   | `WorktreeCreate`, `WorktreeRemove` | a thread's worktree is made or removed by the server; a `WorktreeCreate` hook that prints a path makes the worktree itself | `name`, `worktree_path`, `branch` |
 
   `CwdChanged` and `DirectoryAdded` are accepted names that never fire: a session works in one folder. `/hooks` and the startup notice say so for a hook set on them.
+- A command hook runs in `bash`, or `sh`; on Windows in `pwsh`, or Windows PowerShell. The exit code of its last program is the hook's exit code. A program with a quoted path needs `& "C:\\my hooks\\check.exe"` there. A hook with `args` starts its program without a shell, the same on every system.
 - A `PreToolUse` hook that exits 2 stops the call, and its stderr is what the model is told. A command that exits non-zero is a failed call (`PostToolUseFailure`), also on `freehand`.
 - `UserPromptSubmit` can answer `{"hookSpecificOutput":{"updatedPrompt":"..."}}`. That text is what the model gets and what is saved. The transcript shows a notice with the original and the new text. An empty `updatedPrompt` is ignored, a block still ends the turn, and when several hooks rewrite, the last one in configuration order wins.
 - `PostToolUse` and `PostToolUseFailure` can answer `{"hookSpecificOutput":{"updatedToolOutput":"..."}}`. When non-empty, it replaces the tool result's output (before any `additionalContext` notes are appended) across main turns, sub-agents, and Code Mode calls. An empty `updatedToolOutput` is ignored, and when several hooks rewrite, the highest-precedence hook (last in configuration order) wins.
@@ -345,7 +346,18 @@ After granting, quit that app completely, start it again, and stop the folder's 
 
 ## Installing
 
-Prebuilt binaries for macOS (`arm64`, `amd64`), Linux (`amd64`, `arm64`), and Windows (`amd64`) are published on [GitHub Releases](https://github.com/muthuishere/karya/releases). macOS release binaries are ad-hoc codesigned (`io.github.muthuishere.karya`), not notarized.
+Prebuilt binaries for macOS (`arm64`, `amd64`), Linux (`amd64`, `arm64`), and Windows (`amd64`, and `arm64` from the release after v0.1.8) are published on [GitHub Releases](https://github.com/muthuishere/karya/releases). macOS release binaries are ad-hoc codesigned (`io.github.muthuishere.karya`), not notarized.
+
+### Windows
+
+`install.cmd` puts `karya.exe` in `%LOCALAPPDATA%\karya\bin` (or `KARYA_INSTALL_DIR`) and adds that folder to your user `PATH`; open a new terminal afterwards. On an ARM machine it takes the `arm64` build when the release has one, else `amd64`, which Windows runs under emulation.
+
+What is different on Windows:
+
+- The `bash` tool, watches, thread checks and `${command}` key references run in `cmd.exe` (`dir`, `type`, `&&`), not in bash, and the model is told so. A key reference uses `sh` when there is one on `PATH`.
+- Hooks run in PowerShell.
+- The `freehand` harness is refused; `standard` and `codemode` work.
+- `edit` and `apply_patch` keep a file's CRLF line ends (on every system).
 
 ### Building and installing from source
 
