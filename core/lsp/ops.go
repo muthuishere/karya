@@ -496,16 +496,18 @@ func gitIgnored(ctx context.Context, root string, paths []string) map[string]boo
 	for i := 0; i < len(paths); i += 50 {
 		batch := paths[i:min(i+50, len(paths))]
 		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		cmd := exec.CommandContext(cctx, "git", append([]string{"-C", root, "check-ignore", "--"}, batch...)...)
+		// -z: without it git quotes and escapes a path with a backslash (every
+		// path on Windows) or a letter outside ASCII, and nothing matched.
+		cmd := exec.CommandContext(cctx, "git", "-C", root, "check-ignore", "-z", "--stdin")
+		cmd.Stdin = strings.NewReader(strings.Join(batch, "\x00") + "\x00")
 		b, err := cmd.Output()
 		cancel()
 		var ee *exec.ExitError
 		if err != nil && !(errors.As(err, &ee) && ee.ExitCode() == 1) {
 			return out // not a repository, or no git: filter nothing
 		}
-		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
-			if line = strings.TrimSpace(line); line != "" {
-				p := line
+		for _, p := range strings.Split(string(b), "\x00") {
+			if p != "" {
 				if !filepath.IsAbs(p) {
 					p = filepath.Join(root, p)
 				}
