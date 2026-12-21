@@ -17,7 +17,7 @@ If your package manager skips install scripts (npm `--ignore-scripts`, npm's `al
 
 - macOS: `arm64`, `x64`
 - Linux: `arm64`, `x64`
-- Windows: `x64`
+- Windows: `arm64` (after v0.1.8), `x64`
 
 Set `KARYA_SKIP_DOWNLOAD=1` to skip downloading the binary during `npm install`.
 
