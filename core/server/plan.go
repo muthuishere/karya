@@ -10,6 +10,8 @@ import (
 	"sync"
 
 	tn "github.com/muthuishere/toolnexus/golang"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 func init() {
@@ -399,7 +401,7 @@ func (e *Toolnexus) writePlanTool() tn.Tool {
 			if err := os.WriteFile(tmp, []byte(content), 0o600); err != nil {
 				return tn.ToolResult{IsError: true, Output: fmt.Sprintf("write_plan write: %v", err)}, nil
 			}
-			if err := os.Rename(tmp, absPath); err != nil {
+			if err := osfile.Rename(tmp, absPath); err != nil {
 				return tn.ToolResult{IsError: true, Output: fmt.Sprintf("write_plan rename: %v", err)}, nil
 			}
 			e.plan.mu.Lock()

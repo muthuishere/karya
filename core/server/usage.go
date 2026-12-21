@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 // toolUsage counts tool calls per folder (.karya/tool-usage.json). Tool
@@ -57,7 +59,7 @@ func (u *toolUsage) save() {
 	}
 	tmp := u.path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err == nil {
-		err = os.Rename(tmp, u.path)
+		err = osfile.Rename(tmp, u.path)
 		if err == nil {
 			u.dirty = 0
 			return

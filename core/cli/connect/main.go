@@ -33,6 +33,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/muthuishere/karya/core/keys"
+	"github.com/muthuishere/karya/core/osfile"
 	"github.com/muthuishere/karya/core/providers"
 )
 
@@ -292,7 +293,7 @@ func setKeyRef(path, id, ref string) error {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	return osfile.Rename(tmp, path)
 }
 
 type multi []string
@@ -368,5 +369,5 @@ func editYAML(path, id string, fn func(map[string]any) error) error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	return osfile.Rename(tmp, path)
 }

@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/muthuishere/karya/core/client"
 )
@@ -66,7 +65,7 @@ func runExport(ctx context.Context, args []string, stdout, stderr io.Writer, spa
 			return fail(err)
 		}
 	}
-	conn, err := client.Ensure(ctx, dir, spawn, 5*time.Second)
+	conn, err := client.Ensure(ctx, dir, spawn, client.StartWait)
 	if err != nil {
 		return fail(err)
 	}

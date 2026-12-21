@@ -29,6 +29,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 // Info is the port file content.
@@ -133,7 +135,7 @@ func Write(info Info) (string, error) {
 	if err := tmp.Close(); err != nil {
 		return "", err
 	}
-	return p, os.Rename(tmp.Name(), p)
+	return p, osfile.Rename(tmp.Name(), p)
 }
 
 // Read loads and validates the port file for dir.
@@ -182,7 +184,7 @@ func readFile(p string) (Info, string, error) {
 	if err := checkOwner(st); err != nil {
 		return Info{}, p, fmt.Errorf("%w: %s: %v", ErrInsecure, p, err)
 	}
-	b, err := os.ReadFile(p)
+	b, err := osfile.ReadFile(p)
 	if err != nil {
 		return Info{}, p, err
 	}
@@ -211,5 +213,5 @@ func Remove(dir string, pid int) error {
 	if info.PID != pid {
 		return nil
 	}
-	return os.Remove(p)
+	return osfile.Remove(p)
 }

@@ -31,6 +31,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 type SyncMode string
@@ -525,7 +527,7 @@ func writeAtomic(path string, v any) error {
 		werr = cerr
 	}
 	if werr == nil {
-		werr = os.Rename(tmp, path)
+		werr = osfile.Rename(tmp, path)
 	}
 	if werr != nil {
 		os.Remove(tmp)

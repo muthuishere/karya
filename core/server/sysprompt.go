@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/muthuishere/karya/core/loader"
+	"github.com/muthuishere/karya/core/osfile"
 	"github.com/muthuishere/karya/core/sysprompt"
 )
 
@@ -305,7 +306,7 @@ func (e *Toolnexus) saveSnapshot(session string, sp *sessPrompt) {
 	if err == nil {
 		tmp := path + ".tmp"
 		if err = os.WriteFile(tmp, b, 0o600); err == nil {
-			err = os.Rename(tmp, path)
+			err = osfile.Rename(tmp, path)
 		}
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

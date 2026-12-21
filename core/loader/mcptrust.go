@@ -26,6 +26,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 // TrustProjectMCPEnv is the variable that trusts project MCP servers
@@ -147,7 +149,7 @@ func TrustProjectMCP(p Paths) ([]MCPServer, error) {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return nil, err
 	}
-	return proj, os.Rename(tmp, MCPTrustPath(p.Home))
+	return proj, osfile.Rename(tmp, MCPTrustPath(p.Home))
 }
 
 // Describe is one line naming where a server comes from and what it runs or

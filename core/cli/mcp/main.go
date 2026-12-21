@@ -12,7 +12,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/muthuishere/karya/core/client"
 	"github.com/muthuishere/karya/core/server"
@@ -63,7 +62,7 @@ func Main(args []string) int {
 		}
 	}
 	call := func(ctx context.Context, sess string, req server.ThreadOpRequest) (server.ThreadOpResponse, error) {
-		conn, err := client.Ensure(ctx, dir, client.ExecSpawn, 5*time.Second)
+		conn, err := client.Ensure(ctx, dir, client.ExecSpawn, client.StartWait)
 		if err != nil {
 			return server.ThreadOpResponse{}, err
 		}

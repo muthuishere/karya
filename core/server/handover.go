@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 const (
@@ -147,7 +149,7 @@ func writeHandover(root, session, model, summary string) (string, error) {
 	if err := os.WriteFile(tmp, content, 0o600); err != nil {
 		return "", err
 	}
-	return path, os.Rename(tmp, path)
+	return path, osfile.Rename(tmp, path)
 }
 
 func formatAge(d time.Duration) string {

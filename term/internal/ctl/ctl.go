@@ -22,6 +22,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 // Request is one command. Cmd is type, send, key, menu, select, answer,
@@ -131,7 +133,7 @@ func Listen(folder string, handle func(Request) Response) (*Server, error) {
 	}
 	sweep(dir)
 	name := "ui-" + strconv.Itoa(os.Getpid())
-	remove(filepath.Join(dir, name+".json")) // a leftover from a crashed process with our pid
+	osfile.Remove(filepath.Join(dir, name+".json")) // a leftover from a crashed process with our pid
 	ln, sock, err := listenIn(dir, name+".sock")
 	if err != nil {
 		return nil, err
@@ -164,7 +166,7 @@ func (s *Server) write() error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	err := retry(func() error { return os.Rename(tmp, s.file) })
+	err := osfile.Rename(tmp, s.file)
 	if err != nil {
 		os.Remove(tmp)
 	}
@@ -180,9 +182,9 @@ func (s *Server) close() {
 	s.mu.Lock()
 	s.closed = true
 	s.mu.Unlock()
-	remove(s.file)
+	osfile.Remove(s.file)
 	s.ln.Close()
-	remove(s.entry.Socket)
+	osfile.Remove(s.entry.Socket)
 	for deadline := time.Now().Add(time.Second); s.answering() && time.Now().Before(deadline); {
 		time.Sleep(time.Millisecond)
 	}
@@ -316,8 +318,7 @@ func List() []Entry {
 
 // check reads one entry; nil when no UI answers for it.
 func check(file string) *Entry {
-	var b []byte
-	err := retry(func() (err error) { b, err = os.ReadFile(file); return err })
+	b, err := osfile.ReadFile(file)
 	var e Entry
 	if err != nil || json.Unmarshal(b, &e) != nil || e.Socket == "" {
 		return nil
@@ -325,8 +326,8 @@ func check(file string) *Entry {
 	c, err := Dial(e.Socket)
 	if err != nil {
 		if !alive(e.PID) {
-			remove(file)
-			remove(e.Socket)
+			osfile.Remove(file)
+			osfile.Remove(e.Socket)
 		}
 		return nil
 	}

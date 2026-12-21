@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"syscall"
 	"time"
@@ -132,6 +133,16 @@ func ExecSpawn(dir string) error {
 	}
 	return cmd.Process.Release()
 }
+
+// StartWait is how long to wait for a server this process started. A start
+// takes about 0.15 s, but on a busy Windows machine with a virus scanner some
+// took more than 5 s.
+var StartWait = func() time.Duration {
+	if runtime.GOOS == "windows" {
+		return 20 * time.Second
+	}
+	return 5 * time.Second
+}()
 
 // Ensure locates a server for dir, spawning one with spawn (nil = no spawn)
 // and waiting up to timeout for its port file.

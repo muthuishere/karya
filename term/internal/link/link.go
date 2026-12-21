@@ -50,7 +50,7 @@ func Dial(ctx context.Context, o Options) (*Link, error) {
 	if o.Spawn == nil {
 		o.Spawn = client.ExecSpawn
 	}
-	conn, err := client.Ensure(ctx, o.Dir, o.Spawn, 5*time.Second)
+	conn, err := client.Ensure(ctx, o.Dir, o.Spawn, client.StartWait)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func (l *Link) reconnect() error {
 		if closed {
 			return errNoReconnect
 		}
-		conn, err := client.Ensure(context.Background(), l.opts.Dir, l.opts.Spawn, 5*time.Second)
+		conn, err := client.Ensure(context.Background(), l.opts.Dir, l.opts.Spawn, client.StartWait)
 		if err == nil {
 			// No session yet (a fresh window): a live connection is enough; the
 			// first submit names the session.

@@ -254,7 +254,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, intr <-ch
 	if o.noSpawn {
 		spawn = nil
 	}
-	conn, err := client.Ensure(ctx, o.dir, spawn, 5*time.Second)
+	conn, err := client.Ensure(ctx, o.dir, spawn, client.StartWait)
 	if err != nil {
 		fmt.Fprintf(stderr, "karya-p: %v\n", err)
 		return exitErr

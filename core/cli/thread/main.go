@@ -179,7 +179,7 @@ func run(args []string, stdout, stderr io.Writer, spawn client.SpawnFunc) int {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	conn, err := client.Ensure(ctx, dir, spawn, 5*time.Second)
+	conn, err := client.Ensure(ctx, dir, spawn, client.StartWait)
 	if err != nil {
 		fmt.Fprintf(stderr, "karya thread: %v\n", err)
 		return 1

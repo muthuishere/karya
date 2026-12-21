@@ -17,6 +17,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 // DefaultFallbackAfter is how many model-caused script failures in a row
@@ -283,5 +285,5 @@ func saveRecord(path string, m map[string]ModelRecord) error {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	return osfile.Rename(tmp, path)
 }

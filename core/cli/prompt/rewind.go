@@ -109,7 +109,7 @@ func runRewind(ctx context.Context, args []string, stdout, stderr io.Writer, spa
 	if o.noSpawn {
 		spawn = nil
 	}
-	conn, err := client.Ensure(ctx, o.dir, spawn, 5*time.Second)
+	conn, err := client.Ensure(ctx, o.dir, spawn, client.StartWait)
 	if err != nil {
 		fmt.Fprintf(stderr, "karya rewind: %v\n", err)
 		return exitErr

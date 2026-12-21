@@ -29,6 +29,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 // Caps. The index is what every session carries in context, so it is kept
@@ -468,7 +470,7 @@ func (st Store) archive(name, stamp string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	return os.Rename(filepath.Join(st.Dir, name), filepath.Join(dir, name))
+	return osfile.Rename(filepath.Join(st.Dir, name), filepath.Join(dir, name))
 }
 
 var pointer = regexp.MustCompile(`^\s*[-*]\s+\[[^\]]*\]\(([^)\s]+)\)`)
@@ -646,7 +648,7 @@ func writeAtomic(p string, b []byte) error {
 		werr = os.Chmod(name, 0o600)
 	}
 	if werr == nil {
-		werr = os.Rename(name, p)
+		werr = osfile.Rename(name, p)
 	}
 	if werr != nil {
 		os.Remove(name)

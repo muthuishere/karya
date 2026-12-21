@@ -35,6 +35,7 @@ import (
 	"sync"
 
 	"github.com/muthuishere/karya/core/extensions"
+	"github.com/muthuishere/karya/core/osfile"
 	"github.com/muthuishere/karya/core/providers"
 )
 
@@ -608,5 +609,5 @@ func Trust(home, root string) (int, error) {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return 0, err
 	}
-	return n, os.Rename(tmp, TrustPath(home))
+	return n, osfile.Rename(tmp, TrustPath(home))
 }

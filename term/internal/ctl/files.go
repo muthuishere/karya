@@ -4,33 +4,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
-
-// retry repeats a file operation that Windows refuses while another process
-// (a ctl reading the entry, a virus scanner) has the file open. Such a hold
-// lasts about a millisecond. Elsewhere open files are no obstacle.
-func retry(op func() error) error {
-	err := op()
-	if runtime.GOOS != "windows" {
-		return err
-	}
-	for end := time.Now().Add(500 * time.Millisecond); err != nil && !errors.Is(err, fs.ErrNotExist) && time.Now().Before(end); {
-		time.Sleep(time.Millisecond)
-		err = op()
-	}
-	return err
-}
-
-func remove(path string) error { return retry(func() error { return os.Remove(path) }) }
 
 // listenIn opens the socket name in dir, which must be private already. A
 // socket path has a limit of about 100 bytes; when the home folder's path is
@@ -38,7 +20,7 @@ func remove(path string) error { return retry(func() error { return os.Remove(pa
 // (the entry says where).
 func listenIn(dir, name string) (net.Listener, string, error) {
 	sock := filepath.Join(dir, name)
-	remove(sock) // a leftover from a crashed process with our pid
+	osfile.Remove(sock) // a leftover from a crashed process with our pid
 	ln, err := net.Listen("unix", sock)
 	if err == nil || !errors.Is(err, syscall.EINVAL) {
 		return ln, sock, err
@@ -49,7 +31,7 @@ func listenIn(dir, name string) (net.Listener, string, error) {
 		return nil, "", errors.Join(err, serr)
 	}
 	sock = filepath.Join(short, name)
-	remove(sock)
+	osfile.Remove(sock)
 	ln, err = net.Listen("unix", sock)
 	return ln, sock, err
 }

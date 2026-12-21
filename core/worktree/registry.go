@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/muthuishere/karya/core/osfile"
 	"github.com/muthuishere/karya/core/portfile"
 )
 
@@ -70,7 +71,7 @@ func (r *registry) save(p string) error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return osfile.Rename(tmp, p)
 }
 
 func (r *registry) find(path string) int {

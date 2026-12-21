@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/muthuishere/karya/core/osfile"
 	"github.com/muthuishere/karya/core/portfile"
 )
 
@@ -180,7 +181,7 @@ func rewrite(p string, c Claim) error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return osfile.Rename(tmp, p)
 }
 
 // Release drops name if pid holds it.

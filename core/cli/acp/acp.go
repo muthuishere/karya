@@ -379,7 +379,7 @@ func (a *Agent) open(ctx context.Context, cwd, load string) (*session, error) {
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}
-	conn, err := client.Ensure(ctx, cwd, a.spawn, 10*time.Second)
+	conn, err := client.Ensure(ctx, cwd, a.spawn, max(10*time.Second, client.StartWait))
 	if err != nil {
 		return nil, err
 	}
