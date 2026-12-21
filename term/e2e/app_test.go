@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -168,5 +169,17 @@ func TestFreehandOnWindows(t *testing.T) {
 	out, errOut, code := e.exe(folder(t), 60*time.Second, []string{"KARYA_MODEL=fakehttp/m1"}, "", "-p", "--harness", "freehand", "hi")
 	if all := out + errOut; code == 0 || !strings.Contains(all, "Windows does not have") || !strings.Contains(all, "/harness standard or codemode") {
 		t.Fatalf("exit %d: %s", code, all)
+	}
+}
+
+// cmd.exe can miss a label in a file with LF line ends, and users download
+// install.cmd as it is stored in the repository.
+func TestInstallCmdIsCRLF(t *testing.T) {
+	b, err := os.ReadFile("../../install.cmd")
+	if err != nil {
+		t.Skip("install.cmd is not here:", err)
+	}
+	if n, crlf := bytes.Count(b, []byte("\n")), bytes.Count(b, []byte("\r\n")); n == 0 || n != crlf {
+		t.Errorf("%d of %d lines end in CRLF", crlf, n)
 	}
 }

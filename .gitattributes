@@ -1,0 +1,3 @@
+# cmd.exe can miss a label in a file with LF line ends, and users download this
+# file as the bytes stored here: keep the CRLF in the repository itself.
+install.cmd -text
