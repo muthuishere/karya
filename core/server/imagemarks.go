@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 // An image goes to a provider only when a person named its file. The text of
@@ -71,7 +73,7 @@ func (e *Toolnexus) marksLocked(session string) *imageMarks {
 	}
 	m := &imageMarks{}
 	if path := imageMarksPath(e.root, session); path != "" {
-		if b, err := os.ReadFile(path); err == nil && (json.Unmarshal(b, m) != nil || m.V != 1) {
+		if b, err := osfile.ReadFile(path); err == nil && (json.Unmarshal(b, m) != nil || m.V != 1) {
 			log.Printf("karyad: %s is damaged; images in this session's earlier prompts are not attached again", filepath.Base(path))
 			m = &imageMarks{}
 		}
@@ -124,7 +126,7 @@ func (e *Toolnexus) markImages(key, prompt string, files []string) {
 	}
 	if err == nil {
 		if err = os.WriteFile(path+".tmp", b, 0o600); err == nil {
-			err = os.Rename(path+".tmp", path)
+			err = osfile.Rename(path+".tmp", path)
 		}
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

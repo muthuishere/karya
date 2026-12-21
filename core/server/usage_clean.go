@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/muthuishere/karya/core/osfile"
 )
 
 // Until v0.1.8 Karya's own tests wrote their fake model calls into the
@@ -83,7 +85,7 @@ func CleanUsageLedger(apply bool) ([]UsageCleanFile, error) {
 			continue
 		}
 		f := UsageCleanFile{Path: filepath.Join(dir, de.Name()), Models: map[string]int{}}
-		b, err := os.ReadFile(f.Path)
+		b, err := osfile.ReadFile(f.Path)
 		if err != nil {
 			return out, err
 		}
@@ -113,13 +115,13 @@ func cleanLedgerFile(f *UsageCleanFile) error {
 		return err
 	}
 	backup := filepath.Join(bdir, filepath.Base(f.Path)+"."+time.Now().UTC().Format("20060102T150405.000000000"))
-	if err := os.Rename(f.Path, backup); err != nil {
+	if err := osfile.Rename(f.Path, backup); err != nil {
 		return err
 	}
 	f.Backup = backup
 	done := 0 // bytes of the backup already carried over
 	carry := func() error {
-		b, err := os.ReadFile(backup)
+		b, err := osfile.ReadFile(backup)
 		if err != nil {
 			return err
 		}

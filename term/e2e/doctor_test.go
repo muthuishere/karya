@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -9,7 +7,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -92,7 +89,7 @@ func TestDoctorRealBinary(t *testing.T) {
 	if err := srv.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { srv.Process.Signal(syscall.SIGTERM); srv.Wait() })
+	t.Cleanup(func() { endPID(srv.Process.Pid); srv.Wait() })
 	t.Setenv("KARYA_RUNTIME_DIR", e.runtime)
 	for i := 0; ; i++ {
 		if _, _, err := portfile.Read(dir); err == nil {
@@ -118,7 +115,7 @@ func TestDoctorRealBinary(t *testing.T) {
 	if s, d := r.status("server"); s != "warn" || !strings.Contains(d, "older build") {
 		t.Fatalf("server = %s %q", s, d)
 	}
-	if syscall.Kill(srv.Process.Pid, 0) != nil {
+	if !pidAlive(srv.Process.Pid) {
 		t.Fatal("doctor stopped the server")
 	}
 	if after, _, err := portfile.Read(dir); err != nil || after.PID != info.PID {

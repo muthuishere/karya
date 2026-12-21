@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/muthuishere/karya/core/osfile"
 	"github.com/muthuishere/karya/core/pricing"
 )
 
@@ -143,7 +144,11 @@ func appendUsageLedger(entry UsageLedgerEntry) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	var f *os.File
+	err = osfile.Retry(func() (err error) { // karya usage --clean may be moving it
+		f, err = os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		return err
+	})
 	if err != nil {
 		return err
 	}
