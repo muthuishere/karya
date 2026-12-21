@@ -203,15 +203,20 @@ func TestSubagentMaxTurnsSetting(t *testing.T) {
 		ty   subagentType
 		want int
 	}{
-		{"", subagentType{}, 50},             // as many as the main agent
+		{"", subagentType{}, 25},             // fewer than the main agent's
 		{"20", subagentType{}, 20},           // the user's own default
 		{"20", subagentType{MaxTurns: 7}, 7}, // the type's own wins
-		{"soon", subagentType{}, 50},         // not a number
+		{"40", subagentType{}, 40},           // which may be more
+		{"soon", subagentType{}, 25},         // not a number
 		{"", subagentType{MaxTurns: 80}, 80}, // may be more than the main agent's
 	} {
 		t.Setenv("KARYA_SUBAGENT_MAX_TURNS", tc.env)
 		if n := e.childMaxTurns(tc.ty); n != tc.want {
 			t.Errorf("KARYA_SUBAGENT_MAX_TURNS=%q, type %d: limit %d, want %d", tc.env, tc.ty.MaxTurns, n, tc.want)
 		}
+	}
+	t.Setenv("KARYA_SUBAGENT_MAX_TURNS", "")
+	if n := (&Toolnexus{maxTurns: 10}).childMaxTurns(subagentType{}); n != 10 {
+		t.Errorf("limit %d under a main agent's of 10", n)
 	}
 }

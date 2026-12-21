@@ -25,9 +25,14 @@ import (
 // report: the second is for a model that answers the first with a tool call.
 const childReportCalls = 2
 
+// defaultChildTurns is a sub-agent's limit when nothing else is set: lower than
+// the main agent's, because several can run at once and their history, which every
+// round sends again, is not compacted.
+const defaultChildTurns = 25
+
 // childMaxTurns is how many rounds a sub-agent of type ty may work: the
-// type's own max_turns, else KARYA_SUBAGENT_MAX_TURNS, else as many as the
-// main agent.
+// type's own max_turns, else KARYA_SUBAGENT_MAX_TURNS, else 25, or the main
+// agent's limit when that is lower.
 func (e *Toolnexus) childMaxTurns(ty subagentType) int {
 	if ty.MaxTurns > 0 {
 		return ty.MaxTurns
@@ -35,7 +40,7 @@ func (e *Toolnexus) childMaxTurns(ty subagentType) int {
 	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv("KARYA_SUBAGENT_MAX_TURNS"))); err == nil && n > 0 {
 		return n
 	}
-	return e.maxTurnsFor("")
+	return min(defaultChildTurns, e.maxTurnsFor(""))
 }
 
 // childRun is one sub-agent run and its limits.
