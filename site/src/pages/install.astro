@@ -63,6 +63,7 @@ task install   # builds bin/karya (signed on macOS) and links ~/.local/bin/karya
       <p>Downloads the latest <code>windows/amd64</code> release, verifies SHA-256, installs to <code>%LOCALAPPDATA%\karya\bin\karya.exe</code> and adds it to your user <code>PATH</code>. <code>KARYA_VERSION</code> and <code>KARYA_INSTALL_DIR</code> work here too.</p>
 
       <h2 id="npm">npm</h2>
+      <div class="note"><b>Not on npm yet.</b> The package is not published, so this command fails today. Use the installer above until it is.</div>
       <Cmd code={snip2} />
       <p>During <code>postinstall</code> the package downloads the matching prebuilt binary and <code>checksums.txt</code> from GitHub Releases and verifies the checksum. Supported: macOS and Linux (<code>arm64</code>, <code>x64</code>), Windows (<code>x64</code>). <code>KARYA_SKIP_DOWNLOAD=1</code> skips the download.</p>
 
@@ -90,7 +91,7 @@ task install   # builds bin/karya (signed on macOS) and links ~/.local/bin/karya
       </ol>
 
       <h2 id="update">Update and uninstall</h2>
-      <p>Re-run the installer (or <code>npm install -g @muthuishere/karya</code>) to update. After an update, a folder's running server keeps the old binary until it restarts. To uninstall, delete the <code>karya</code> binary; per-folder state lives in <code>&lt;folder&gt;/.karya/</code> and machine config in <code>~/.karya/</code> and <code>~/.config/karya/</code>.</p>
+      <p>Re-run the installer to update. After an update, a folder's running server keeps the old binary until it restarts. To uninstall, delete the <code>karya</code> binary; per-folder state lives in <code>&lt;folder&gt;/.karya/</code> and machine config in <code>~/.karya/</code> and <code>~/.config/karya/</code>.</p>
     </article>
   </div>
 </Base>

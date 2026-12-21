@@ -148,7 +148,7 @@ karya ctl read --lines 40`;
       </ul>
 
       <h2 id="usage">Usage ledger and configurable pricing</h2>
-      <p>Every finished model call appends a line to <code>~/.karya/usage/YYYY-MM.jsonl</code> (mode 0600) with token counts and metadata only, never prompts, responses or keys. <code>/usage [today|week|month|all] [folder|all]</code> turns it into tokens, cache, cost, turns, tools and models.</p>
+      <p>Every finished model call of the main agent appends a line to <code>~/.karya/usage/YYYY-MM.jsonl</code> (mode 0600) with token counts and metadata only, never prompts, responses or keys. <code>/usage [today|week|month|all] [folder|all]</code> turns it into tokens, cache, cost, turns, tools and models. Calls made by sub-agents, threads and compaction are not recorded yet (<a href="https://github.com/muthuishere/karya/issues/5">issue 5</a>).</p>
       <Cmd lang="json" title="~/.karya/prices.json (USD per 1M tokens, merged over shipped defaults)" code={snip4} />
       <p>Lookups go from exact <code>provider/model</code> to wildcards. Unknown models report <code>unknown</code>, never an estimated <code>$0</code>; local or subscription models marked <code>na</code> report <code>na</code>.</p>
 

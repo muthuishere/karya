@@ -123,7 +123,9 @@ There is also `karya rewind`, `karya export` to Markdown, `karya thread` for per
 
 ## Know what it costs
 
-Every model call lands in a local usage ledger, `~/.karya/usage/YYYY-MM.jsonl`. Token counts only.
+The main agent's calls land in a local usage ledger, `~/.karya/usage/YYYY-MM.jsonl`. Token counts only.
+
+Sub-agents, threads and compaction are not in it yet. If you use them, the real number is higher.
 
 `/usage` shows today, week, month or all, for this folder or every folder: input, output, cache read, cache write and an estimated cost. Prices come from shipped defaults merged with your own `~/.karya/prices.json`.
 
@@ -160,7 +162,7 @@ Karya is for when you want control of the model, the keys, the harness and the s
 ## Try it
 
 ```sh
-npm i -g @muthuishere/karya
+curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | sh
 ```
 
 Then open any folder and run `karya connect` once, then `karya`. No API key? Run Ollama or LM Studio and pick a local model.

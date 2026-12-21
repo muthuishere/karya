@@ -52,6 +52,8 @@ Run `/usage` in the terminal to view the session's token usage and cost ledger. 
 
 Unknown models report `unknown` (never `$0` estimated), and local or subscription models marked `"na": true` report `na`.
 
+The ledger holds the main agent's calls only. Calls made by sub-agents, threads and compaction are not recorded yet ([issue 5](https://github.com/muthuishere/karya/issues/5)), so `/usage` shows less than you spent when a session uses them.
+
 ## Resume across agents
 
 `karya --resume-global` (alias `--resume-all`), or `/resume-global` inside the UI, opens a picker of this folder's sessions: Karya's own and the ones from other coding agents (claude, codex, copilot, devin, opencode), newest first, with each row's first and last question. Karya rows show first, with their first and last question; the foreign rows join when crossmem has listed them, which can take a few seconds on a large store.
