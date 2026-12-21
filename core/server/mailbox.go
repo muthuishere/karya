@@ -189,6 +189,15 @@ func (m *mailMsg) render() string {
 	return fmt.Sprintf("[%s %s from %s%s]\n%s%s", kind, m.ID, s.label(), s.standing(), mailText(m.Text), tail)
 }
 
+var mailStart = regexp.MustCompile(`^\[(message|question) m-[0-9a-f]+ from `)
+
+// isMail reports whether m, a message of a transcript, starts as render writes it.
+func isMail(m any) bool {
+	mm, _ := asMap(m)
+	s, _ := mm["content"].(string)
+	return mm["role"] == "user" && mailStart.MatchString(s)
+}
+
 func renderMail(ms []*mailMsg) string {
 	out := make([]string, len(ms))
 	for i, m := range ms {
@@ -936,11 +945,16 @@ func (e *Toolnexus) taskChild(ti *turnInfo, id string) childAgent {
 }
 
 // taskRound is a task sub-agent's AfterRound. Its transcript is never saved,
-// so a message counts as read once a model call has followed it.
+// so a message counts as read once a model call has followed it. While it
+// writes its final report (subagent_limit.go) it gets no more: a message would
+// make it write another one. What it did not read goes with the report.
 func (e *Toolnexus) taskRound(session, id string) func(context.Context, tn.AfterRoundEvent) (*tn.RoundInjection, error) {
 	return func(ctx context.Context, ev tn.AfterRoundEvent) (*tn.RoundInjection, error) {
 		r := e.mail(session)
 		r.settle(taskAddr(id), true, nil)
+		if run, _ := ctx.Value(childRunKey{}).(*childRun); run != nil && run.reporting() {
+			return nil, nil
+		}
 		return roundMail(ctx, r, taskAddr(id), ev, 0), nil
 	}
 }

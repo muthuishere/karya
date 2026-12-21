@@ -39,6 +39,7 @@ func planFold(msgs []any, keepTail int) (f foldPlan, ok bool) {
 	for i := len(msgs) - 1; i >= head; i-- {
 		size += estimateTokens(msgs[i : i+1])
 		switch {
+		case midTurnMail(msgs, i): // no turn starts there
 		case isUserPrompt(msgs[i]):
 			if last < 0 {
 				last = i
@@ -62,6 +63,9 @@ func planFold(msgs []any, keepTail int) (f foldPlan, ok bool) {
 	if step < 0 && newest > last {
 		if step = newest; newestSize > 2*keepTail { // it would fill the context by itself
 			step = len(msgs)
+			for step > head && midTurnMail(msgs, step-1) { // not read yet: kept as it is
+				step--
+			}
 		}
 	}
 	switch {
@@ -147,6 +151,21 @@ func isSummary(m any) bool {
 	mm, _ := asMap(m)
 	s, _ := mm["content"].(string)
 	return strings.HasPrefix(s, summaryHead)
+}
+
+// midTurnMail reports whether msgs[i] is a message another agent sent into the
+// middle of a turn (mailbox.go): it follows a tool's result, or the summary of
+// the work on the prompt before it. One that began a turn follows neither.
+func midTurnMail(msgs []any, i int) bool {
+	if !isMail(msgs[i]) {
+		return false
+	}
+	for i--; i >= 0 && isMail(msgs[i]); i-- {
+	}
+	if i >= 0 && isSummary(msgs[i]) {
+		return i > 0 && isUserPrompt(msgs[i-1])
+	}
+	return i >= 0 && (hasRole(msgs[i], "tool") || hasRole(msgs[i], "user") && !isUserPrompt(msgs[i]))
 }
 
 // isUserPrompt reports whether m is a user's message, not one of the two that

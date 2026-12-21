@@ -123,6 +123,12 @@ func (r *childRun) limitHooks(h *tn.Hooks) *tn.Hooks {
 		}
 		return in.AfterTool(ctx, ev)
 	}
+	out.AfterRound = func(ctx context.Context, ev tn.AfterRoundEvent) (*tn.RoundInjection, error) {
+		if in.AfterRound == nil {
+			return nil, nil
+		}
+		return in.AfterRound(context.WithValue(ctx, childRunKey{}, r), ev) // taskRound asks whether the report is due
+	}
 	return &out
 }
 

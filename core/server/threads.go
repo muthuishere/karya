@@ -988,7 +988,6 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 	} else { // the model wrote it: only files the user named in the session
 		images = e.namedImages(session, prompt)
 	}
-	e.markImages(storeKey, prompt, images)
 	if ti != nil && ti.h.OnNotice != nil {
 		te.mu.Lock()
 		name := te.meta.Name
@@ -1061,6 +1060,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		cancel()
 		return "", nil
 	}
+	e.markImages(storeKey, prompt, images) // the text as it is sent; a file only a message names is not in images
 	child := childAgent{from: childTI.from, session: session, mode: mode, host: host, thread: te}
 	var asked chan string // a foreground turn's question, for the caller
 	if mayAutoBg {
@@ -1746,12 +1746,37 @@ func senderOf(ti *turnInfo) mailSender {
 	return ti.from
 }
 
+// asMessage is text as it goes to an agent that is working. A message is plain
+// text, so an image the user named in it is not attached: its name becomes a
+// full path the agent can open, and left tells the user so.
+func asMessage(ti *turnInfo, dirs []string, text string) (out, left string) {
+	if ti == nil || !ti.typed {
+		return text, ""
+	}
+	out, notes := AttachMentions(dirs, text)
+	var names []string
+	for _, f := range promptImageFiles(out) {
+		names = append(names, filepath.Base(f.path))
+	}
+	if len(names) > 0 {
+		notes = append(notes, strings.Join(names, ", ")+" was not sent as an image: a message to a working agent is text, so it gets the path. To send the image, name it again once the agent is idle.")
+	}
+	if len(notes) > 0 {
+		left = " " + strings.Join(strings.Fields(strings.Join(notes, " ")), " ")
+	}
+	return out, left
+}
+
 // sendToThread delivers text to a thread, whatever it is doing.
 func (e *Toolnexus) sendToThread(ctx context.Context, te *threadEntry, text string, ti *turnInfo, bg bool, callID string) tn.ToolResult {
 	from := senderOf(ti)
 	fail := func(m ThreadMeta, err error) tn.ToolResult {
 		return tn.ToolResult{IsError: true, Output: fmt.Sprintf("thread %s (%s): %v", m.ID, m.Name, err)}
 	}
+	te.mu.Lock()
+	dirs := te.meta.mentionDirs(e.root)
+	te.mu.Unlock()
+	note, left := asMessage(ti, dirs, text)
 	counted := false
 	for {
 		te.mu.Lock()
@@ -1760,9 +1785,9 @@ func (e *Toolnexus) sendToThread(ctx context.Context, te *threadEntry, text stri
 		if from.Kind == mailKindUser {
 			mail.userSpoke(meta.ID)
 		}
-		if from.ID != meta.ID && mail.answer(meta.ID, from, text) {
+		if from.ID != meta.ID && mail.answer(meta.ID, from, note) {
 			te.mu.Unlock()
-			return sentTo(deliveryAnswered, "Answered the question of thread %s (%s); it goes on.", meta.ID, meta.Name)
+			return sentTo(deliveryAnswered, "Answered the question of thread %s (%s); it goes on.%s", meta.ID, meta.Name, left)
 		}
 		// Decided under te.mu, which the turn's end takes too: a message is
 		// either in the mailbox before the turn looks for unread ones, or
@@ -1772,7 +1797,7 @@ func (e *Toolnexus) sendToThread(ctx context.Context, te *threadEntry, text stri
 			if counted {
 				about = ""
 			}
-			_, err := mail.post(meta.ID, from, false, text, about)
+			_, err := mail.post(meta.ID, from, false, note, about)
 			te.mu.Unlock()
 			if err != nil {
 				return fail(meta, err)
@@ -1786,7 +1811,7 @@ func (e *Toolnexus) sendToThread(ctx context.Context, te *threadEntry, text stri
 			case meta.Status == ThreadStatusWaitingApproval:
 				when = "it is waiting for the user's approval, which a message does not give, and reads this after that"
 			}
-			return sentTo(deliveryQueued, "Queued for thread %s (%s): %s.", meta.ID, meta.Name, when)
+			return sentTo(deliveryQueued, "Queued for thread %s (%s): %s.%s", meta.ID, meta.Name, when, left)
 		}
 		te.mu.Unlock()
 
@@ -1812,16 +1837,17 @@ func (e *Toolnexus) sendToThread(ctx context.Context, te *threadEntry, text stri
 // sendToTask delivers text to a running task sub-agent.
 func (e *Toolnexus) sendToTask(t *liveTask, ti *turnInfo, text string) tn.ToolResult {
 	from, mail := senderOf(ti), e.mail(t.session)
+	text, left := asMessage(ti, []string{e.root}, text)
 	if from.Kind == mailKindUser {
 		mail.userSpoke(t.addr)
 	}
 	if mail.answer(t.addr, from, text) {
-		return sentTo(deliveryAnswered, "Answered the question of sub-agent %s; it goes on.", t.shown())
+		return sentTo(deliveryAnswered, "Answered the question of sub-agent %s; it goes on.%s", t.shown(), left)
 	}
 	if err := mail.postTask(t, from, text); err != nil {
 		return tn.ToolResult{IsError: true, Output: fmt.Sprintf("sub-agent %s: %v", t.shown(), err)}
 	}
-	return sentTo(deliveryQueued, "Queued for sub-agent %s: it reads it before its next model call. If it finishes first, its report includes the unread message.", t.shown())
+	return sentTo(deliveryQueued, "Queued for sub-agent %s: it reads it before its next model call. If it finishes first, its report includes the unread message.%s", t.shown(), left)
 }
 
 func boolArgDefault(args map[string]any, key string, def bool) bool {
