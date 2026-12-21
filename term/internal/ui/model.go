@@ -43,6 +43,8 @@ type Config struct {
 	// OnState, if set, hears state changes: "working", "blocked" (with the
 	// question) or "idle", and the session id once known. Used for Herdr.
 	OnState func(state, session, message string)
+	// OnIdentity, if set, hears the session id and name when either changes.
+	OnIdentity func(session, name string)
 	// UX: names, keybindings, status line (sessionux.go).
 	UX UX
 	// ResumeGlobal opens the cross-agent resume picker at start (--resume-global).
@@ -131,6 +133,8 @@ type Model struct {
 	gres          *globalResume // /resume-global's picker until both lists load (resumeglobal.go)
 	ctlQueue      []string      // prompts the server queued behind the turn (ctl status)
 	ctlErr        string        // the last turn's failure, until the next turn (ctl status)
+	ctlWatches    []*CtlWatch   // ctl wait requests still waiting
+	ctlIdentity   [2]string     // the session id and name OnIdentity last heard
 	mcpUntrusted  string        // the server's note on project MCP servers held back until /mcp trust (ctl status)
 }
 
@@ -246,6 +250,7 @@ func (m *Model) transcriptHeight() int {
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	defer m.ctlChanged()
 	if c, ok := msg.(CtlMsg); ok { // karya ctl (ctl.go)
 		return m, c.Fn(m)
 	}

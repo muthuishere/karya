@@ -9,7 +9,11 @@ import (
 )
 
 func TestCheckDir(t *testing.T) {
-	home, err := os.MkdirTemp("/tmp", "kd") // short: t.TempDir is near the socket path limit on macOS
+	short := "/tmp" // t.TempDir is near the socket path limit on macOS
+	if runtime.GOOS == "windows" {
+		short = ""
+	}
+	home, err := os.MkdirTemp(short, "kd")
 	if err != nil {
 		t.Skip(err)
 	}
@@ -39,9 +43,14 @@ func TestCheckDir(t *testing.T) {
 	}
 	t.Setenv("HOME", filepath.Join(home, strings.Repeat("long", 30)))
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
-	if _, err := CheckDir(); err == nil || !strings.Contains(err.Error(), "too long") {
-		t.Errorf("long path: %v", err)
+	if err := os.MkdirAll(Dir(), 0o700); err != nil {
+		t.Fatal(err)
 	}
+	d, err := CheckDir()
+	if err != nil || d == Dir() || !strings.Contains(filepath.Base(d), "karya-") {
+		t.Errorf("a long path uses a short folder: %q %v", d, err)
+	}
+	os.Remove(d) // only if empty
 	t.Setenv("KARYA_CTL", "off")
 	if d, err := CheckDir(); err != nil || !strings.Contains(d, "off") {
 		t.Errorf("off: %q %v", d, err)

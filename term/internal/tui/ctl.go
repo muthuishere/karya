@@ -12,39 +12,64 @@ import (
 	"github.com/muthuishere/karya/term/internal/ui"
 )
 
-// startCtl opens this UI's control socket (karya ctl). A failure only
-// warns: the UI runs without it.
-func startCtl(dir string, prog func() *tea.Program) *ctl.Server {
+// startCtl opens this UI's control socket (karya ctl) and lists the UI once
+// it answers. ids carries each new session id and name. The returned
+// function ends it; call it when p has finished. A failure only warns: the
+// UI runs without the socket.
+func startCtl(dir string, p *tea.Program, ids <-chan [2]string) (stop func()) {
 	if !ctl.Enabled() {
-		return nil
+		return func() {}
 	}
-	h := &ctlHandler{prog: prog}
+	h := &ctlHandler{p: p, quit: make(chan struct{})}
 	s, err := ctl.Listen(dir, h.handle)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "karya: control socket off:", err)
-		return nil
+		return func() {}
 	}
-	go func() { // keep the registry's session id and name current
-		t := time.NewTicker(500 * time.Millisecond)
-		defer t.Stop()
-		for {
-			select {
-			case <-s.Done():
-				return
-			case <-t.C:
-			}
-			if prog() == nil {
-				continue
-			}
-			v, err := h.onUI(func(m *ui.Model) any { id, name := m.CtlIdentity(); return [2]string{id, name} })
-			if err != nil {
-				continue
-			}
-			sn := v.([2]string)
-			s.SetSession(sn[0], sn[1])
+	go h.publish(s, ids)
+	return func() {
+		close(h.quit)
+		s.Close()
+	}
+}
+
+// publish keeps the registry entry current, from the moment the UI answers.
+func (h *ctlHandler) publish(s *ctl.Server, ids <-chan [2]string) {
+	var id [2]string
+	for {
+		v, err := h.onUI(func(m *ui.Model) any { id, name := m.CtlIdentity(); return [2]string{id, name} })
+		if err == nil {
+			id = v.([2]string)
+			break
 		}
-	}()
-	return s
+		if errors.Is(err, errQuit) {
+			return
+		}
+	}
+	for {
+		var again <-chan time.Time
+		if s.Publish(id[0], id[1]) != nil {
+			again = time.After(time.Second)
+		}
+		select {
+		case <-h.quit:
+			return
+		case id = <-ids:
+		case <-again:
+		}
+	}
+}
+
+// latest is an OnIdentity that never blocks the UI: ch, which must hold one
+// value, keeps the newest.
+func latest(ch chan [2]string) func(session, name string) {
+	return func(session, name string) {
+		select {
+		case <-ch:
+		default:
+		}
+		ch <- [2]string{session, name}
+	}
 }
 
 // canonDir is dir with symlinks resolved, so ctl's folder match is exact.
@@ -55,40 +80,76 @@ func canonDir(dir string) string {
 	return dir
 }
 
-type ctlHandler struct{ prog func() *tea.Program }
+type ctlHandler struct {
+	p    *tea.Program
+	quit chan struct{} // closed when p has finished
+}
 
-var errNotRunning = errors.New("the UI is not running")
+var errQuit = errors.New("the UI has quit")
 
-// onUI runs fn on the UI goroutine and returns its result.
+// onUI runs fn on the UI goroutine and returns its result. Before the
+// program runs, it waits for it.
 func (h *ctlHandler) onUI(fn func(m *ui.Model) any) (any, error) {
-	p := h.prog()
-	if p == nil {
-		return nil, errNotRunning
-	}
 	ch := make(chan any, 1)
-	go p.Send(ui.CtlMsg{Fn: func(m *ui.Model) tea.Cmd { ch <- fn(m); return nil }})
+	go h.p.Send(ui.CtlMsg{Fn: func(m *ui.Model) tea.Cmd { ch <- fn(m); return nil }})
 	select {
 	case v := <-ch:
 		return v, nil
+	case <-h.quit:
+		return nil, errQuit
 	case <-time.After(10 * time.Second):
 		return nil, errors.New("the UI did not answer in 10s")
+	}
+}
+
+// wait answers when cond holds, or after d.
+func (h *ctlHandler) wait(cond string, d time.Duration) ctl.Response {
+	type watch struct {
+		w    *ui.CtlWatch
+		done <-chan error
+	}
+	v, err := h.onUI(func(m *ui.Model) any { w, done := m.CtlWatch(cond); return watch{w, done} })
+	if err != nil {
+		return ctl.Fail(err)
+	}
+	wt := v.(watch)
+	answer := func(err error) ctl.Response {
+		if err != nil {
+			return ctl.Fail(err)
+		}
+		return ctl.Reply(ctl.Waited{Met: true})
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case err := <-wt.done:
+		return answer(err)
+	case <-h.quit:
+		return ctl.Fail(errQuit)
+	case <-timer.C:
+	}
+	h.onUI(func(m *ui.Model) any { m.CtlUnwatch(wt.w); return nil })
+	select {
+	case err := <-wt.done: // met while the time ran out
+		return answer(err)
+	default:
+		return ctl.Reply(ctl.Waited{})
 	}
 }
 
 // keys sends key messages through the program, then waits until the UI
 // has handled them.
 func (h *ctlHandler) keys(ks []tea.KeyPressMsg) error {
-	p := h.prog()
-	if p == nil {
-		return errNotRunning
-	}
 	for _, k := range ks {
-		p.Send(k)
+		h.p.Send(k)
 	}
 	// The barrier: queued behind the keys. An @file menu they opened is
 	// waited for too, so the next key or read acts on the open menu.
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		v, err := h.onUI(func(m *ui.Model) any { return m.MentionLoading() })
+		if errors.Is(err, errQuit) {
+			return nil // the keys quit the UI, as asked
+		}
 		if err != nil || v == false || time.Now().After(deadline) {
 			return err
 		}
@@ -148,6 +209,8 @@ func (h *ctlHandler) handle(req ctl.Request) ctl.Response {
 		})
 	case "commands":
 		return view(func(m *ui.Model) any { return m.CtlCommands() })
+	case "wait":
+		return h.wait(req.Arg, time.Duration(req.WaitMS)*time.Millisecond)
 	case "queue":
 		if req.Arg == "clear" {
 			return ctl.Fail(errors.New("the server has no way to drop queued prompts yet; esc cancels the running turn"))

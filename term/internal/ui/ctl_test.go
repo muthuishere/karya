@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -92,6 +93,62 @@ func TestCtlSessionMessages(t *testing.T) {
 		t.Fatalf("last %q", st.LastAssistant)
 	}
 	var _ tea.Msg = CtlMsg{}
+}
+
+// A watch is answered by the message that makes its condition true, or at
+// once when it holds already; a failed turn ends a wait for idle.
+func TestCtlWatch(t *testing.T) {
+	var ids []string
+	m := New(Config{Send: func(wire.Out) {}, OnIdentity: func(id, name string) { ids = append(ids, id+"/"+name) }})
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	got := func(ch <-chan error) string {
+		select {
+		case err := <-ch:
+			if err != nil {
+				return err.Error()
+			}
+			return "met"
+		default:
+			return "waiting"
+		}
+	}
+	watch := func(cond string) <-chan error { _, ch := m.CtlWatch(cond); return ch }
+	if s := got(watch("idle")); s != "met" {
+		t.Fatalf("idle already: %s", s)
+	}
+	working, text, menu := watch("working"), watch("text:draft"), watch("menu")
+	if a, b, c := got(working), got(text), got(menu); a+b+c != "waitingwaitingwaiting" {
+		t.Fatal(a, b, c)
+	}
+	feed(m, []string{"d", "r", "a", "f", "t"})
+	if s := got(text); s != "met" {
+		t.Fatalf("text: %s", s)
+	}
+	m.busy = true
+	feed(m, []string{"x"})
+	if s := got(working); s != "met" {
+		t.Fatalf("working: %s", s)
+	}
+	idle := watch("idle")
+	m.Update(InMsg{In: wire.Done{Reason: "error: no credit"}})
+	if s := got(idle); !strings.Contains(s, "the turn failed") {
+		t.Fatalf("idle after a failed turn: %s", s)
+	}
+	w, _ := m.CtlWatch("asking")
+	m.ctlErr = ""
+	w, _ = m.CtlWatch("asking")
+	m.CtlUnwatch(w)
+	if s := got(watch("bogus")); !strings.Contains(s, "unknown condition") {
+		t.Fatal(s)
+	}
+	if len(m.ctlWatches) != 1 { // the menu one
+		t.Fatalf("%d watches left", len(m.ctlWatches))
+	}
+	m.session, m.sessName = "s1", "one"
+	feed(m, []string{"y", "z"})
+	if len(ids) != 1 || ids[0] != "s1/one" {
+		t.Fatalf("identity reports %v", ids)
+	}
 }
 
 func TestCtlQueuedTurnIsNeverIdle(t *testing.T) {

@@ -7,6 +7,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -102,13 +103,10 @@ type CtlMessage struct {
 // CtlState snapshots the UI.
 func (m *Model) CtlState() CtlState {
 	s := CtlState{Mode: "default", Model: m.usage.Model, FellBackFrom: m.fellFrom, Session: m.session, SessionName: m.sessName, Queue: append([]string{}, m.ctlQueue...), LastError: m.ctlErr, MCPUntrusted: m.mcpUntrusted,
-		Usage: CtlUsage{Input: m.usage.Input, Output: m.usage.Output, Context: m.usage.Context, Window: m.usage.Window, Parts: m.usage.Parts}, Busy: m.busy, State: "idle",
+		Usage: CtlUsage{Input: m.usage.Input, Output: m.usage.Output, Context: m.usage.Context, Window: m.usage.Window, Parts: m.usage.Parts}, Busy: m.busy, State: m.ctlStateName(),
 		Input: m.comp.Value(), Surface: m.CtlMenu(), Screen: ansi.Strip(m.ViewString())}
 	s.Menu = s.Surface.Kind
 	s.Mode = m.permMode()
-	if m.ctlErr != "" {
-		s.State = "error"
-	}
 	for _, b := range m.tr.blocks {
 		if b.kind == "tool" && b.tool != nil && b.tool.result == nil {
 			s.Running = append(s.Running, b.tool.call.Name)
@@ -118,7 +116,6 @@ func (m *Model) CtlState() CtlState {
 		}
 	}
 	if m.busy {
-		s.State = "working"
 		s.ElapsedSec = int(time.Since(m.started).Seconds())
 		switch {
 		case len(s.Running) > 0:
@@ -129,11 +126,10 @@ func (m *Model) CtlState() CtlState {
 			s.Activity = "thinking"
 		}
 	}
-	if !m.busy && len(m.ctlQueue) > 0 && s.State == "idle" { // prompts waiting: never idle
-		s.State, s.Activity = "working", "queued"
+	if !m.busy && s.State == "working" {
+		s.Activity = "queued"
 	}
 	if m.ask != nil {
-		s.State = "asking"
 		p := &CtlPrompt{Text: m.ask.Prompt, Selected: m.choice, Options: []string{}}
 		for _, o := range m.askOptions() {
 			p.Options = append(p.Options, o.label)
@@ -150,8 +146,87 @@ func (m *Model) CtlState() CtlState {
 	return s
 }
 
-// CtlIdentity is the session id and name, cheap enough to poll.
+// ctlStateName is asking, working, error or idle. With prompts waiting
+// behind the turn the UI is never idle.
+func (m *Model) ctlStateName() string {
+	switch {
+	case m.ask != nil:
+		return "asking"
+	case m.busy:
+		return "working"
+	case m.ctlErr != "":
+		return "error"
+	case len(m.ctlQueue) > 0:
+		return "working"
+	}
+	return "idle"
+}
+
+// CtlIdentity is the session id and name.
 func (m *Model) CtlIdentity() (id, name string) { return m.session, m.sessName }
+
+// ctlMet reports whether a `karya ctl wait` condition holds. The error says
+// why it never will.
+func (m *Model) ctlMet(cond string) (bool, error) {
+	if sub, ok := strings.CutPrefix(cond, "text:"); ok {
+		return strings.Contains(ansi.Strip(m.ViewString()), sub), nil
+	}
+	switch cond {
+	case "idle", "working", "asking":
+		st := m.ctlStateName()
+		if st == "error" && cond != "working" {
+			return false, fmt.Errorf("the turn failed: %s", m.ctlErr)
+		}
+		return st == cond, nil
+	case "error":
+		return m.ctlStateName() == cond, nil
+	case "queue-empty":
+		return len(m.ctlQueue) == 0, nil
+	case "menu":
+		mn := m.CtlMenu()
+		return mn.Kind != "none" && !mn.Loading, nil
+	}
+	return false, fmt.Errorf("unknown condition %q", cond)
+}
+
+// CtlWatch is one waiting `karya ctl wait`.
+type CtlWatch struct {
+	cond string
+	done chan error // gets nil once the condition holds, or why it never will
+}
+
+// CtlWatch calls for a value on the returned channel once cond holds. It is
+// checked now and after every message, so nothing is missed in between.
+func (m *Model) CtlWatch(cond string) (*CtlWatch, <-chan error) {
+	w := &CtlWatch{cond: cond, done: make(chan error, 1)}
+	m.ctlWatches = append(m.ctlWatches, w)
+	m.ctlChanged()
+	return w, w.done
+}
+
+// CtlUnwatch drops a watch that is no longer waited for.
+func (m *Model) CtlUnwatch(w *CtlWatch) {
+	m.ctlWatches = slices.DeleteFunc(m.ctlWatches, func(x *CtlWatch) bool { return x == w })
+}
+
+// ctlChanged runs after every message: it answers the watches whose
+// condition now holds, and reports a new session id or name.
+func (m *Model) ctlChanged() {
+	m.ctlWatches = slices.DeleteFunc(m.ctlWatches, func(w *CtlWatch) bool {
+		ok, err := m.ctlMet(w.cond)
+		if ok || err != nil {
+			w.done <- err
+			return true
+		}
+		return false
+	})
+	if id := [2]string{m.session, m.sessName}; id != m.ctlIdentity {
+		m.ctlIdentity = id
+		if m.cfg.OnIdentity != nil {
+			m.cfg.OnIdentity(m.session, m.sessName)
+		}
+	}
+}
 
 // CtlSession is the current transcript as user and assistant messages:
 // consecutive text paragraphs join into one message.

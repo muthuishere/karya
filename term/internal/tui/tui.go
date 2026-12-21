@@ -124,19 +124,18 @@ func Main(args []string) int {
 			hr.State(state, session, message)
 		}
 	}
-	var ctlProg atomic.Pointer[tea.Program] // the socket's goroutines read it
-	srv := startCtl(canonDir(wd), ctlProg.Load)
-	defer srv.Close()
+	ids := make(chan [2]string, 1)
 	switchModel := ""
 	fl.Visit(func(f *flag.Flag) { // only a flag given on the command line switches; KARYA_MODEL is the server's default
 		if f.Name == "model" {
 			switchModel = *model
 		}
 	})
-	m := ui.New(ui.Config{Model: *model, SwitchModel: switchModel, Folder: filepath.Base(wd), Dir: wd, Bypass: *bypass, Send: send, OnState: onState, Worktree: uiWorktree(wt), UX: ux, ResumeGlobal: *resumeGlobal})
+	m := ui.New(ui.Config{Model: *model, SwitchModel: switchModel, Folder: filepath.Base(wd), Dir: wd, Bypass: *bypass, Send: send, OnState: onState, OnIdentity: latest(ids), Worktree: uiWorktree(wt), UX: ux, ResumeGlobal: *resumeGlobal})
 	p = tea.NewProgram(m)
-	ctlProg.Store(p)
+	stopCtl := startCtl(canonDir(wd), p, ids)
 	_, err := p.Run()
+	stopCtl()
 	m.ReleaseName()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

@@ -1,14 +1,18 @@
-//go:build windows
-
 package ctl
 
-import "os"
+import "syscall"
 
+// alive reports whether pid is running. Opening an exited process can still
+// succeed while somebody holds a handle to it, so its state is checked too.
 func alive(pid int) bool {
-	p, err := os.FindProcess(pid) // opens the process: fails when it is gone
+	if pid <= 0 {
+		return false
+	}
+	h, err := syscall.OpenProcess(syscall.SYNCHRONIZE, false, uint32(pid))
 	if err != nil {
 		return false
 	}
-	p.Release()
-	return true
+	defer syscall.CloseHandle(h)
+	ev, err := syscall.WaitForSingleObject(h, 0)
+	return err == nil && ev == syscall.WAIT_TIMEOUT
 }

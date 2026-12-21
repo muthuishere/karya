@@ -3,9 +3,11 @@ package ctl
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -61,20 +63,25 @@ func TestProtocolNDJSON(t *testing.T) {
 // Listen writes an owner-only socket and entry; List finds it; Close
 // removes both; a stale entry is skipped and cleaned.
 func TestRegistryLifecycle(t *testing.T) {
-	home, _ := os.MkdirTemp("/tmp", "kct")
-	defer os.RemoveAll(home)
-	t.Setenv("HOME", home)
+	setHome(t)
 	s, err := Listen("/some/folder", func(r Request) Response { return Reply(r.Cmd) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fi, _ := os.Stat(s.entry.Socket); fi == nil || fi.Mode().Perm() != 0o600 {
-		t.Fatalf("socket mode %v", fi)
+	if runtime.GOOS != "windows" { // there the access list counts: TestOnlyTheOwnerConnects
+		if fi, _ := os.Stat(s.entry.Socket); fi == nil || fi.Mode().Perm() != 0o600 {
+			t.Fatalf("socket mode %v", fi)
+		}
+		if fi, _ := os.Stat(Dir()); fi.Mode().Perm() != 0o700 {
+			t.Fatalf("dir mode %v", fi.Mode())
+		}
 	}
-	if fi, _ := os.Stat(Dir()); fi.Mode().Perm() != 0o700 {
-		t.Fatalf("dir mode %v", fi.Mode())
+	if es := List(); len(es) != 0 {
+		t.Fatalf("listed before Publish: %+v", es)
 	}
-	s.SetSession("abc123", "my-name")
+	if err := s.Publish("abc123", "my-name"); err != nil {
+		t.Fatal(err)
+	}
 	es := List()
 	if len(es) != 1 || es[0].Session != "abc123" || es[0].Name != "my-name" || es[0].Folder != "/some/folder" {
 		t.Fatalf("list %+v", es)
@@ -83,8 +90,9 @@ func TestRegistryLifecycle(t *testing.T) {
 	if err != nil || string(r.Data) != `"ping"` {
 		t.Fatalf("call %+v %v", r, err)
 	}
-	stale := filepath.Join(Dir(), "ui-999999.json")
-	os.WriteFile(stale, []byte(`{"pid":999999,"socket":"`+filepath.Join(Dir(), "ui-999999.sock")+`"}`), 0o600)
+	stale := filepath.Join(Dir(), "ui-999999999.json")
+	b, _ := json.Marshal(Entry{PID: 999999999, Socket: filepath.Join(Dir(), "ui-999999999.sock")})
+	os.WriteFile(stale, b, 0o600)
 	if es := List(); len(es) != 1 {
 		t.Fatalf("stale entry listed: %+v", es)
 	}
@@ -155,9 +163,7 @@ func TestParseFlags(t *testing.T) {
 }
 
 func TestExitCodes(t *testing.T) {
-	home, _ := os.MkdirTemp("/tmp", "kct")
-	defer os.RemoveAll(home)
-	t.Setenv("HOME", home)
+	setHome(t)
 	var out, errOut strings.Builder
 	if c := run([]string{"read"}, &out, &errOut); c != exitUsage {
 		t.Fatalf("no target: exit %d", c)
@@ -165,12 +171,20 @@ func TestExitCodes(t *testing.T) {
 	if c := run([]string{"frobnicate"}, &out, &errOut); c != exitUsage {
 		t.Fatalf("unknown command: exit %d", c)
 	}
+	oldUI := func(state string) func(Request) (json.RawMessage, error) { // no wait request before v0.1.9
+		return func(r Request) (json.RawMessage, error) {
+			if r.Cmd == "wait" {
+				return nil, errors.New(`unknown command "wait"`)
+			}
+			return json.RawMessage(state), nil
+		}
+	}
 	calls := 0
-	idle := func(Request) (json.RawMessage, error) { calls++; return json.RawMessage(`{"state":"working"}`), nil }
-	if c := wait("idle", 300*time.Millisecond, idle, &errOut); c != exitTimeout || calls < 2 {
+	busy := func(r Request) (json.RawMessage, error) { calls++; return oldUI(`{"state":"working"}`)(r) }
+	if c := wait("idle", 300*time.Millisecond, busy, &errOut); c != exitTimeout || calls < 2 {
 		t.Fatalf("wait timeout: exit %d calls %d", c, calls)
 	}
-	ok := func(Request) (json.RawMessage, error) { return json.RawMessage(`{"state":"idle","queue":[]}`), nil }
+	ok := oldUI(`{"state":"idle","queue":[]}`)
 	for _, cond := range []string{"idle", "queue-empty"} {
 		if c := wait(cond, time.Second, ok, &errOut); c != exitOK {
 			t.Fatalf("wait %s: exit %d", cond, c)

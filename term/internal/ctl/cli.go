@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"text/tabwriter"
 	"time"
 )
@@ -40,7 +41,7 @@ const Usage = `karya ctl <cmd> [--pid N | --session NAME|ID | --dir PATH] [args]
   wait idle|working|asking|error|menu|queue-empty|text:S [--timeout 120s]
                                 exit 0 when met, 3 on timeout
   session [--json]              the current session's messages
-  The socket is owner-only (~/.karya/run, mode 0600), never TCP;
+  The socket is in ~/.karya/run, which only you can enter; never TCP.
   KARYA_CTL=off starts the UI without it.
 `
 
@@ -206,6 +207,25 @@ func pick(o opts, all []Entry) (Entry, error) {
 	return Entry{}, fmt.Errorf("%w: %d karya UIs in %s; pick one with --pid:%s", errTarget, len(hit), dir, describe(hit))
 }
 
+// listWait is how long list waits for a UI's state. A UI answers in a few
+// milliseconds; one that hangs is listed with the state "?".
+const listWait = 500 * time.Millisecond
+
+// statuses asks every UI for its state at the same time; nil is no answer.
+func statuses(all []Entry) []json.RawMessage {
+	out := make([]json.RawMessage, len(all))
+	var wg sync.WaitGroup
+	for i, e := range all {
+		wg.Go(func() {
+			if r, err := Call(e.Socket, Request{Cmd: "status"}, listWait); err == nil && r.OK {
+				out[i] = r.Data
+			}
+		})
+	}
+	wg.Wait()
+	return out
+}
+
 // Main runs `karya ctl` and returns the exit code.
 func Main(args []string) int { return run(args, os.Stdout, os.Stderr) }
 
@@ -227,12 +247,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	o.args = o.args[1:]
 	all := List()
 	if cmd == "list" {
+		status := statuses(all)
 		if o.json {
 			out := []map[string]any{}
-			for _, e := range all {
+			for i, e := range all {
 				row := map[string]any{}
-				if r, err := Call(e.Socket, Request{Cmd: "status"}, 3*time.Second); err == nil && r.OK {
-					json.Unmarshal(r.Data, &row)
+				if status[i] != nil {
+					json.Unmarshal(status[i], &row)
 					delete(row, "screen")
 				}
 				eb, _ := json.Marshal(e)
@@ -245,10 +266,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 		fmt.Fprintln(tw, "PID\tFOLDER\tNAME\tSESSION\tSTATE\tMODEL\tSTARTED")
-		for _, e := range all {
+		for i, e := range all {
 			st := State{State: "?"}
-			if r, err := Call(e.Socket, Request{Cmd: "status"}, 3*time.Second); err == nil && r.OK {
-				json.Unmarshal(r.Data, &st)
+			if status[i] != nil {
+				json.Unmarshal(status[i], &st)
 			}
 			fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n", e.PID, e.Folder, e.Name, e.Session, st.State, st.Model, e.Started.Local().Format("2006-01-02 15:04:05"))
 		}
@@ -270,8 +291,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "karya ctl:", strings.TrimPrefix(err.Error(), "target: "))
 		return exitUsage
 	}
+	conn, err := Dial(e.Socket)
+	if err != nil {
+		fmt.Fprintf(stderr, "karya ctl %s: %v\n", cmd, err)
+		return exitErr
+	}
+	defer conn.Close()
 	call := func(req Request) (json.RawMessage, error) {
-		r, err := Call(e.Socket, req, 30*time.Second)
+		r, err := conn.Call(req, 30*time.Second)
 		if err != nil {
 			return nil, err
 		}
@@ -498,7 +525,12 @@ func lastLines(s string, n int) string {
 	return strings.Join(l, "\n")
 }
 
-// wait polls the UI until cond holds.
+// waitSlice bounds one wait request, so the UI soon forgets a ctl that was
+// killed while it waited.
+const waitSlice = 5 * time.Second
+
+// wait returns when cond holds. The UI answers the moment it does; a UI
+// started by a karya before v0.1.9 has no wait request and is polled.
 func wait(cond string, timeout time.Duration, call func(Request) (json.RawMessage, error), stderr io.Writer) int {
 	var check func() (bool, error)
 	state := func() (State, error) {
@@ -539,8 +571,27 @@ func wait(cond string, timeout time.Duration, call func(Request) (json.RawMessag
 		return exitUsage
 	}
 	deadline := time.Now().Add(timeout)
+	ask := func() (bool, error) {
+		left := min(max(time.Until(deadline), 0), waitSlice)
+		d, err := call(Request{Cmd: "wait", Arg: cond, WaitMS: int(left.Milliseconds())})
+		var w Waited
+		if err == nil {
+			err = json.Unmarshal(d, &w)
+		}
+		return w.Met, err
+	}
+	old := false
 	for {
-		ok, err := check()
+		var ok bool
+		var err error
+		if !old {
+			if ok, err = ask(); err != nil && err.Error() == `unknown command "wait"` {
+				old = true
+			}
+		}
+		if old {
+			ok, err = check()
+		}
 		if err != nil {
 			fmt.Fprintln(stderr, "karya ctl wait:", err)
 			return exitErr
@@ -552,6 +603,10 @@ func wait(cond string, timeout time.Duration, call func(Request) (json.RawMessag
 			fmt.Fprintf(stderr, "karya ctl wait: %s not met after %s\n", cond, timeout)
 			return exitTimeout
 		}
-		time.Sleep(150 * time.Millisecond)
+		pause := time.Millisecond // the UI itself waited
+		if old {
+			pause = 50 * time.Millisecond
+		}
+		time.Sleep(pause)
 	}
 }
