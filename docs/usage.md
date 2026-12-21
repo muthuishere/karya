@@ -234,11 +234,11 @@ The send says which one happened: `Queued`, `Delivered` or `Answered`.
 
 **Questions.** A thread that asks shows as `input_needed` with its question in `thread_list` and the terminal. It waits 100 seconds by default (`timeout_s`, at most 600), then goes on without an answer; a later answer reaches it as a message. If the main agent was waiting for that thread, the question becomes the result of its call and the thread goes on in the background. A foreground `task` cannot ask the main agent, which is waiting for its report; the tool says so. You can still write to that sub-agent.
 
-**What a message is not.** Each one is labelled with its sender, which Karya sets: the text cannot change it. A message from an agent, the command line or a program never counts as your approval, and no message answers a permission prompt or changes a thread's permission mode.
+**What a message is not.** Each one is labelled with its sender, which Karya sets: neither its text nor a thread's name can change it. (Thread names are kept to 40 characters without brackets for this reason.) A message from an agent, the command line or a program never counts as your approval, and no message answers a permission prompt or changes a thread's permission mode.
 
 **Limits.** An agent's mailbox takes 8 unread messages from agents (32 in all), 32 KB each. Agents can send one agent 20 messages until you write again, so two agents cannot keep each other busy.
 
-**Interrupts and restarts.** After an interrupt, a failure or a server restart, unread messages wait and go with the thread's next turn; nothing starts by itself. They are kept beside the session's threads, and a message already in the thread's history is not read twice. A `task` sub-agent ends with the server, and its messages with it.
+**Interrupts and restarts.** After an interrupt, a failure or a server restart, unread messages wait and go with the thread's next turn; nothing starts by itself. The same holds for the main agent when a hook blocks or rewrites the turn that would have brought it a message. They are kept beside the session's threads, and a message already in the thread's history is not read twice. A `task` sub-agent ends with the server, and its messages with it.
 
 **By harness and provider.** `freehand` threads read messages between bash commands and call `message_parent` through `tn-tool`; when asking, give the bash call a longer timeout than the question's. A `codemode` session can message its threads; threads themselves do not run in `codemode`. An ACP agent runs its own loop, so it reads messages when its current reply ends, and a command-line (exec) provider when its turn ends; neither can call `message_parent`.
 
