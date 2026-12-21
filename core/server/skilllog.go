@@ -7,6 +7,7 @@ import (
 	"log"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	tn "github.com/muthuishere/toolnexus/golang"
 )
@@ -15,14 +16,27 @@ import (
 // Toolnexus logs a line for each skill whose name is taken and for each long
 // description, dozens on a machine with many skills, at every start.
 func loadSkillsQuietly(opts tn.LoadSkillsOptions) *tn.SkillSource {
-	w := log.Writer()
-	log.SetOutput(skillLineFilter{w})
-	src := tn.LoadSkillsWith(opts)
-	log.SetOutput(w)
+	var src *tn.SkillSource
+	withoutSkillLines(func() { src = tn.LoadSkillsWith(opts) })
 	if s := skillProblems(src); s != "" {
 		log.Printf("karyad: skills: %d loaded; %s", len(src.Skills), s)
 	}
 	return src
+}
+
+// skillLinesMu lets one load at a time change the log's writer: two at once
+// would each put back what the other had set.
+var skillLinesMu sync.Mutex
+
+// withoutSkillLines runs load with toolnexus's lines about single skills left
+// out of the log, and puts the log's writer back also when load panics.
+func withoutSkillLines(load func()) {
+	skillLinesMu.Lock()
+	defer skillLinesMu.Unlock()
+	w := log.Writer()
+	defer log.SetOutput(w)
+	log.SetOutput(skillLineFilter{w})
+	load()
 }
 
 // skillLineFilter drops the lines skillProblems sums up; others pass.
