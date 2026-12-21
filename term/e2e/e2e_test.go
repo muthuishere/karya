@@ -1,5 +1,3 @@
-//go:build !windows
-
 // Package e2e drives the shipping `karya` binary end to end, one provider
 // kind at a time, the way a user would: a machine config in $HOME, a folder,
 // `karya -p`, the per-folder server started on demand.
@@ -25,6 +23,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -239,15 +238,23 @@ func karyaBin(t *testing.T) string {
 	if builtBin != "" {
 		return builtBin
 	}
+	if bin := os.Getenv("KARYA_E2E_BIN"); bin != "" { // a build made elsewhere, e.g. for a machine without the source
+		builtBin = bin
+		return bin
+	}
 	dir, err := os.MkdirTemp("", "karya-e2e-bin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command("go", "build", "-o", dir+"/karya", "../cmd/karya").CombinedOutput()
+	bin := filepath.Join(dir, "karya")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	out, err := exec.Command("go", "build", "-o", bin, "../cmd/karya").CombinedOutput()
 	if err != nil {
 		t.Fatalf("build karya: %v\n%s", err, out)
 	}
-	builtBin = dir + "/karya"
+	builtBin = bin
 	return builtBin
 }
 
@@ -264,6 +271,12 @@ func newEnv(t *testing.T, config string) *env {
 	rt := t.TempDir()
 	vars := []string{"HOME=" + home, "KARYA_RUNTIME_DIR=" + rt, "KARYA_WEB=off", "KARYA_CROSSMEM=off", "KARYA_IDLE=2s", "FAKE_KEY=fake-local-key",
 		"PATH=" + os.Getenv("PATH"), "TMPDIR=" + os.TempDir()}
+	if runtime.GOOS == "windows" {
+		vars = append(vars, "USERPROFILE="+home)
+		for _, k := range []string{"SystemRoot", "ComSpec", "PATHEXT", "TEMP", "TMP"} { // Windows programs do not start without these
+			vars = append(vars, k+"="+os.Getenv(k))
+		}
+	}
 	return &env{t: t, bin: karyaBin(t), vars: vars, home: home, runtime: rt}
 }
 

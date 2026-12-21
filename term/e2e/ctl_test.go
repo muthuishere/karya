@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -8,20 +6,19 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
-// tuiRun is an interactive karya UI under a pseudo-terminal (script(1)),
+// tuiRun is an interactive karya UI under a pseudo-terminal,
 // driven only through `karya ctl`.
 type tuiRun struct {
 	t    *testing.T
 	e    *env
 	dir  string
-	cmd  *exec.Cmd
+	pid  int       // the UI's, once it is listed
 	keys io.Writer // the terminal's keyboard, for what ctl cannot send (pastes)
 	done chan struct{}
 }
@@ -40,11 +37,8 @@ func startTUIArgs(t *testing.T, config, model, name, args string, extraEnv ...st
 
 // startTUIIn is startTUIArgs in the folder dir.
 func startTUIIn(t *testing.T, dir, config, model, name, args string, extraEnv ...string) *tuiRun {
-	if _, err := exec.LookPath("script"); err != nil {
-		t.Skip("script(1) is needed for a pseudo-terminal")
-	}
 	e := newEnv(t, config)
-	home, err := os.MkdirTemp("/tmp", "kc")
+	home, err := os.MkdirTemp(shortTemp, "kc")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,46 +47,42 @@ func startTUIIn(t *testing.T, dir, config, model, name, args string, extraEnv ..
 	os.WriteFile(filepath.Join(home, ".karya", "karya.json"), []byte(config), 0o600)
 	e.home = home
 	for i, v := range e.vars {
-		if strings.HasPrefix(v, "HOME=") {
-			e.vars[i] = "HOME=" + home
+		if k, _, _ := strings.Cut(v, "="); k == "HOME" || k == "USERPROFILE" {
+			e.vars[i] = k + "=" + home
 		}
 	}
 	t.Cleanup(func() { e.stopServer(dir) })
-	inner := "stty rows 40 cols 120; exec " + e.bin + " -n " + name + args
-	var cmd *exec.Cmd
-	if runtime.GOOS == "darwin" {
-		cmd = exec.Command("script", "-q", "/dev/null", "sh", "-c", inner)
-	} else {
-		cmd = exec.Command("script", "-qfec", inner, "/dev/null")
-	}
-	cmd.Dir = dir
-	cmd.Env = append(append([]string{}, e.vars...), "KARYA_MODEL="+model, "TERM=xterm-256color")
-	cmd.Env = append(cmd.Env, extraEnv...)
-	stdin, _ := cmd.StdinPipe() // held open: the terminal never sees EOF
-	cmd.Stdout, cmd.Stderr = nil, nil
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	r := &tuiRun{t: t, e: e, dir: dir, cmd: cmd, keys: stdin, done: make(chan struct{})}
-	go func() { cmd.Wait(); close(r.done) }()
-	t.Cleanup(func() {
-		stdin.Close()
-		cmd.Process.Kill()
-		<-r.done
-	})
+	env := append(append([]string{}, e.vars...), "KARYA_MODEL="+model, "TERM=xterm-256color")
+	p := startPTY(t, dir, append(env, extraEnv...), append([]string{e.bin, "-n", name}, strings.Fields(args)...)...)
+	t.Cleanup(p.kill)
+	r := &tuiRun{t: t, e: e, dir: dir, keys: p.keys, done: p.done}
 	if len(extraEnv) > 0 {
 		return r // the caller checks for itself
 	}
 	deadline := time.Now().Add(20 * time.Second)
 	for {
-		if out, _, _ := r.ctl("list", "--json"); strings.Contains(out, dir) {
-			return r
+		for _, u := range r.list() {
+			if u.Folder == dir {
+				r.pid = u.PID
+				return r
+			}
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("the UI never registered its control socket")
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+type ctlUI struct {
+	PID                   int
+	Folder, Socket, State string
+}
+
+func (r *tuiRun) list() []ctlUI {
+	var us []ctlUI
+	json.Unmarshal([]byte(r.listOut()), &us)
+	return us
 }
 
 // listOut is `karya ctl list --json` (empty on error).
@@ -248,7 +238,7 @@ func TestCtlDrivesTUI(t *testing.T) {
 	}
 
 	// A permission prompt, approved.
-	r.must("send", "RUN:touch approved.txt")
+	r.must("send", "RUN:echo x > approved.txt")
 	r.must("wait", "asking", "--timeout", "30s")
 	if m := r.menu(); m.Kind != "prompt" || len(m.Items) < 2 {
 		t.Fatalf("prompt menu %+v", m)
@@ -258,7 +248,7 @@ func TestCtlDrivesTUI(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(r.dir, "approved.txt")); err != nil {
 		t.Fatalf("approved command did not run: %v\n%s", err, r.screen())
 	}
-	r.must("send", "RUN:touch denied.txt")
+	r.must("send", "RUN:echo x > denied.txt")
 	r.must("wait", "asking", "--timeout", "30s")
 	r.must("deny")
 	r.must("wait", "idle", "--timeout", "30s")
@@ -268,7 +258,7 @@ func TestCtlDrivesTUI(t *testing.T) {
 
 	// Queued input: a slow tool keeps the turn working; a second prompt queues.
 	r.must("key", "shift+tab", "shift+tab") // default -> plan -> bypass: no prompt for the tool
-	r.must("send", "RUN:sleep 3")
+	r.must("send", "RUN:"+sleep3)
 	r.must("wait", "working", "--timeout", "10s")
 	r.must("send", "--queue", "queued one")
 	r.waitQueued(1) // the queue shows it once the server has taken it

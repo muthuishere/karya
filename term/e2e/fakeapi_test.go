@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -14,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -391,15 +388,15 @@ func (e *env) stopServer(dir string) {
 	if err != nil {
 		return
 	}
-	syscall.Kill(info.PID, syscall.SIGTERM)
+	endPID(info.PID)
 	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
-		if syscall.Kill(info.PID, 0) != nil {
+		if !pidAlive(info.PID) {
 			return
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	syscall.Kill(info.PID, syscall.SIGKILL)
+	killPID(info.PID)
 	e.t.Logf("server %d ignored SIGTERM for 20s; killed", info.PID)
 }
 
