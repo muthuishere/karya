@@ -467,8 +467,8 @@ func (d *Dispatcher) runCommand(ctx context.Context, h *Hook, cfg *Config, paylo
 		cmd = exec.Command(varRe.ReplaceAllString(h.Command, d.Root), argv...)
 	} else {
 		name, flag := shellFor(h.Shell)
-		if name == "powershell" {
-			cmd = exec.Command(name, "-NoProfile", "-NonInteractive", flag, h.Command)
+		if name == "powershell" || name == "pwsh" {
+			cmd = exec.Command(name, "-NoProfile", "-NonInteractive", flag, psCommand(h.Command))
 		} else {
 			cmd = exec.Command(name, flag, h.Command)
 		}
@@ -525,6 +525,13 @@ func shellFor(shell string) (string, string) {
 		return "bash", "-c"
 	}
 	return "sh", "-c"
+}
+
+// psCommand makes PowerShell end with the exit code of the command's last
+// program, as sh does. On its own it ends with 1 for any failure, so a hook
+// program that exits 2 to block a tool call did not block it.
+func psCommand(c string) string {
+	return c + "\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }"
 }
 
 var envRe = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)`)
