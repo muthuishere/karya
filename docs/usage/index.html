@@ -42,6 +42,7 @@
 <span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">  }</span></span>
 <span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
 <p>Unknown models report <code>unknown</code> (never <code>$0</code> estimated), and local or subscription models marked <code>"na": true</code> report <code>na</code>.</p>
+<p>The ledger holds the main agent’s calls only. Calls made by sub-agents, threads and compaction are not recorded yet (<a href="https://github.com/muthuishere/karya/issues/5">issue 5</a>), so <code>/usage</code> shows less than you spent when a session uses them.</p>
 <h2 id="resume-across-agents">Resume across agents</h2>
 <p><code>karya --resume-global</code> (alias <code>--resume-all</code>), or <code>/resume-global</code> inside the UI, opens a picker of this folder’s sessions: Karya’s own and the ones from other coding agents (claude, codex, copilot, devin, opencode), newest first, with each row’s first and last question. Karya rows show first, with their first and last question; the foreign rows join when crossmem has listed them, which can take a few seconds on a large store.</p>
 <ul>
@@ -374,9 +375,12 @@
 <p>Because <code>~/.local/bin/karya</code> is a symlink, every <code>task install</code> updates the binary you run. A running folder server keeps the old binary until it restarts.</p>
 <h2 id="releasing">Releasing</h2>
 <p>Releases are built locally with goreleaser and published to <a href="https://github.com/muthuishere/karya/releases">GitHub Releases</a>.</p>
-<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>task release -- 0.1.6       # vet and tests, tag, push main and the tag, goreleaser in a clean worktree, gh release</span></span>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>task release -- 0.1.6       # vet and tests, tag, push main and the tag, goreleaser in a clean worktree, gh release, wait for npm</span></span>
 <span class="line"><span>SKIP_TESTS=1 task release -- 0.1.6</span></span>
-<span class="line"><span>task release:snapshot       # archives into dist/ without tagging</span></span></code></pre>
+<span class="line"><span>task release:snapshot       # archives into dist/ without tagging</span></span>
+<span class="line"><span>task npm:wait -- 0.1.9      # wait for a version to appear on npm</span></span></code></pre>
+<p>Publishing the GitHub release starts <code>.github/workflows/npm-publish.yml</code>, which publishes the npm wrapper with <a href="https://docs.npmjs.com/trusted-publishers">trusted publishing</a> (OIDC), so no npm login or token is involved. <code>SKIP_NPM=1</code> skips only the wait. To retry a tag: <code>gh workflow run npm-publish.yml -f tag=v0.1.9</code>. By hand: <code>task npm:publish -- --otp=&#x3C;code></code>.</p>
+<p>The trust is set once for the package, and expires unless a publish uses it within 2 days: <code>npm trust github @muthuishere/karya --repo muthuishere/karya --file npm-publish.yml --allow-publish</code>.</p>
 <p><code>karya --version</code> prints the tag; a source build prints <code>dev &#x3C;commit></code> (<code>task install</code> on an exact git tag embeds that tag as the version). macOS release binaries (<code>darwin/amd64</code>, <code>darwin/arm64</code>) are ad-hoc codesigned (<code>io.github.muthuishere.karya</code>). A Homebrew tap is planned; use GitHub Releases or build from source in the meantime.</p>
 <table>
 <thead>

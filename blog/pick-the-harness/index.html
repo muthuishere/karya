@@ -70,7 +70,8 @@
 <p>Karya’s own end-to-end tests drive it this way.</p>
 <p>There is also <code>karya rewind</code>, <code>karya export</code> to Markdown, <code>karya thread</code> for persistent session threads, <code>karya mcp</code> to serve thread tools over MCP, and <code>karya acp</code> so an editor that speaks ACP can use it.</p>
 <h2 id="know-what-it-costs">Know what it costs</h2>
-<p>Every model call lands in a local usage ledger, <code>~/.karya/usage/YYYY-MM.jsonl</code>. Token counts only.</p>
+<p>The main agent’s calls land in a local usage ledger, <code>~/.karya/usage/YYYY-MM.jsonl</code>. Token counts only.</p>
+<p>Sub-agents, threads and compaction are not in it yet. If you use them, the real number is higher.</p>
 <p><code>/usage</code> shows today, week, month or all, for this folder or every folder: input, output, cache read, cache write and an estimated cost. Prices come from shipped defaults merged with your own <code>~/.karya/prices.json</code>.</p>
 <p>An unknown model says <code>unknown</code>. Not <code>$0</code>.</p>
 <p>And when the context looks too big, <code>/context</code> shows what is in it, part by part: system prompt, rules files, tools, each MCP server, messages.</p>
@@ -93,7 +94,7 @@
 <p>If you want the most polished experience today, or a vendor’s own subscription, use that vendor’s agent. It is the right tool for that.</p>
 <p>Karya is for when you want control of the model, the keys, the harness and the server, and you accept a young tool to get it.</p>
 <h2 id="try-it">Try it</h2>
-<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="sh"><code><span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">npm</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> i</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -g</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> @muthuishere/karya</span></span></code></pre>
+<pre class="astro-code astro-code-themes github-light github-dark" style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e; overflow-x: auto;" tabindex="0" data-language="sh"><code><span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF"> -fsSL</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> https://raw.githubusercontent.com/muthuishere/karya/main/install.sh</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583"> |</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0"> sh</span></span></code></pre>
 <p>Then open any folder and run <code>karya connect</code> once, then <code>karya</code>. No API key? Run Ollama or LM Studio and pick a local model.</p>
 <p>If you don’t use npm, <code>install.sh</code> and <code>install.cmd</code> in the repo do the same, with the checksum verified.</p>
 <p><a href="https://github.com/muthuishere/karya">https://github.com/muthuishere/karya</a></p>
