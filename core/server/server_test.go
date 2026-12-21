@@ -96,7 +96,7 @@ func start(t *testing.T, first, after reply, opts ...func(*Server)) *harness {
 }
 
 // realHome is HOME as the test binary started.
-var realHome = os.Getenv("HOME")
+var realHome = os.Getenv("HOME") // TestMain sets it again after testhome.Isolate
 
 // seedRoot, when set by a test, fills the project folder before the engine
 // reads it (rules files, a git repo).

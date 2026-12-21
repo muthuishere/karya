@@ -54,6 +54,7 @@ Run `/usage` in the terminal to view the session's token usage and cost ledger. 
 Unknown models report `unknown` (never `$0` estimated), and local or subscription models marked `"na": true` report `na`.
 
 The ledger holds the main agent's calls only. Calls made by sub-agents, threads and compaction are not recorded yet ([issue 5](https://github.com/muthuishere/karya/issues/5)), so `/usage` shows less than you spent when a session uses them.
+The ledger is `~/.karya/usage/YYYY-MM.jsonl`, one line per model call. Up to v0.1.8, running Karya's own tests added fake calls to it. `karya usage clean` shows how many there are and changes nothing; `karya usage clean --apply` removes them. It only takes rows whose folder is one `go test` makes (`/tmp/TestName123/001`), moves each changed file to `~/.karya/usage/backup` first, and is safe while servers are running.
 
 ## Resume across agents
 

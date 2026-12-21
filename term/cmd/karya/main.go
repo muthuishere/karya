@@ -27,6 +27,7 @@ import (
 	"github.com/muthuishere/karya/core/cli/providers"
 	"github.com/muthuishere/karya/core/cli/serve"
 	"github.com/muthuishere/karya/core/cli/thread"
+	usagecli "github.com/muthuishere/karya/core/cli/usage"
 	"github.com/muthuishere/karya/core/client"
 	"github.com/muthuishere/karya/core/server"
 	"github.com/muthuishere/karya/term/internal/ctl"
@@ -64,6 +65,8 @@ func run(args []string) int {
 			return doctor.Main(args[1:], doctor.Host{Version: tui.BuildVersion(), Sockets: ctl.CheckDir})
 		case "providers":
 			return providers.Main(args[1:])
+		case "usage": // karya usage clean [--apply]: take test rows out of the usage ledger
+			return usagecli.Main(args[1:])
 		case "edit-memory-settings": // hidden: for IDE hosts, not in usage
 			return memsettings.Main(args[1:])
 		case "ask": // same as -p: karya ask [--json] "prompt"
@@ -120,6 +123,8 @@ karya providers test <id[/model]> [--json]
 karya doctor [--json] check the setup: macOS Full Disk Access (UI and server), server version, keys,
                       MCP servers, bash, sockets; --open-settings opens the permission page
                       (exit 0 ok, 1 a check failed)
+karya usage clean [--apply]
+                      find (and remove) rows Karya's own tests left in ~/.karya/usage
 karya acp             Agent Client Protocol on stdio (point your editor at "karya acp")
 karya code check <file|->  check a Code Mode script without running it (exit 0/1/2)
 karya code ops [--json]    the ops a Code Mode script can call

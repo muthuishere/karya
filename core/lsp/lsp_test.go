@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/muthuishere/karya/core/lsp/lsptest"
+	"github.com/muthuishere/karya/core/testhome"
 	"io"
 	"os"
 	"os/exec"
@@ -22,7 +23,10 @@ func TestMain(m *testing.M) {
 		lsptest.Serve(os.Stdin, os.Stdout)
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	done := testhome.Isolate()
+	rc := m.Run()
+	done()
+	os.Exit(rc)
 }
 
 func fakeConfig(t *testing.T, env map[string]string) Config {

@@ -16,6 +16,7 @@ import (
 	"github.com/muthuishere/karya/core/loader"
 	"github.com/muthuishere/karya/core/lsp/lsptest"
 	"github.com/muthuishere/karya/core/providers"
+	"github.com/muthuishere/karya/core/testhome"
 	"github.com/muthuishere/karya/core/transcript"
 	"github.com/muthuishere/karya/core/wire"
 )
@@ -38,7 +39,11 @@ func TestMain(m *testing.M) {
 	}
 	os.Setenv("KARYA_CROSSMEM", "off") // tests must not shell out to the user's crossmem
 	os.Setenv("KARYA_LSP", "off")      // tests must not start the user's gopls; lsp tests turn it on
-	os.Exit(m.Run())
+	done := testhome.Isolate()         // the usage ledger lives in HOME: never the user's own
+	realHome = os.Getenv("HOME")       // the helpers give a test its own HOME while it is still this one
+	rc := m.Run()
+	done()
+	os.Exit(rc)
 }
 
 func fakeACP() {
