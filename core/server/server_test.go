@@ -44,11 +44,14 @@ func fakeProvider(t *testing.T, first, after reply, failSummary *atomic.Bool) *h
 		}
 		msgs, _ := body["messages"].([]any)
 		last, _ := msgs[len(msgs)-1].(map[string]any)
-		if sys, _ := msgs[0].(map[string]any); failSummary != nil && failSummary.Load() && sys["content"] == summarizerPrompt {
-			http.Error(w, "summary refused", http.StatusInternalServerError)
-			return
-		}
 		rp := first
+		if sys, _ := msgs[0].(map[string]any); sys["content"] == summarizerPrompt {
+			if failSummary != nil && failSummary.Load() {
+				http.Error(w, "summary refused", http.StatusInternalServerError)
+				return
+			}
+			rp = reply{texts: []string{"a short summary"}}
+		}
 		if last["role"] == "tool" {
 			rp = after
 		}
@@ -540,7 +543,7 @@ func compactProvider(t *testing.T, margin int) Provider {
 }
 
 func TestCompactionEmitsFrameAndKeepsHistory(t *testing.T) {
-	long := strings.Repeat("a long answer line. ", 40) // ~200 tokens
+	long := strings.Repeat("a long answer line. ", 80) // ~400 tokens
 	h := startP(t, reply{texts: []string{long}}, reply{}, compactProvider(t, 150))
 	c := h.dial(t)
 	c.send(wire.Frame{Kind: wire.KindSubmit, Prompt: "first question about the repo layout"})
@@ -584,7 +587,7 @@ func TestCompactionEmitsFrameAndKeepsHistory(t *testing.T) {
 
 func TestCompactionFailureKeepsContext(t *testing.T) {
 	// The summary call fails (provider 500 on its request); the turn still succeeds.
-	h := startP(t, reply{texts: []string{strings.Repeat("a long answer line. ", 40)}}, reply{}, compactProvider(t, 150))
+	h := startP(t, reply{texts: []string{strings.Repeat("a long answer line. ", 80)}}, reply{}, compactProvider(t, 150))
 	h.failSummaries.Store(true)
 	c := h.dial(t)
 	c.send(wire.Frame{Kind: wire.KindSubmit, Prompt: "first question about the repo layout"})

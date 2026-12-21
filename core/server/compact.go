@@ -98,19 +98,9 @@ func (e *Toolnexus) compactHooks(ctx context.Context, session string, p Provider
 		return nil
 	}
 	var sent int // messages in the call about to be made
-	var pending *Compaction
-	count := func(msgs []any) int { return countTokens(e.anchors.get(session), msgs) }
-	compact := agents.Compactor(agents.CompactorOptions{
-		MaxTokens:   at,
-		CountTokens: count,
-		Summarize:   func(older []any) (string, error) { return e.summarizeHooked(ctx, session, p, older) },
-		OnCompact: func(_ context.Context, ci agents.CompactInfo) {
-			pending = &Compaction{TokensBefore: ci.TokensBefore, TokensAfter: ci.TokensAfter, Summary: ci.Summary}
-		},
-	})
+	summarize := func(older []any) (string, error) { return e.summarizeHooked(ctx, session, p, older) }
 	return &tn.Hooks{
 		BeforeLLM: func(ctx context.Context, ev tn.BeforeLLMEvent) (*tn.LLMOverride, error) {
-			pending = nil
 			// A tool result too big for the request (saved before the cap, or
 			// over a small window) is clipped first, so neither the request
 			// nor the summary call carries it (toolcap.go).
@@ -120,35 +110,30 @@ func (e *Toolnexus) compactHooks(ctx context.Context, session string, p Provider
 				e.anchors.set(session, anchor{}) // it described the unclipped prefix
 			}
 			var ov *tn.LLMOverride
-			if tokens := count(ev.Messages); e.compactDue(session, tokens, at) {
-				var err error
-				if ov, err = compact(ctx, ev); err != nil {
-					if ctx.Err() != nil {
-						return nil, err // cancelled: let the turn end
-					}
-					log.Printf("karyad: session %s: compaction failed, keeping full context: %v", session, err)
-					e.compactLater(session, tokens, p)
-					ov = nil
-				}
-			}
-			if ov != nil && pending != nil {
-				switch {
-				case pending.TokensAfter >= pending.TokensBefore:
-					ov = nil // not smaller: keep the full context
-				default:
+			if tokens := countTokens(e.anchors.get(session), ev.Messages); e.compactDue(session, tokens, at) {
+				// A compaction writes the prompt cache again, so it must free a
+				// tenth of the context or it costs more than it saves.
+				fold, done, err := foldHistory(ev, tokens, at/2, tokens/10, summarize)
+				if err == nil {
 					// The engine saves only the context it ends with, so log the
 					// full history first; the store keeps it when the compacted
 					// list is saved later.
-					if err := e.store.Save(session, ev.Messages); err != nil {
-						log.Printf("karyad: compaction skipped, history not saved: %v", err)
-						ov = nil
-						break
+					err = e.store.Save(session, ev.Messages)
+				}
+				if err != nil {
+					if ctx.Err() != nil {
+						return nil, err // cancelled: let the turn end
 					}
-					e.anchors.set(session, anchor{}) // the prefix it described is gone
+					log.Printf("karyad: session %s: no compaction, keeping full context (%d tokens): %v", session, tokens, err)
+					e.compactLater(session, tokens, p)
+				} else {
+					ov = fold
+					e.compactLater(session, done.TokensAfter, p) // counts while the context is still over the limit
+					e.anchors.set(session, anchor{})             // the prefix it described is gone
 					if onCompact != nil {
-						onCompact(*pending)
+						onCompact(*done)
 					}
-					e.postCompact(ctx, session, p, *pending)
+					e.postCompact(ctx, session, p, *done)
 				}
 			}
 			if ov == nil && clipped {
@@ -214,32 +199,23 @@ func (e *Toolnexus) compactOverflow(ctx context.Context, session string, sc *ses
 		ev.Messages, clipped = msgs, true
 		e.anchors.set(session, anchor{})
 	}
-	var done *Compaction
-	compactor := func(maxTokens, keepTail int) func(context.Context, tn.BeforeLLMEvent) (*tn.LLMOverride, error) {
-		return agents.Compactor(agents.CompactorOptions{
-			MaxTokens:   maxTokens,
-			KeepTail:    keepTail,
-			CountTokens: func(msgs []any) int { return countTokens(e.anchors.get(session), msgs) },
-			Summarize:   func(older []any) (string, error) { return e.summarizeHooked(ctx, session, p, older) },
-			OnCompact: func(_ context.Context, ci agents.CompactInfo) {
-				done = &Compaction{TokensBefore: ci.TokensBefore, TokensAfter: ci.TokensAfter, Summary: ci.Summary}
-			},
-		})
+	// A clipped transcript may fit as it is, but toolnexus re-sends only a
+	// strictly shorter one: fold its older part into a summary too.
+	tokens := countTokens(e.anchors.get(session), ev.Messages)
+	if tokens <= p.planWindow()/2 && !clipped {
+		return nil, nil
 	}
-	ov, err := compactor(p.planWindow()/2, 0)(ctx, ev)
-	if err == nil && ov == nil && clipped {
-		// The clipped transcript may fit as it is, but toolnexus re-sends only
-		// a strictly shorter one: fold the older part into a summary too.
-		ov, err = compactor(1, p.planWindow()/4)(ctx, ev)
+	summarize := func(older []any) (string, error) { return e.summarizeHooked(ctx, session, p, older) }
+	ov, done, err := foldHistory(ev, tokens, p.planWindow()/4, tokens/10, summarize)
+	if errors.Is(err, errLittleToFree) { // one step fills the context: it goes into the summary too
+		ov, done, err = foldHistory(ev, tokens, 0, 1, summarize)
 	}
-	if err != nil || ov == nil || done == nil {
-		if err != nil {
-			log.Printf("karyad: overflow compaction failed: %v", err)
-		}
+	if err != nil {
+		log.Printf("karyad: session %s: overflow compaction failed: %v", session, err)
 		return nil, nil
 	}
 	if err := e.store.Save(session, ev.Messages); err != nil { // keep the full history, as proactive compaction does
-		log.Printf("karyad: overflow compaction skipped, history not saved: %v", err)
+		log.Printf("karyad: session %s: overflow compaction skipped, history not saved: %v", session, err)
 		return nil, nil
 	}
 	e.anchors.set(session, anchor{})

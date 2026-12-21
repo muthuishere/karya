@@ -94,7 +94,7 @@ func TestRenameNoteRidesNextTurnOnly(t *testing.T) {
 // not in between; the pinned system prompt is never changed.
 func TestOutputStyleSurvivesCompactionE2E(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	long := strings.Repeat("a long answer line. ", 40)
+	long := strings.Repeat("a long answer line. ", 80)
 	var root string
 	h := startP(t, reply{texts: []string{long}}, reply{}, compactProvider(t, 150), func(s *Server) {
 		root = t.TempDir()

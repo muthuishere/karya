@@ -222,7 +222,7 @@ func TestCompactHooks(t *testing.T) {
 			}
 			withHooks(t, `{"hooks":{"PreCompact":[{"matcher":"auto","hooks":[`+hookCmd(pre, "")+`]}],`+
 				`"PostCompact":[{"hooks":[`+hookCmd(`cat > "$KARYA_PROJECT_DIR/post.json"`, "")+`]}]}}`)
-			h := startP(t, reply{texts: []string{strings.Repeat("a long answer line. ", 40)}}, reply{}, compactProvider(t, 150))
+			h := startP(t, reply{texts: []string{strings.Repeat("a long answer line. ", 80)}}, reply{}, compactProvider(t, 150))
 			c := h.dial(t)
 			c.send(wire.Frame{Kind: wire.KindSubmit, Prompt: "first question about the repo layout"})
 			d1 := c.until(wire.KindDone)

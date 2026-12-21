@@ -110,7 +110,9 @@ Type `@` at the start of a word in the input box and a menu lists the files of t
 The prompt is sent as typed: the model sees `@path` and reads the file with its own tools; the content is not pasted in. In a git repository the list is what git tracks plus untracked files that are not ignored; elsewhere the folder is walked, skipping `.git`, `node_modules` and dot-directories. The list is read each time the menu opens and stops at 5000 files. The menu follows the word at the end of the input.
 ## Compact: shrink the context now
 
-Karya compacts by itself when the context is nearly full. `/compact` does the same on demand, with the same summary call:
+Karya compacts by itself when the context is nearly full. It keeps the newest work as it is, up to half of the context, and summarizes the rest. In one long turn that means your prompt, a summary of the steps so far and the newest steps. It only does so when that frees at least a tenth of the context, and otherwise tries again when the context has grown by another twentieth of the window.
+
+`/compact` does the same on demand, with the same summary call:
 
 - `/compact` folds everything before your newest prompt into a summary; the newest prompt and its answer stay as they are. With only one prompt in the session, the work after it is summarized. `/compact keep the test names and the open bug` adds that to the summary request.
 - It answers in one line: `compacted: 14 messages → 4, about 9200 tokens → 1100.` Token counts are estimates.
