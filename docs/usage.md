@@ -220,7 +220,7 @@ A sub-agent may work for 25 rounds (model calls), or for `KARYA_MAX_TURNS` when 
 
 A thread or a `task` sub-agent can be reached while it works, and can write back without ending. Every agent has a mailbox:
 
-- A message to a working agent is read before its next model call. Nothing is interrupted. If its turn ends first, a thread starts another turn with the message; a `task` sub-agent's report includes the message it did not read.
+- A message to a working agent is read before its next model call. Nothing is interrupted. If its turn ends first, a thread starts another turn with the message; a `task` sub-agent's report includes the message it did not read. That also holds for one that arrives while a sub-agent at its limit writes its final report; messages never give it more rounds.
 - A message to an idle thread starts a turn, as before.
 - A message to an agent that waits on a question is the answer.
 
@@ -236,6 +236,8 @@ The send says which one happened: `Queued`, `Delivered` or `Answered`.
 **Questions.** A thread that asks shows as `input_needed` with its question in `thread_list` and the terminal. It waits 100 seconds by default (`timeout_s`, at most 600), then goes on without an answer; a later answer reaches it as a message. If the main agent was waiting for that thread, the question becomes the result of its call and the thread goes on in the background. A foreground `task` cannot ask the main agent, which is waiting for its report; the tool says so. You can still write to that sub-agent.
 
 **What a message is not.** Each one is labelled with its sender, which Karya sets: its text cannot change it. A thread is named by its id there, not by its name, which a model chose; `thread_list` and `ctrl+a` show which id has which name. (Names are kept to 40 characters without brackets.) A message from an agent, the command line or a program never counts as your approval, and no message answers a permission prompt or changes a thread's permission mode.
+
+**Images.** A message to a working agent is text. If you name an image in one, the agent gets its full path, and the answer to the send says that it was not sent as an image. An idle thread gets the image, since your message is then its prompt. A message from an agent never attaches one.
 
 **Limits.** An agent's mailbox takes 8 unread messages from agents (32 in all), 32 KB each. Agents can send one agent 20 messages until you write again, so two agents cannot keep each other busy.
 
