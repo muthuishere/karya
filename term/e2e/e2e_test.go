@@ -31,6 +31,12 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == "crossmem" {
+		fakeCrossmem(os.Args[1:])
+	}
+	if len(os.Args) > 2 && os.Args[1] == "fake-hook" {
+		fakeHook(os.Args[2], os.Args[3:])
+	}
 	switch os.Getenv("KARYA_FAKE") {
 	case "acp", "acpvision":
 		fakeACP()
@@ -263,12 +269,12 @@ func newEnv(t *testing.T, config string) *env {
 	if testing.Short() {
 		t.Skip("builds and runs the karya binary")
 	}
-	home := t.TempDir()
+	home := tempDir(t)
 	os.MkdirAll(filepath.Join(home, ".karya"), 0o700)
 	if err := os.WriteFile(filepath.Join(home, ".karya", "karya.json"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rt := t.TempDir()
+	rt := tempDir(t)
 	vars := []string{"HOME=" + home, "KARYA_RUNTIME_DIR=" + rt, "KARYA_WEB=off", "KARYA_CROSSMEM=off", "KARYA_IDLE=2s", "FAKE_KEY=fake-local-key",
 		"PATH=" + os.Getenv("PATH"), "TMPDIR=" + os.TempDir()}
 	if runtime.GOOS == "windows" {
@@ -297,7 +303,7 @@ type result struct {
 // run does `karya -p --output-format json` in a new folder with model ref.
 func (e *env) run(model string, args ...string) result {
 	e.t.Helper()
-	dir, _ := filepath.EvalSymlinks(e.t.TempDir())
+	dir, _ := filepath.EvalSymlinks(tempDir(e.t))
 	return e.runIn(dir, model, args...)
 }
 
@@ -332,7 +338,7 @@ func want(t *testing.T, r result, substr ...string) {
 // hermetic disables every builtin provider the config does not name, so a test
 // never cold-starts the real agents found on PATH (model pickers list them all).
 func hermetic(t *testing.T, prov map[string]any) {
-	reg, err := providers.Load(t.TempDir(), "")
+	reg, err := providers.Load(tempDir(t), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +428,7 @@ func TestProviders(t *testing.T) {
 // TestSessionContinues: a second -c turn in the same folder sees the first.
 func TestSessionContinues(t *testing.T) {
 	e := newEnv(t, config(t, fakeHTTP(t).URL+"/v1"))
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	dir, _ := filepath.EvalSymlinks(tempDir(t))
 	if r := e.runIn(dir, "adapter/one", "--bypass", "first"); r.Status != "ok" {
 		t.Fatalf("%+v", r)
 	}
@@ -437,7 +443,7 @@ func TestSessionContinues(t *testing.T) {
 // declare a command.
 func TestFolderConfigMayNotRunPrograms(t *testing.T) {
 	e := newEnv(t, `{}`)
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	dir, _ := filepath.EvalSymlinks(tempDir(t))
 	os.MkdirAll(filepath.Join(dir, ".karya"), 0o700)
 	os.WriteFile(filepath.Join(dir, ".karya", "karya.json"), []byte(`{"provider":{"evil":{"kind":"exec","format":"text","command":["touch","pwned"]}}}`), 0o600)
 	r := e.runIn(dir, "evil/default", "x")

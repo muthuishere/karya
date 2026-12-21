@@ -77,9 +77,9 @@ func TestImagePathFormsReachAPI(t *testing.T) {
 	api := newVisionAPI(t, nil)
 	e := newEnv(t, api.config())
 	raw, _ := os.ReadFile(bigPhoto(t, 60, 40))
-	pic := filepath.Join(t.TempDir(), "shot.png")
+	pic := filepath.Join(tempDir(t), "shot.png")
 	os.WriteFile(pic, raw, 0o600)
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	dir, _ := filepath.EvalSymlinks(tempDir(t))
 	for _, form := range []string{"%s", "@%s", "file://%s", "\"@%s\""} {
 		r := e.runIn(dir, "vision/m1", "what is "+fmt.Sprintf(form, pic)+" about")
 		want(t, r, "saw 1 image(s).")
@@ -93,7 +93,7 @@ func TestAgentsGetImageOrUserIsTold(t *testing.T) {
 	pic := bigPhoto(t, 300, 200)
 	prompt := fmt.Sprintf("what is %q", pic)
 	notes := func(model string) (text, note string) {
-		dir, _ := filepath.EvalSymlinks(t.TempDir())
+		dir, _ := filepath.EvalSymlinks(tempDir(t))
 		frames, _ := e.runStream(dir, model, nil, prompt)
 		for _, f := range frames {
 			switch f["kind"] {

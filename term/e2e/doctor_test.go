@@ -64,7 +64,7 @@ func TestDoctorRealBinary(t *testing.T) {
 	http := fakeHTTP(t)
 	e := newEnv(t, config(t, http.URL))
 	e.vars = append(e.vars, "KARYA_NO_SEC=1", "KARYA_MODEL=fakehttp/m1")
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	dir, _ := filepath.EvalSymlinks(tempDir(t))
 
 	r := e.doctor(dir)
 	if s, d := r.status("server"); s != "ok" || !strings.Contains(d, "not running") {
@@ -128,7 +128,7 @@ func TestDoctorRealBinary(t *testing.T) {
 
 func TestDoctorUsage(t *testing.T) {
 	e := newEnv(t, "{}")
-	if _, errs, code := e.exe(t.TempDir(), 20*time.Second, nil, "", "doctor", "--nope"); code != 2 || !strings.Contains(errs, "karya doctor") {
+	if _, errs, code := e.exe(tempDir(t), 20*time.Second, nil, "", "doctor", "--nope"); code != 2 || !strings.Contains(errs, "karya doctor") {
 		t.Fatalf("exit %d: %s", code, errs)
 	}
 }

@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -13,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -28,22 +27,12 @@ import (
 // advisor. Each drives the built karya binary (-p) against a scripted fake
 // model in a fresh $HOME and folder.
 
-// echoThenDone runs calls on the user's message and says "done." after.
-func echoThenDone(calls ...toolCall) func(apiCall) reply {
-	return func(c apiCall) reply {
-		if c.afterTool() {
-			return reply{text: "done."}
-		}
-		return reply{calls: calls}
-	}
-}
-
 // 1. A folder command with $ARGUMENTS and allowed-tools: the prompt is
 // expanded, the allowed call runs, the other is refused, even in bypass.
 func TestSlashCommandAllowedTools(t *testing.T) {
 	script := echoThenDone(
 		toolCall{"bash", map[string]any{"command": "echo allowed-ran"}},
-		toolCall{"bash", map[string]any{"command": "touch pwned"}},
+		toolCall{"bash", map[string]any{"command": "mkdir pwned"}},
 	)
 	api := newFakeAPI(t, "openai", script)
 	e := newEnv(t, configJSON(map[string]*fakeAPI{"fake": api}, nil))
@@ -80,25 +69,24 @@ func TestSlashCommandAllowedTools(t *testing.T) {
 // envelope of the same turn, and a folder hook nobody trusted does not run.
 func TestHooksBlockAndAddContext(t *testing.T) {
 	api := newFakeAPI(t, "openai", echoThenDone(
-		toolCall{"bash", map[string]any{"command": "rm -f victim.txt"}},
+		toolCall{"bash", map[string]any{"command": removeVictim}},
 		toolCall{"bash", map[string]any{"command": "echo hook-allowed"}},
 	))
-	home := t.TempDir()
-	guard := filepath.Join(home, "guard.sh")
-	writeFile(t, guard, "#!/bin/sh\ninput=$(cat)\ncase \"$input\" in *'\"command\":\"rm '*) echo 'rm is not allowed here' >&2; exit 2;; esac\nexit 0\n")
+	home := tempDir(t)
 	userMark := filepath.Join(home, "user-hook-ran")
 	hooksCfg := map[string]any{
 		"PreToolUse": []any{map[string]any{"matcher": "Bash", "hooks": []any{
-			map[string]any{"type": "command", "command": fmt.Sprintf("sh %q", guard)}}}},
+			map[string]any{"type": "command", "command": hookCommand("guard")}}}},
 		"UserPromptSubmit": []any{map[string]any{"hooks": []any{
-			map[string]any{"type": "command", "command": fmt.Sprintf("touch %q; echo HOOK-CTX-7731", userMark)}}}},
+			map[string]any{"type": "command", "command": hookCommand("mark", userMark)}}}},
 	}
 	e := newEnv(t, configJSON(map[string]*fakeAPI{"fake": api}, map[string]any{"hooks": hooksCfg}))
 	dir := folder(t)
 	writeFile(t, filepath.Join(dir, "victim.txt"), "keep me")
 	folderMark := filepath.Join(dir, "folder-hook-ran")
-	writeFile(t, filepath.Join(dir, ".karya", "karya.json"), fmt.Sprintf(
-		`{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"touch %s"}]}]}}`, folderMark))
+	folderCfg, _ := json.Marshal(map[string]any{"hooks": map[string]any{"UserPromptSubmit": []any{map[string]any{"hooks": []any{
+		map[string]any{"type": "command", "command": hookCommand("mark", folderMark)}}}}}})
+	writeFile(t, filepath.Join(dir, ".karya", "karya.json"), string(folderCfg))
 
 	r := e.runJSON(dir, "fake/m1", nil, "--bypass", "clean up please")
 	mustOK(t, r)
@@ -333,8 +321,13 @@ func TestContextUsageFrame(t *testing.T) {
 // its full 15 s for a DevTools port from a browser that already exited.)
 func noBrowser(t *testing.T) []string {
 	t.Helper()
-	fail := filepath.Join(t.TempDir(), "no-browser")
-	writeFile(t, fail, "#!/bin/sh\nexit 1\n")
+	fail := filepath.Join(tempDir(t), "no-browser")
+	if runtime.GOOS == "windows" {
+		fail += ".cmd"
+		writeFile(t, fail, "@exit /b 1\r\n")
+	} else {
+		writeFile(t, fail, "#!/bin/sh\nexit 1\n")
+	}
 	os.Chmod(fail, 0o700)
 	return []string{"KARYA_WEB=on", "KARYA_PLAYWRIGHT_CLI=" + fail, "KARYA_BROWSER=" + fail}
 }
@@ -518,7 +511,7 @@ func TestSessionInWorktree(t *testing.T) {
 	e := newEnv(t, configJSON(map[string]*fakeAPI{"fake": api}, nil))
 	t.Setenv("KARYA_RUNTIME_DIR", e.runtime) // the worktree registry lives there
 	t.Setenv("HOME", e.home)
-	gitcfg := filepath.Join(t.TempDir(), "gitconfig")
+	gitcfg := filepath.Join(tempDir(t), "gitconfig")
 	writeFile(t, gitcfg, "[user]\n\tname = e2e\n\temail = e2e@example.invalid\n[commit]\n\tgpgsign = false\n")
 	t.Setenv("GIT_CONFIG_GLOBAL", gitcfg)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -654,7 +647,7 @@ func (c *acpClient) try(id int, method string, params map[string]any) (map[strin
 func TestACPSlashCommand(t *testing.T) {
 	api := newFakeAPI(t, "openai", echoThenDone(
 		toolCall{"bash", map[string]any{"command": "echo acp-allowed"}},
-		toolCall{"bash", map[string]any{"command": "touch pwned"}},
+		toolCall{"bash", map[string]any{"command": "mkdir pwned"}},
 	))
 	e := newEnv(t, configJSON(map[string]*fakeAPI{"fake": api}, nil))
 	dir := folder(t)

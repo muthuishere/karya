@@ -17,6 +17,9 @@ type ptyProc struct {
 	done chan struct{} // closed when it has exited
 	keys io.Writer     // its keyboard
 	kill func()        // ends it, if it still runs, and waits
+	// hangup closes the terminal under the program, as closing its window does.
+	hangup func()
+	resize func(cols, rows int) // nil where the harness cannot
 }
 
 // startPTY runs argv under a ConPTY, the console Windows Terminal uses.
@@ -46,7 +49,18 @@ func startPTY(t *testing.T, dir string, env []string, argv ...string) *ptyProc {
 	si.Flags = windows.STARTF_USESTDHANDLES // null handles: the console's, not this test's redirected ones
 	line, _ := windows.UTF16PtrFromString(windows.ComposeCommandLine(argv))
 	cwd, _ := windows.UTF16PtrFromString(dir)
-	block := utf16.Encode([]rune(strings.Join(env, "\x00") + "\x00\x00"))
+	last := map[string]int{} // of a variable given twice the last one counts, as with exec.Cmd
+	for i, v := range env {
+		k, _, _ := strings.Cut(v, "=")
+		last[strings.ToUpper(k)] = i
+	}
+	var vars []string
+	for i, v := range env {
+		if k, _, _ := strings.Cut(v, "="); last[strings.ToUpper(k)] == i {
+			vars = append(vars, v)
+		}
+	}
+	block := utf16.Encode([]rune(strings.Join(vars, "\x00") + "\x00\x00"))
 	var pi windows.ProcessInformation
 	must(windows.CreateProcess(nil, line, nil, nil, false,
 		windows.CREATE_UNICODE_ENVIRONMENT|windows.EXTENDED_STARTUPINFO_PRESENT, &block[0], cwd, &si.StartupInfo, &pi))
@@ -55,12 +69,22 @@ func startPTY(t *testing.T, dir string, env []string, argv ...string) *ptyProc {
 	in := os.NewFile(uintptr(inW), "conpty input")
 	p := &ptyProc{done: make(chan struct{}), keys: in}
 	go func() { windows.WaitForSingleObject(pi.Process, windows.INFINITE); close(p.done) }()
+	closeCon := sync.OnceFunc(func() { windows.ClosePseudoConsole(con) })
+	p.hangup = func() {
+		closeCon()
+		<-p.done
+	}
+	p.resize = func(cols, rows int) {
+		if err := windows.ResizePseudoConsole(con, windows.Coord{X: int16(cols), Y: int16(rows)}); err != nil {
+			t.Fatal("conpty:", err)
+		}
+	}
 	var once sync.Once
 	p.kill = func() {
 		once.Do(func() {
 			windows.TerminateProcess(pi.Process, 1)
 			<-p.done
-			windows.ClosePseudoConsole(con)
+			closeCon()
 			in.Close()
 			windows.CloseHandle(pi.Process)
 			out.Close()
@@ -93,6 +117,3 @@ func killPID(pid int) {
 }
 
 func endPID(pid int) { killPID(pid) } // Windows has no SIGTERM
-
-// fakeMCPMany belongs to the prompt budget tests, which do not run here.
-func fakeMCPMany() {}

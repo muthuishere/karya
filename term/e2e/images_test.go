@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -146,7 +144,7 @@ func bigPhoto(t *testing.T, w, h int) string {
 		}
 	}
 	img.Set(0, 0, color.Black)
-	p := filepath.Join(t.TempDir(), "screen shot.png")
+	p := filepath.Join(tempDir(t), "screen shot.png")
 	f, err := os.Create(p)
 	if err != nil {
 		t.Fatal(err)
@@ -163,9 +161,9 @@ func TestPastedImageReachesAPIResized(t *testing.T) {
 	api := newVisionAPI(t, nil)
 	e := newEnv(t, api.config())
 	pic := bigPhoto(t, 3200, 2400)
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	dir, _ := filepath.EvalSymlinks(tempDir(t))
 
-	r := e.runIn(dir, "vision/m1", fmt.Sprintf("what is in %q", pic))
+	r := e.runIn(dir, "vision/m1", "what is in \""+pic+"\"")
 	want(t, r, "saw 1 image(s).")
 	got := api.last(t)
 	sz := got.images[0]
@@ -184,7 +182,7 @@ func TestPastedImageReachesAPIResized(t *testing.T) {
 // and the session keeps working without them; a new image is not sent, and
 // the user is told.
 func TestRefusedImageDoesNotPoisonSession(t *testing.T) {
-	for _, h := range []string{"standard", "freehand", "codemode"} {
+	for _, h := range harnesses {
 		t.Run(h, func(t *testing.T) {
 			api := newVisionAPI(t, func(sr seenRequest) string {
 				if len(sr.images) > 0 {
@@ -194,7 +192,7 @@ func TestRefusedImageDoesNotPoisonSession(t *testing.T) {
 			})
 			e := newEnv(t, api.config())
 			pic := bigPhoto(t, 400, 300)
-			dir, _ := filepath.EvalSymlinks(t.TempDir())
+			dir, _ := filepath.EvalSymlinks(tempDir(t))
 
 			r := e.runIn(dir, "vision/m1", "--harness", h, fmt.Sprintf("look at %q", pic))
 			if r.Status == "ok" || !strings.Contains(r.Error, "stop attaching images") {
@@ -224,7 +222,7 @@ func TestRejectedTurnIsNotResent(t *testing.T) {
 		return ""
 	})
 	e := newEnv(t, api.config())
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	dir, _ := filepath.EvalSymlinks(tempDir(t))
 
 	r := e.runIn(dir, "vision/m1", "POISON payload")
 	if r.Status == "ok" || !strings.Contains(r.Error, "removed the failed turn") {
@@ -241,7 +239,7 @@ func TestRejectedTurnIsNotResent(t *testing.T) {
 func TestACPImageReachesAPI(t *testing.T) {
 	api := newVisionAPI(t, nil)
 	e := newEnv(t, api.config())
-	proj, _ := filepath.EvalSymlinks(t.TempDir())
+	proj, _ := filepath.EvalSymlinks(tempDir(t))
 	var pic bytes.Buffer
 	raw, _ := os.ReadFile(bigPhoto(t, 2000, 2000))
 	pic.Write(raw)

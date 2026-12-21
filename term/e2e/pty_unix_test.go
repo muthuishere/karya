@@ -16,6 +16,9 @@ type ptyProc struct {
 	done chan struct{} // closed when it has exited
 	keys io.Writer     // its keyboard
 	kill func()        // ends it, if it still runs, and waits
+	// hangup closes the terminal under the program, as closing its window does.
+	hangup func()
+	resize func(cols, rows int) // nil where the harness cannot
 }
 
 // startPTY runs argv under script(1), which keeps the terminal open.
@@ -41,6 +44,7 @@ func startPTY(t *testing.T, dir string, env []string, argv ...string) *ptyProc {
 		cmd.Process.Kill()
 		<-p.done
 	}
+	p.hangup = p.kill // script(1) holds the terminal
 	return p
 }
 

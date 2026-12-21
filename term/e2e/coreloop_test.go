@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -7,25 +5,18 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 )
 
-// step returns the next scripted reply for a turn: steps[i] once i tool
-// results have come back, then the closing text.
-func step(c apiCall, final func(done []toolResult) string, steps ...toolCall) reply {
-	_, at := userTurn(c)
-	done := resultsSince(c, at)
-	if len(done) < len(steps) {
-		return reply{calls: []toolCall{steps[len(done)]}}
-	}
-	return reply{text: final(done)}
-}
-
 // The everyday loop on the standard harness: find the file, search it,
 // read it, edit it, add a file with a patch, keep a todo list, run the test.
 func TestStandardCodingLoop(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("works on a shell script; TestToolsOnRealPaths covers the same tools")
+	}
 	api := newFakeAPI(t, "openai", func(c apiCall) reply {
 		return step(c, func(done []toolResult) string {
 			var b strings.Builder
@@ -100,7 +91,7 @@ func TestStandardFindsAndCallsAnMCPTool(t *testing.T) {
 	})
 	e := newEnv(t, configJSON(map[string]*fakeAPI{"fake": api}, nil))
 	dir := folder(t)
-	calls := filepath.Join(t.TempDir(), "mcp-calls.log")
+	calls := filepath.Join(tempDir(t), "mcp-calls.log")
 	exe, _ := os.Executable()
 	cfg, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"tracker": map[string]any{
 		"command": exe, "env": map[string]string{"KARYA_FAKE": "mcp", "KARYA_FAKE_MCP_LOG": calls}}}})

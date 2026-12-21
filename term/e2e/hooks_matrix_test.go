@@ -1,11 +1,10 @@
-//go:build !windows
-
 package e2e
 
 import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -19,14 +18,18 @@ import (
 func shellStep(c apiCall, cmd string) reply {
 	for _, n := range toolNames(c) {
 		if n == "REPL" { // Code Mode: tools are called from a script
-			return reply{calls: []toolCall{{"REPL", map[string]any{"code": "await $`sh -c ${" + fmt.Sprintf("%q", cmd) + "}`"}}}}
+			code := "await $`sh -c ${" + fmt.Sprintf("%q", cmd) + "}`"
+			if runtime.GOOS == "windows" {
+				code = "await $`" + cmd + "`"
+			}
+			return reply{calls: []toolCall{{"REPL", map[string]any{"code": code}}}}
 		}
 	}
 	return bash(cmd)
 }
 
 func TestHooksBehaveTheSameOnEveryHarness(t *testing.T) {
-	for _, harness := range []string{"standard", "freehand", "codemode"} {
+	for _, harness := range harnesses {
 		t.Run(harness, func(t *testing.T) {
 			api := newFakeAPI(t, "openai", func(c apiCall) reply {
 				_, at := userTurn(c)
@@ -34,31 +37,21 @@ func TestHooksBehaveTheSameOnEveryHarness(t *testing.T) {
 				case 0:
 					return shellStep(c, "echo step-one")
 				case 1:
-					return shellStep(c, "rm -f victim.txt")
+					return shellStep(c, removeVictim)
 				case 2:
-					return shellStep(c, "echo about-to-fail; exit 3")
+					return shellStep(c, "echo about-to-fail && exit 3")
 				default:
 					return reply{text: "finished: " + done[1].text + " | " + done[2].text}
 				}
 			})
-			home := t.TempDir()
+			home := tempDir(t)
 			log := filepath.Join(home, "events.log")
-			rec := filepath.Join(home, "record.sh")
-			// record.sh EVENT: append "EVENT tool_name"; block a shell `rm`.
-			writeFile(t, rec, `#!/bin/sh
-input=$(cat)
-tool=$(printf '%s' "$input" | tr -d '\n' | sed -n 's/.*"tool_name": *"\([^"]*\)".*/\1/p')
-echo "$1 $tool" >> `+log+`
-if [ "$1" = PreToolUse ]; then case "$input" in *'rm -f victim'*) echo 'rm is not allowed here' >&2; exit 2;; esac; fi
-if [ "$1" = UserPromptSubmit ]; then echo HOOK-CTX-4410; fi
-exit 0
-`)
 			cfg := map[string]any{}
 			for _, ev := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop", "PostToolBatch", "MessageDisplay"} {
-				cfg[ev] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": fmt.Sprintf("sh %q %s", rec, ev)}}}}
+				cfg[ev] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": hookCommand("record", log, ev)}}}}
 			}
 			cfg["PreToolUse"] = append(cfg["PreToolUse"].([]any), map[string]any{"matcher": "Bash",
-				"hooks": []any{map[string]any{"type": "command", "command": fmt.Sprintf("sh %q MatchedBash", rec)}}})
+				"hooks": []any{map[string]any{"type": "command", "command": hookCommand("record", log, "MatchedBash")}}})
 			e := newEnv(t, configJSON(map[string]*fakeAPI{"fake": api}, map[string]any{"hooks": cfg}))
 			dir := folder(t)
 			writeFile(t, filepath.Join(dir, "victim.txt"), "keep me")

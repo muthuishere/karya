@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -12,7 +10,7 @@ import (
 // A script that reads stream-json sees the session go working, then idle,
 // on every harness.
 func TestStreamJSONCarriesState(t *testing.T) {
-	for _, harness := range []string{"standard", "freehand", "codemode"} {
+	for _, harness := range harnesses {
 		t.Run(harness, func(t *testing.T) {
 			api := newFakeAPI(t, "openai", func(c apiCall) reply {
 				if _, at := userTurn(c); len(resultsSince(c, at)) == 0 {

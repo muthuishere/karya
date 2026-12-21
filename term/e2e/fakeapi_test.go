@@ -349,7 +349,7 @@ func configJSON(provs map[string]*fakeAPI, extra map[string]any) string {
 // canonicalises its root).
 func folder(t *testing.T) string {
 	t.Helper()
-	dir, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := filepath.EvalSymlinks(tempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

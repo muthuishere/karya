@@ -1,11 +1,9 @@
-//go:build !windows
-
 package e2e
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +12,7 @@ import (
 // TestV014HarnessesStandardFreehandCodeMode drives the real karya binary across
 // all three harnesses (standard, freehand, codemode) against a fake OpenAI API.
 func TestV014HarnessesStandardFreehandCodeMode(t *testing.T) {
-	for _, harness := range []string{"standard", "freehand", "codemode"} {
+	for _, harness := range harnesses {
 		t.Run(harness, func(t *testing.T) {
 			api := newFakeAPI(t, "openai", func(c apiCall) reply {
 				return reply{text: "ok-" + harness}
@@ -28,22 +26,6 @@ func TestV014HarnessesStandardFreehandCodeMode(t *testing.T) {
 			}
 		})
 	}
-}
-
-// toolNames is the names in a request's tools array, in either wire style.
-func toolNames(c apiCall) []string {
-	var tools []struct {
-		Name     string `json:"name"` // Anthropic
-		Function struct {
-			Name string `json:"name"`
-		} `json:"function"` // OpenAI
-	}
-	json.Unmarshal(c.Tools, &tools)
-	var out []string
-	for _, tl := range tools {
-		out = append(out, tl.Name+tl.Function.Name)
-	}
-	return out
 }
 
 // TestHarnessesRunToolsInTheRealBinary: under freehand and codemode the real
@@ -72,6 +54,9 @@ func TestHarnessesRunToolsInTheRealBinary(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
+		if tc.harness == "freehand" && runtime.GOOS == "windows" {
+			continue // TestFreehandOnWindows
+		}
 		script := func(c apiCall) reply {
 			// Not afterTool(): freehand ends each later request with its meter line.
 			if outs := c.toolOutputs(); len(outs) > 0 {

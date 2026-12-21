@@ -1,38 +1,15 @@
-//go:build !windows
-
 package e2e
 
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
-
-	"github.com/muthuishere/karya/core/portfile"
 )
-
-// serverPID is the pid in the folder's portfile (0 if none).
-func (e *env) serverPID(dir string) int {
-	portMu.Lock()
-	defer portMu.Unlock()
-	old, had := os.LookupEnv("KARYA_RUNTIME_DIR")
-	os.Setenv("KARYA_RUNTIME_DIR", e.runtime)
-	info, _, err := portfile.Read(dir)
-	if had {
-		os.Setenv("KARYA_RUNTIME_DIR", old)
-	} else {
-		os.Unsetenv("KARYA_RUNTIME_DIR")
-	}
-	if err != nil {
-		return 0
-	}
-	return info.PID
-}
 
 // startServe runs `karya serve --dir dir args...` with extra env and waits
 // for its portfile.
@@ -47,7 +24,7 @@ func (e *env) startServe(dir string, extra []string, args ...string) {
 	done := make(chan struct{})
 	go func() { cmd.Wait(); close(done) }() // reap at once, so stopServer sees it gone
 	t.Cleanup(func() {
-		cmd.Process.Signal(syscall.SIGTERM)
+		endPID(cmd.Process.Pid)
 		select {
 		case <-done:
 		case <-time.After(10 * time.Second):
@@ -90,6 +67,9 @@ func TestMatrixHarnessPrecedence(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			if runtime.GOOS == "windows" && strings.Contains(tc.homeSettings+tc.dirSetting+tc.env+tc.flag+tc.serve, "freehand") {
+				t.Skip("freehand does not run on Windows")
+			}
 			t.Parallel()
 			api := newFakeAPI(t, "openai", harnessModel("standard"))
 			e := newEnv(t, configJSON(map[string]*fakeAPI{"fake": api}, nil))
@@ -340,14 +320,14 @@ func TestMatrixACPAgent(t *testing.T) {
 			})
 			t.Run("permission/allow", func(t *testing.T) {
 				c.onRequest = acpPick("allow_once")
-				prompt(11, "RUN:touch acp-allowed.txt")
+				prompt(11, "RUN:echo x> acp-allowed.txt")
 				if !exists(filepath.Join(dir, "acp-allowed.txt")) {
 					t.Fatal("the allowed command did not run")
 				}
 			})
 			t.Run("permission/reject", func(t *testing.T) {
 				c.onRequest = acpPick("reject_once")
-				prompt(12, "RUN:touch acp-rejected.txt")
+				prompt(12, "RUN:echo x> acp-rejected.txt")
 				if exists(filepath.Join(dir, "acp-rejected.txt")) {
 					t.Fatal("the rejected command ran")
 				}

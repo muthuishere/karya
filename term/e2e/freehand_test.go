@@ -18,53 +18,6 @@ import (
 
 // ---- the simulated model ----------------------------------------------
 
-// isHarnessNote: freehand's per-turn harness note ([harness] ...) or initial
-// context block (Environment: cwd ...), neither of which the user typed.
-func isHarnessNote(text string) bool {
-	s := strings.TrimSpace(text)
-	return strings.HasPrefix(s, "[harness]") || strings.HasPrefix(s, "Environment: cwd ")
-}
-
-// userTurn is the newest message the user typed and the index it sits at.
-func userTurn(c apiCall) (string, int) {
-	for i := len(c.Messages) - 1; i >= 0; i-- {
-		if m := c.Messages[i]; m["role"] == "user" && !isToolResult(m) {
-			if text := strings.Join(collectText(m["content"]), "\n"); !isHarnessNote(text) {
-				return text, i
-			}
-		}
-	}
-	return "", -1
-}
-
-// toolResult is one tool result in a request: the call it answers and its text.
-type toolResult struct{ id, text string }
-
-// resultsSince is the tool results after message index from, oldest first,
-// in either wire style.
-func resultsSince(c apiCall, from int) []toolResult {
-	var out []toolResult
-	for _, m := range c.Messages[from+1:] {
-		if m["role"] == "tool" { // OpenAI
-			id, _ := m["tool_call_id"].(string)
-			out = append(out, toolResult{id, strings.Join(collectText(m["content"]), "\n")})
-			continue
-		}
-		blocks, _ := m["content"].([]any)
-		for _, b := range blocks { // Anthropic
-			if bm, _ := b.(map[string]any); bm["type"] == "tool_result" {
-				id, _ := bm["tool_use_id"].(string)
-				out = append(out, toolResult{id, strings.Join(collectText(bm["content"]), "\n")})
-			}
-		}
-	}
-	return out
-}
-
-func bash(cmd string) reply {
-	return reply{calls: []toolCall{{"bash", map[string]any{"command": cmd}}}}
-}
-
 // transcriptPathFromSystem extracts the transcript.json path injected into
 // freehand's system prompt.
 func transcriptPathFromSystem(sys string) string {
@@ -122,20 +75,6 @@ func fixerModel(c apiCall) reply {
 		return bash("sh test.sh")
 	}
 	return reply{text: "Fixed add.sh (it subtracted). The check passes: " + strings.TrimSpace(last)}
-}
-
-// brokenFolder is a project whose check fails, with a rules file, a skill
-// and a large notes file.
-func brokenFolder(t *testing.T) string {
-	t.Helper()
-	dir := folder(t)
-	writeFile(t, filepath.Join(dir, "AGENTS.md"), "Rule FREEHAND-RULE-7: run sh test.sh before you answer.\n")
-	writeFile(t, filepath.Join(dir, "add.sh"), "echo $(( $1 - $2 ))\n")
-	writeFile(t, filepath.Join(dir, "test.sh"), "[ \"$(sh add.sh 2 3)\" = 5 ] && echo PASS || echo FAIL\n")
-	writeFile(t, filepath.Join(dir, "notes.txt"), strings.Repeat("STALE-NOTES-MARKER old design discussion.\n", 60))
-	writeFile(t, filepath.Join(dir, ".agents", "skills", "release", "SKILL.md"),
-		"---\nname: release\ndescription: how to cut a release\n---\nTag, then push.\n")
-	return dir
 }
 
 // ---- tests --------------------------------------------------------------

@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -9,6 +7,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -17,23 +17,24 @@ import (
 
 // fakeCrossmem is a crossmem stand-in on PATH: one Claude session in this folder
 // and one subagent row (which must be filtered out), and an export that writes
-// that session's question and answer.
-const fakeCrossmem = `#!/bin/sh
-case "$1" in
-list)
-  printf '%s' '[{"provider":"claude","id":"fake-claude-1","ref":"/x/fake-claude-1.jsonl","ago":"2 hours ago","firstQuestion":"fake first question","lastQuestion":"fake last question"},{"provider":"claude","id":"agent-helper","ref":"/x/subagents/agent-helper.jsonl","firstQuestion":"subagent noise"}]'
-  ;;
-export)
-  out=""
-  while [ $# -gt 0 ]; do
-    if [ "$1" = "--out" ]; then out="$2"; fi
-    shift
-  done
-  printf '%s\n' '{"sessionId":"fake-claude-1","folder":"/x","q":"fake first question","a":"fake answer","time":"2026-11-20T10:00:00Z"}' > "$out/qa.jsonl"
-  ;;
-*) echo "fake crossmem: unexpected $1" >&2; exit 2 ;;
-esac
-`
+// that session's question and answer. This test binary runs it when it is
+// started under the name crossmem.
+func fakeCrossmem(args []string) {
+	switch cmd := append(args, "")[0]; cmd {
+	case "list":
+		fmt.Print(`[{"provider":"claude","id":"fake-claude-1","ref":"/x/fake-claude-1.jsonl","ago":"2 hours ago","firstQuestion":"fake first question","lastQuestion":"fake last question"},{"provider":"claude","id":"agent-helper","ref":"/x/subagents/agent-helper.jsonl","firstQuestion":"subagent noise"}]`)
+	case "export":
+		out := args[slices.Index(args, "--out")+1]
+		if err := os.WriteFile(filepath.Join(out, "qa.jsonl"), []byte(`{"sessionId":"fake-claude-1","folder":"/x","q":"fake first question","a":"fake answer","time":"2026-11-20T10:00:00Z"}`+"\n"), 0o600); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	default:
+		fmt.Fprintln(os.Stderr, "fake crossmem: unexpected", cmd)
+		os.Exit(2)
+	}
+	os.Exit(0)
+}
 
 // recordingHTTP answers like fakeHTTP and keeps every request body, so a test
 // can see what the model was sent.
@@ -60,15 +61,24 @@ func recordingHTTP(t *testing.T) (*httptest.Server, func() string) {
 // picks the foreign row, and checks the import: a new Karya session is resumed,
 // and the next prompt reaches the model with the imported question and answer.
 func TestResumeGlobalImportsAnotherAgentsSession(t *testing.T) {
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "crossmem"), []byte(fakeCrossmem), 0o755); err != nil {
+	bin := tempDir(t)
+	exe, _ := os.Executable()
+	self, err := os.ReadFile(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "crossmem"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	if err := os.WriteFile(filepath.Join(bin, name), self, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	srv, seen := recordingHTTP(t)
 	r := startTUIArgs(t, config(t, srv.URL+"/v1"), "fakehttp/m1", "rg", " --resume-global",
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	deadline := time.Now().Add(20 * time.Second)
-	for !strings.Contains(r.listOut(), r.dir) {
+	for len(r.list()) == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("the UI never registered its control socket")
 		}

@@ -54,7 +54,7 @@ func TestFreehandKeepsMCPTools(t *testing.T) {
 	})
 	e := newEnv(t, configJSON(map[string]*fakeAPI{"fake": api}, nil))
 	dir := folder(t)
-	calls := filepath.Join(t.TempDir(), "mcp-calls.log")
+	calls := filepath.Join(tempDir(t), "mcp-calls.log")
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

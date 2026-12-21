@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -10,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -47,7 +44,7 @@ func TestMatrixCtl(t *testing.T) {
 				}
 			})
 			t.Run("approve", func(t *testing.T) {
-				r.must("send", "RUN:touch ctl-approved.txt")
+				r.must("send", "RUN:echo x> ctl-approved.txt")
 				r.must("wait", "asking", "--timeout", "30s")
 				r.must("approve")
 				r.must("wait", "idle", "--timeout", "30s")
@@ -56,7 +53,7 @@ func TestMatrixCtl(t *testing.T) {
 				}
 			})
 			t.Run("deny", func(t *testing.T) {
-				r.must("send", "RUN:touch ctl-denied.txt")
+				r.must("send", "RUN:echo x> ctl-denied.txt")
 				r.must("wait", "asking", "--timeout", "30s")
 				r.must("deny")
 				r.must("wait", "idle", "--timeout", "30s")
@@ -69,7 +66,7 @@ func TestMatrixCtl(t *testing.T) {
 				if s := r.state(); s.Mode != "plan" {
 					t.Fatalf("mode %q", s.Mode)
 				}
-				r.must("send", "RUN:touch ctl-planned.txt")
+				r.must("send", "RUN:echo x> ctl-planned.txt")
 				r.must("wait", "idle", "--timeout", "30s")
 				if exists(filepath.Join(r.dir, "ctl-planned.txt")) {
 					t.Fatal("plan mode ran a write")
@@ -131,11 +128,11 @@ func TestServerLifecycle(t *testing.T) {
 		dir := folder(t)
 		mustOK(t, e.runJSON(dir, "fake/m1", nil, "hello"))
 		pid := e.serverPID(dir)
-		if pid == 0 || syscall.Kill(pid, 0) != nil {
+		if pid == 0 || !pidAlive(pid) {
 			t.Fatalf("no server after -p (pid %d)", pid)
 		}
 		deadline := time.Now().Add(20 * time.Second) // KARYA_IDLE=2s
-		for syscall.Kill(pid, 0) == nil {
+		for pidAlive(pid) {
 			if time.Now().After(deadline) {
 				t.Fatalf("server %d still running 20s after its last client (KARYA_IDLE=2s)", pid)
 			}

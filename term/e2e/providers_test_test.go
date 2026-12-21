@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -54,7 +52,7 @@ func TestProvidersTest(t *testing.T) {
 	probe := func(token string, args ...string) (string, int) {
 		cmd := exec.Command(e.bin, append([]string{"providers", "test"}, args...)...)
 		cmd.Env = append(append([]string{}, e.vars...), "MYBOX_TOKEN="+token)
-		cmd.Dir = t.TempDir()
+		cmd.Dir = tempDir(t)
 		out, err := cmd.CombinedOutput()
 		code := 0
 		if ee, ok := err.(*exec.ExitError); ok {

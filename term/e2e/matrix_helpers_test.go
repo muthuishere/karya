@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 // The surface x harness matrix: every way a script or another agent drives
@@ -11,7 +9,6 @@ package e2e
 
 import (
 	"bufio"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -22,8 +19,6 @@ import (
 	"testing"
 	"time"
 )
-
-var harnesses = []string{"standard", "freehand", "codemode"}
 
 // knownBug skips with the reason unless KARYA_E2E_KNOWN=1, which turns it
 // into a failure. A test that hits a bug still open on main calls this, so
@@ -109,32 +104,6 @@ func threadHarnessOf(c apiCall) string {
 		return "freehand"
 	}
 	return "standard"
-}
-
-// exe runs `karya args...` in dir with the env's variables plus extra,
-// bounded by limit. Exit code -1 means it was killed at the limit.
-func (e *env) exe(dir string, limit time.Duration, extra []string, stdin string, args ...string) (string, string, int) {
-	e.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, e.bin, args...)
-	cmd.Dir = dir
-	cmd.Env = append(append([]string{}, e.vars...), extra...)
-	if stdin != "" {
-		cmd.Stdin = strings.NewReader(stdin)
-	}
-	var so, se strings.Builder
-	cmd.Stdout, cmd.Stderr = &so, &se
-	err := cmd.Run()
-	code := 0
-	if ctx.Err() != nil {
-		code = -1
-	} else if ee, ok := err.(*exec.ExitError); ok {
-		code = ee.ExitCode()
-	} else if err != nil {
-		e.t.Fatalf("karya %v: %v", args, err)
-	}
-	return so.String(), se.String(), code
 }
 
 // rpcConn is a line-delimited JSON-RPC 2.0 peer over a child's stdio

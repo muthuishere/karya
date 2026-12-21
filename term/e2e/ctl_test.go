@@ -21,6 +21,7 @@ type tuiRun struct {
 	pid  int       // the UI's, once it is listed
 	keys io.Writer // the terminal's keyboard, for what ctl cannot send (pastes)
 	done chan struct{}
+	pty  *ptyProc
 }
 
 // startTUI runs `karya -n name` in a fresh folder. HOME is short: a unix
@@ -31,7 +32,7 @@ func startTUI(t *testing.T, config, model, name string, extraEnv ...string) *tui
 
 // startTUIArgs is startTUI with extra karya flags (a leading space each).
 func startTUIArgs(t *testing.T, config, model, name, args string, extraEnv ...string) *tuiRun {
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	dir, _ := filepath.EvalSymlinks(tempDir(t))
 	return startTUIIn(t, dir, config, model, name, args, extraEnv...)
 }
 
@@ -55,7 +56,7 @@ func startTUIIn(t *testing.T, dir, config, model, name, args string, extraEnv ..
 	env := append(append([]string{}, e.vars...), "KARYA_MODEL="+model, "TERM=xterm-256color")
 	p := startPTY(t, dir, append(env, extraEnv...), append([]string{e.bin, "-n", name}, strings.Fields(args)...)...)
 	t.Cleanup(p.kill)
-	r := &tuiRun{t: t, e: e, dir: dir, keys: p.keys, done: p.done}
+	r := &tuiRun{t: t, e: e, dir: dir, keys: p.keys, done: p.done, pty: p}
 	if len(extraEnv) > 0 {
 		return r // the caller checks for itself
 	}

@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -131,21 +129,21 @@ func TestMatrixPrint(t *testing.T) {
 				}
 			})
 			t.Run("tool/bypass", func(t *testing.T) {
-				r := e.runJSON(dir, "fake/m1", nil, append(hz, "--bypass", "RUN:echo matrix-"+h+" | tee ran.txt")...)
+				r := e.runJSON(dir, "fake/m1", nil, append(hz, "--bypass", "RUN:echo matrix-"+h+" && echo x> ran.txt")...)
 				mustOK(t, r)
 				if !strings.Contains(r.Text, "saw:") || !strings.Contains(r.Text, "matrix-"+h) || !exists(filepath.Join(dir, "ran.txt")) {
 					t.Fatalf("text %q calls %+v", r.Text, callsOf(r))
 				}
 			})
 			t.Run("tool/default-refuses-write", func(t *testing.T) {
-				r := e.runJSON(dir, "fake/m1", nil, append(hz, "RUN:touch refused.txt")...)
+				r := e.runJSON(dir, "fake/m1", nil, append(hz, "RUN:echo x> refused.txt")...)
 				if exists(filepath.Join(dir, "refused.txt")) {
 					t.Fatalf("wrote without approval: %+v", callsOf(r))
 				}
 				mustOK(t, r)
 			})
 			t.Run("tool/plan-mode-refuses-write", func(t *testing.T) {
-				r := e.runJSON(dir, "fake/m1", nil, append(hz, "--mode", "plan", "RUN:touch planned.txt")...)
+				r := e.runJSON(dir, "fake/m1", nil, append(hz, "--mode", "plan", "RUN:echo x> planned.txt")...)
 				if exists(filepath.Join(dir, "planned.txt")) {
 					t.Fatalf("plan mode wrote a file: %+v", callsOf(r))
 				}
@@ -154,7 +152,7 @@ func TestMatrixPrint(t *testing.T) {
 				}
 			})
 			t.Run("tool/plan-mode-wins-over-bypass", func(t *testing.T) {
-				r := e.runJSON(dir, "fake/m1", nil, append(hz, "--mode", "plan", "--bypass", "RUN:touch plan-bypass.txt")...)
+				r := e.runJSON(dir, "fake/m1", nil, append(hz, "--mode", "plan", "--bypass", "RUN:echo x> plan-bypass.txt")...)
 				// Plan Mode wins: --bypass only skips the prompts for what plan allows.
 				if exists(filepath.Join(dir, "plan-bypass.txt")) {
 					t.Fatalf("--mode plan --bypass ran a write: calls %+v", callsOf(r))
