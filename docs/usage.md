@@ -53,8 +53,9 @@ Run `/usage` in the terminal to view the session's token usage and cost ledger. 
 
 Unknown models report `unknown` (never `$0` estimated), and local or subscription models marked `"na": true` report `na`.
 
-The ledger holds the main agent's calls only. Calls made by sub-agents, threads and compaction are not recorded yet ([issue 5](https://github.com/muthuishere/karya/issues/5)), so `/usage` shows less than you spent when a session uses them.
-The ledger is `~/.karya/usage/YYYY-MM.jsonl`, one line per model call. Up to v0.1.8, running Karya's own tests added fake calls to it. `karya usage clean` shows how many there are and changes nothing; `karya usage clean --apply` removes them. It only takes rows whose folder is one `go test` makes (`/tmp/TestName123/001`), moves each changed file to `~/.karya/usage/backup` first, and is safe while servers are running.
+The ledger is `~/.karya/usage/YYYY-MM.jsonl`, one line per model call whose provider reports usage, with the provider and model the call really used and what it was for. `/usage` splits its totals by that role: `main`, `child` (sub-agents and hook agents), `thread`, `observer`, `summary` (compaction and handover), `hook`, `web` (`web_fetch` reading a page), `huddle` and `dream`. Up to v0.1.8 only `main` calls were written, so older periods show too little. ACP and exec agents make their own model calls, which Karya does not see.
+
+Up to v0.1.8, running Karya's own tests added fake calls to it. `karya usage clean` shows how many there are and changes nothing; `karya usage clean --apply` removes them. It only takes rows whose folder is one `go test` makes (`/tmp/TestName123/001`), moves each changed file to `~/.karya/usage/backup` first, and is safe while servers are running.
 
 ## Resume across agents
 

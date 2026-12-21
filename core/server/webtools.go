@@ -197,10 +197,13 @@ func webFetchTool(f *webfetch.Fetcher, sum func(*tn.ToolContext) webfetch.Summar
 // cheaper one) when it resolves to an HTTP provider. ACP and exec models
 // cannot run a bare one-shot call, so those sessions get the raw page.
 func (e *Toolnexus) webSummarizer(tc *tn.ToolContext) webfetch.Summarizer {
-	p := e.provider
+	p, session := e.provider, ""
 	if tc != nil && tc.Ctx != nil {
-		if ti, _ := tc.Ctx.Value(turnKey{}).(*turnInfo); ti != nil && (ti.p.BaseURL != "" || ti.p.kind() != providers.KindHTTP) {
-			p = ti.p
+		if ti, _ := tc.Ctx.Value(turnKey{}).(*turnInfo); ti != nil {
+			session = ti.session
+			if ti.p.BaseURL != "" || ti.p.kind() != providers.KindHTTP {
+				p = ti.p
+			}
 		}
 	}
 	if ref := os.Getenv("KARYA_WEB_FETCH_MODEL"); ref != "" {
@@ -220,6 +223,7 @@ func (e *Toolnexus) webSummarizer(tc *tn.ToolContext) webfetch.Summarizer {
 			BaseURL: p.BaseURL, Style: p.Style, Model: p.Model,
 			APIKeyEnv: p.KeyEnv, APIKey: p.apiKey(), Headers: p.Headers,
 			SystemPrompt: system, MaxTurns: 1,
+			HTTPClient: e.oneShot(session, roleWeb, p), // metered (cachetel.go)
 		})
 		res, err := c.Run(ctx, user, nil)
 		if err != nil {

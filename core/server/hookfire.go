@@ -526,9 +526,9 @@ func (e *Toolnexus) summarizeTriggered(ctx context.Context, session string, p Pr
 		}
 	}
 	if instructions == "" {
-		return e.summarize(ctx, p, older)
+		return e.summarize(ctx, session, p, older)
 	}
-	return e.summarizeWith(ctx, p, summarizerPrompt+"\nThe user asked for this in particular: "+instructions, older)
+	return e.summarizeWith(ctx, session, p, summarizerPrompt+"\nThe user asked for this in particular: "+instructions, older)
 }
 
 // postCompact fires PostCompact after a compaction was kept.
@@ -605,7 +605,7 @@ func (r hookRuntime) Prompt(ctx context.Context, session, model, system, prompt 
 		Headers:      p.Headers,
 		SystemPrompt: system,
 		MaxTurns:     1,
-		HTTPClient:   r.e.ctel.oneShot(session, roleHook, p), // metered, not marked, like a summary (cachetel.go)
+		HTTPClient:   r.e.oneShot(session, roleHook, p), // metered, not marked, like a summary (cachetel.go)
 	})
 	res, err := c.Run(ctx, prompt, nil)
 	if err != nil {
@@ -631,7 +631,7 @@ func (r hookRuntime) Agent(ctx context.Context, session, model, prompt string) (
 	t := a.AsToolWith(func(*tn.ToolContext) agents.Options {
 		return agents.Options{
 			LLM:       &agents.LLMOptions{BaseURL: p.BaseURL, Style: p.Style, Model: p.Model, APIKey: p.apiKey()},
-			Transport: r.e.childTransport(p, session), // same cache adapter and metering as sub-agents (cachetel.go)
+			Transport: r.e.childTransport(p, session, roleChild), // same cache adapter and metering as sub-agents (cachetel.go)
 			Hooks: &tn.Hooks{BeforeTool: func(_ context.Context, ev tn.BeforeToolEvent) (*tn.ToolOverride, error) {
 				if needsAsk(ev.Hints) {
 					return &tn.ToolOverride{Result: &tn.ToolResult{IsError: true, Output: "Permission denied: a hook agent is read-only."}}, nil

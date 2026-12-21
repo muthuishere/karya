@@ -238,7 +238,7 @@ func TestUsageQueryReloadsUserPrices(t *testing.T) {
 	}
 }
 
-func TestUsageTeeAppendsToLedger(t *testing.T) {
+func TestModelCallAppendsToLedger(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	root := t.TempDir()
@@ -263,7 +263,7 @@ func TestUsageTeeAppendsToLedger(t *testing.T) {
 	}
 	defer eng.Close()
 
-	resp, err := eng.tee("s-ledger").Post(srv.URL, "application/json", strings.NewReader("{}"))
+	resp, err := eng.oneShot("s-ledger", roleMain, eng.provider).Post(srv.URL, "application/json", strings.NewReader("{}"))
 	if err != nil {
 		t.Fatal(err)
 	}

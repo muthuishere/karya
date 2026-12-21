@@ -175,7 +175,7 @@ func (e *Toolnexus) childOptionsAs(agentType string, tc *tn.ToolContext) agents.
 		session = ti.session
 	}
 	o := agents.Options{LLM: &agents.LLMOptions{BaseURL: p.BaseURL, Style: p.Style, Model: p.Model, APIKey: p.apiKey()},
-		Transport: e.childTransport(p, session)} // the runtime's client has no PromptCache: the same adapter marks on the wire (cachetel.go)
+		Transport: e.childTransport(p, session, roleChild)} // the runtime's client has no PromptCache: the same adapter marks on the wire (cachetel.go)
 	if ti == nil {
 		// No turn to answer to: nothing that needs approval may run.
 		o.Hooks = &tn.Hooks{BeforeTool: func(_ context.Context, ev tn.BeforeToolEvent) (*tn.ToolOverride, error) {

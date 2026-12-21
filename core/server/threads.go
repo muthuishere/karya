@@ -697,7 +697,7 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 		Hooks:         hooks,
 		StopRecovery:  true,
 		BodyTransform: modelParams(p, nil),
-		HTTPClient:    &http.Client{Transport: e.childTransport(p, storeKey)},
+		HTTPClient:    &http.Client{Transport: e.childTransport(p, storeKey, roleThread)},
 	})
 	return nil
 }
@@ -1006,6 +1006,8 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 
 	hk, waitFor, childTH := e.threadTurnHooks(te, ti, bg, callID)
 	origAfterLLM := hk.AfterLLM
+	usageKey := threadStoreKey(session, te.meta.ID)
+	e.turnUse.Delete(usageKey)
 	hk.AfterLLM = func(ctx context.Context, ev tn.AfterLLMEvent) error {
 		if len(obs) > 0 {
 			if txt := respText(ev.Response); txt != "" {
@@ -1019,9 +1021,8 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		}
 		usageMu.Lock()
 		turnUsage.Turns++
-		if u := respUsage(ev.Response); u != nil {
-			turnUsage.InputTokens += u.PromptTokens
-			turnUsage.OutputTokens += u.CompletionTokens
+		if u, ok := e.TurnUsage(usageKey); ok { // the event of a streamed call has no usage (callusage.go)
+			turnUsage.InputTokens, turnUsage.OutputTokens = u.PromptTokens, u.CompletionTokens
 		}
 		tCnt := turnUsage.Turns
 		tokTotal := turnUsage.InputTokens + turnUsage.OutputTokens

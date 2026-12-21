@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"time"
@@ -28,13 +29,21 @@ const defaultOwner = "arasan"
 const maxRoom = 4
 
 // llmSpeaker answers persona turns and votes with one tool-free call each.
-type llmSpeaker struct{ p Provider }
+type llmSpeaker struct {
+	p    Provider
+	http *http.Client
+}
+
+// speaker is a huddle's voice on p, metered under session.
+func (e *Toolnexus) speaker(session string, p Provider) llmSpeaker {
+	return llmSpeaker{p: p, http: e.oneShot(session, roleHuddle, p)}
+}
 
 func (s llmSpeaker) ask(ctx context.Context, system, user string, out any) error {
 	var last error
 	for try := 0; try < 2; try++ {
 		c := tn.CreateClient(tn.ClientOptions{BaseURL: s.p.BaseURL, Style: s.p.Style, Model: s.p.Model,
-			APIKeyEnv: s.p.KeyEnv, APIKey: s.p.apiKey(), Headers: s.p.Headers, SystemPrompt: system, MaxTurns: 1})
+			APIKeyEnv: s.p.KeyEnv, APIKey: s.p.apiKey(), Headers: s.p.Headers, SystemPrompt: system, MaxTurns: 1, HTTPClient: s.http})
 		res, err := c.Run(ctx, user, nil)
 		if err != nil {
 			return err
@@ -142,9 +151,9 @@ func (e *Toolnexus) huddleTool() tn.Tool {
 				ctx = tc.Ctx
 				ti, _ = ctx.Value(turnKey{}).(*turnInfo)
 			}
-			p := e.provider
+			p, session := e.provider, ""
 			if ti != nil {
-				p = ti.p
+				p, session = ti.p, ti.session
 			}
 			r, err := personas.ResolveDefault(e.root)
 			if err != nil {
@@ -193,7 +202,7 @@ func (e *Toolnexus) huddleTool() tn.Tool {
 				}
 				ti.h.OnChild(c)
 			}
-			v, err := huddleroom.Run(ctx, llmSpeaker{p}, huddleroom.Options{
+			v, err := huddleroom.Run(ctx, e.speaker(session, p), huddleroom.Options{
 				ID: fmt.Sprintf("karya-%d", time.Now().UnixNano()), Question: q, Owner: owner,
 				Personas: ids, Rounds: rounds, Roster: r,
 			}, emit)

@@ -160,21 +160,19 @@ func splitProviderModel(ref string) (provider, model string) {
 	return "", ref
 }
 
-// recordCallUsage extracts token counts from a finished HTTP call's merged
-// usage object and appends a line to the persistent usage ledger.
-func recordCallUsage(e *Toolnexus, session, role string, u map[string]any, ok bool) {
-	if e == nil || len(u) == 0 {
-		return
-	}
-	rec := usageRecord(u)
-	if rec == nil {
-		return
-	}
+// recordCallUsage appends one finished model call on p to the usage ledger.
+// wire is the model the request named ("" = p's).
+func (e *Toolnexus) recordCallUsage(session, role string, p Provider, wire string, rec *CacheRecord) {
 	uncachedIn := rec.Prompt - rec.CacheRead - rec.CacheWrite
 	if uncachedIn < 0 {
 		uncachedIn = 0
 	}
-	prov, mod := splitProviderModel(e.ModelFor(session))
+	prov, mod := splitProviderModel(p.label())
+	if wire != "" {
+		if mod = wire; p.Ref == "" { // no provider config: the model's own name may carry one
+			prov, mod = splitProviderModel(wire)
+		}
+	}
 	_ = appendUsageLedger(UsageLedgerEntry{
 		At:         time.Now().UTC(),
 		Session:    session,
@@ -186,7 +184,7 @@ func recordCallUsage(e *Toolnexus, session, role string, u map[string]any, ok bo
 		Output:     rec.Output,
 		CacheRead:  rec.CacheRead,
 		CacheWrite: rec.CacheWrite,
-		OK:         ok,
+		OK:         true,
 	})
 }
 

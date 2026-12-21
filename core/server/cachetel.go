@@ -36,11 +36,15 @@ import (
 // creation spike can be traced to its cause.
 
 const (
-	roleMain    = "main"
-	roleChild   = "child"
-	roleSummary = "summary"
-	roleHook    = "hook"  // a prompt hook's one-shot check
-	roleDream   = "dream" // the memory dream pass
+	roleMain     = "main"
+	roleChild    = "child"
+	roleThread   = "thread"
+	roleObserver = "observer" // an agent that watches a thread
+	roleSummary  = "summary"
+	roleHook     = "hook"   // a prompt hook's one-shot check
+	roleDream    = "dream"  // the memory dream pass
+	roleWeb      = "web"    // web_fetch reading a page for its prompt
+	roleHuddle   = "huddle" // a persona's turn or vote
 
 	dreamSession = "(dream)" // the dream pass belongs to no session; its calls are listed under this name
 
@@ -306,7 +310,7 @@ func (cs *cacheStream) record(u map[string]any) {
 	switch cs.role {
 	case roleMain:
 		s.Main.add(*r)
-	case roleChild:
+	case roleChild, roleThread, roleObserver:
 		s.Children.add(*r)
 	default:
 		s.Other.add(*r)
@@ -388,6 +392,10 @@ type cacheRT struct {
 	stream  *cacheStream
 	mark    func(map[string]any) // nil = body untouched
 	headers map[string]string
+	// book writes one call to the usage ledger; wire is the model its request
+	// named. It is the client's, not the stream's: a command that names a model
+	// has its own client on the session's stream.
+	book func(wire string, u map[string]any)
 }
 
 func (t *cacheRT) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -409,12 +417,56 @@ func (t *cacheRT) RoundTrip(r *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 	}
+	wire := ""
+	if t.stream != nil {
+		wire = wireModel(r)
+	}
 	resp, err := base.RoundTrip(r)
 	if err != nil || resp == nil || resp.StatusCode != http.StatusOK || resp.Body == nil || t.stream == nil {
 		return resp, err
 	}
-	resp.Body = &usageReader{rc: resp.Body, sse: strings.Contains(resp.Header.Get("Content-Type"), "event-stream"), done: t.stream.record}
+	resp.Body = &usageReader{rc: resp.Body, sse: strings.Contains(resp.Header.Get("Content-Type"), "event-stream"), done: func(u map[string]any) {
+		t.stream.record(u)
+		if t.book != nil {
+			t.book(wire, u)
+		}
+	}}
 	return resp, nil
+}
+
+// wireModel is the model a request's body names: the one that is paid, which
+// a fallback or a hook may have changed since the client was made.
+func wireModel(r *http.Request) string {
+	if r.GetBody == nil {
+		return ""
+	}
+	b, err := r.GetBody()
+	if err != nil {
+		return ""
+	}
+	defer b.Close()
+	dec := json.NewDecoder(b)
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return ""
+	}
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return ""
+		}
+		if key == "model" {
+			var m string
+			if dec.Decode(&m) != nil {
+				return ""
+			}
+			return m
+		}
+		var skip json.RawMessage
+		if dec.Decode(&skip) != nil {
+			return ""
+		}
+	}
+	return ""
 }
 
 func (t *cacheRT) rewrite(r *http.Request) (*http.Request, error) {
@@ -567,35 +619,40 @@ func (e *Toolnexus) sessionCache(session string, p Provider, sp *sessPrompt) (*C
 		cs.observe(body)
 		return body
 	}
-	return plan, transform, &http.Client{Transport: &cacheRT{stream: cs}}
+	return plan, transform, &http.Client{Transport: &cacheRT{stream: cs, book: e.booker(session, roleMain, p)}}
 }
 
-// childTransport is a sub-agent's transport: the same adapter as its
-// provider's main sessions, on the child's own plan, metered under the
-// parent session.
-func (e *Toolnexus) childTransport(p Provider, session string) http.RoundTripper {
+// childTransport is the transport of an agent that works for a session (role:
+// child, thread or observer): the same adapter as its provider's main
+// sessions, on the child's own plan, metered under session.
+func (e *Toolnexus) childTransport(p Provider, session, role string) http.RoundTripper {
 	ad := adapterFor(p)
 	plan := childPlan(ad)
-	t := &cacheRT{stream: e.ctel.newStream(session, roleChild, p.label(), ad, plan), headers: p.Headers}
+	t := &cacheRT{stream: e.ctel.newStream(session, role, p.label(), ad, plan), headers: p.Headers, book: e.booker(session, role, p)}
 	if ad.Name() != adapterImplicit && ad.Name() != adapterNone {
 		t.mark = func(b map[string]any) { ad.Apply(b, plan) }
 	}
 	return t
 }
 
-// oneShotClient meters a one-off call (summaries); it is not marked: a
-// single request would pay the cache write and never read it.
-func (e *Toolnexus) oneShotClient(ctx context.Context, p Provider, role string) *http.Client {
-	session := ""
-	if ti, ok := ctx.Value(turnKey{}).(*turnInfo); ok && ti != nil {
-		session = ti.session
-	}
-	return e.ctel.oneShot(session, role, p)
+// oneShot is a metered client for one call on p under session (a summary, a
+// hook's check). It is not marked: a single request would pay the cache write
+// and never read it.
+func (e *Toolnexus) oneShot(session, role string, p Provider) *http.Client {
+	return &http.Client{Transport: &cacheRT{stream: e.ctel.newStream(session, role, p.label(), adapterFor(p), nil), book: e.booker(session, role, p)}}
 }
 
-// oneShot is a metered, unmarked client for one call on p under session.
-func (ct *cacheTelemetry) oneShot(session, role string, p Provider) *http.Client {
-	return &http.Client{Transport: &cacheRT{stream: ct.newStream(session, role, p.label(), adapterFor(p), nil)}}
+// booker writes the calls of a client on p to the usage ledger. A thread's
+// calls are also summed for the turn, for its budget and its report.
+func (e *Toolnexus) booker(session, role string, p Provider) func(string, map[string]any) {
+	return func(wire string, u map[string]any) {
+		if r := usageRecord(u); r != nil {
+			e.recordCallUsage(session, role, p, wire, r)
+		}
+		if role == roleThread {
+			e.addTurnUsage(session, u)
+		}
+	}
 }
 
 // CacheStats is session's cache telemetry (nil before its first request).

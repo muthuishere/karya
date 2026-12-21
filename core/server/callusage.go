@@ -74,12 +74,9 @@ func (t usageTee) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	t.e.lastCtx.Delete(t.session) // a new call: the last one's number no longer describes the context
 	resp.Body = &usageBody{
-		rc:  resp.Body,
-		set: func(n int) { t.e.lastCtx.Store(t.session, n) },
-		onDone: func(u map[string]any) {
-			recordCallUsage(t.e, t.session, roleMain, u, true)
-			t.e.addTurnUsage(t.session, u)
-		},
+		rc:     resp.Body,
+		set:    func(n int) { t.e.lastCtx.Store(t.session, n) },
+		onDone: func(u map[string]any) { t.e.addTurnUsage(t.session, u) },
 	}
 	return resp, nil
 }
@@ -217,8 +214,8 @@ func (e *Toolnexus) addTurnUsage(session string, u map[string]any) {
 	tu.mu.Unlock()
 }
 
-// TurnUsage is session's current turn summed from its calls as the provider
-// reported them; false when no call went through the tee (an exec or ACP
+// TurnUsage is session's (or a thread's) current turn summed from its calls as
+// the provider reported them; false when none was seen (an exec or ACP
 // agent), so the caller keeps ToolNexus's number.
 func (e *Toolnexus) TurnUsage(session string) (tn.Usage, bool) {
 	v, ok := e.turnUse.Load(session)

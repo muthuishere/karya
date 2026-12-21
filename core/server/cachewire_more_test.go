@@ -619,7 +619,7 @@ func TestChildTransportWire(t *testing.T) {
 			}
 			e := newTestEngineBare()
 			p := Provider{BaseURL: base, Style: tc.style, Model: tc.model, Headers: map[string]string{"X-Title": "karya", "Authorization": "Bearer from-headers"}}
-			rt := e.childTransport(p, "s")
+			rt := e.childTransport(p, "s", roleChild)
 			hc := &http.Client{Transport: rt}
 			for i := 0; i < 2; i++ {
 				req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/chat", strings.NewReader(childBody(tc.style)))
@@ -704,7 +704,7 @@ func TestChildTransportLeavesOtherRequests(t *testing.T) {
 	rec := &wireRec{}
 	srv := rec.srv(t, "")
 	e := newTestEngineBare()
-	hc := &http.Client{Transport: e.childTransport(Provider{BaseURL: srv.URL, Style: tn.StyleAnthropic, Model: "claude-x"}, "s")}
+	hc := &http.Client{Transport: e.childTransport(Provider{BaseURL: srv.URL, Style: tn.StyleAnthropic, Model: "claude-x"}, "s", roleChild)}
 	for _, b := range []string{`{"input":"embed me"}`, `not json {`, `[1,2]`, ``} {
 		resp, err := hc.Post(srv.URL, "application/json", strings.NewReader(b))
 		if err != nil {

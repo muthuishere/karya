@@ -97,7 +97,7 @@ func queryHandover(s *Server, ctx context.Context, session, arg string) (string,
 	if arg != "" {
 		prompt += "\nThe user adds, to go first under Next, verbatim: " + arg
 	}
-	summary, err := e.summarizeWith(ctx, p, prompt, hist)
+	summary, err := e.summarizeWith(ctx, session, p, prompt, hist)
 	if err != nil {
 		return "", fmt.Errorf("handover: %w", err)
 	}

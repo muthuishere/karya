@@ -251,15 +251,15 @@ func (e *Toolnexus) compactOverflow(ctx context.Context, session string, sc *ses
 }
 
 // summarize asks the session's own provider for a summary, with no tools.
-func (e *Toolnexus) summarize(ctx context.Context, p Provider, older []any) (string, error) {
-	return e.summarizeWith(ctx, p, summarizerPrompt, older)
+func (e *Toolnexus) summarize(ctx context.Context, session string, p Provider, older []any) (string, error) {
+	return e.summarizeWith(ctx, session, p, summarizerPrompt, older)
 }
 
 // summarizeWith is summarize with its own instruction (compaction, handover).
 // It asks for as much output as a turn on p does, and fails when the summary
 // is cut off there or empty: the end of a summary is what remains to be done,
 // and a history replaced by half of one cannot be got back by the model.
-func (e *Toolnexus) summarizeWith(ctx context.Context, p Provider, system string, older []any) (string, error) {
+func (e *Toolnexus) summarizeWith(ctx context.Context, session string, p Provider, system string, older []any) (string, error) {
 	b, err := json.Marshal(older)
 	if err != nil {
 		return "", err
@@ -277,7 +277,7 @@ func (e *Toolnexus) summarizeWith(ctx context.Context, p Provider, system string
 		SystemPrompt:  system,
 		MaxTurns:      1,
 		BodyTransform: modelParams(params, nil),
-		HTTPClient:    e.oneShotClient(ctx, p, roleSummary), // metered, not marked (cachetel.go)
+		HTTPClient:    e.oneShot(session, roleSummary, p), // metered, not marked (cachetel.go)
 		Hooks: &tn.Hooks{AfterLLM: func(_ context.Context, ev tn.AfterLLMEvent) error {
 			cut = cutOff(ev.Response)
 			return nil

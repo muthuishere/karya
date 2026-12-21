@@ -98,7 +98,7 @@ func (e *Toolnexus) Dream(ctx context.Context, storeName string) (string, error)
 		BaseURL: p.BaseURL, Style: p.Style, Model: p.Model,
 		APIKeyEnv: p.KeyEnv, APIKey: p.apiKey(), Headers: p.Headers,
 		SystemPrompt: dreamPrompt, MaxTurns: 1,
-		HTTPClient: e.ctel.oneShot(dreamSession, roleDream, p), // metered, not marked, like a summary (cachetel.go)
+		HTTPClient: e.oneShot(dreamSession, roleDream, p), // metered, not marked, like a summary (cachetel.go)
 	})
 	res, err := c.Run(ctx, "The memory store:\n"+string(in), nil)
 	if err != nil {

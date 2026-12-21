@@ -309,7 +309,7 @@ func (e *Toolnexus) armObservers(parentCtx context.Context, spec observerArmSpec
 			MaxTurns:      4,
 			Store:         obs.store,
 			BodyTransform: modelParams(p, nil),
-			HTTPClient:    &http.Client{Transport: e.childTransport(p, obs.storeKey)},
+			HTTPClient:    &http.Client{Transport: e.childTransport(p, obs.storeKey, roleObserver)},
 		})
 		armed = append(armed, obs)
 	}

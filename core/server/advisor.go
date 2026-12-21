@@ -57,7 +57,7 @@ func (e *Toolnexus) optionsFor(ty subagentType) func(*tn.ToolContext) agents.Opt
 				session = ti.session
 			}
 		}
-		o.Transport = e.childTransport(p, session)
+		o.Transport = e.childTransport(p, session, roleChild)
 		return limitChild(o, tc, p)
 	}
 }
