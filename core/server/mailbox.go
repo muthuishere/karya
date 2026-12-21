@@ -31,6 +31,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	tn "github.com/muthuishere/toolnexus/golang"
 
@@ -52,14 +53,51 @@ const (
 	maxAskWait     = 10 * time.Minute
 )
 
+// mailKind is what a sender is. Karya sets it from the way a message came in,
+// never from an id or a name: those can come from a model or its provider.
+type mailKind string
+
+const (
+	mailKindAgent   mailKind = "" // one of this session's agents
+	mailKindUser    mailKind = "user"
+	mailKindCLI     mailKind = "cli"
+	mailKindOutside mailKind = "outside"
+)
+
 // mailSender is who a message is from. The zero value is the main agent.
-type mailSender struct{ ID, Label string }
+type mailSender struct {
+	Kind      mailKind
+	ID, Label string
+}
 
 var (
-	mailFromUser    = mailSender{"user", "the user"}
-	mailFromCLI     = mailSender{"cli", "the command line (karya thread send)"}
-	mailFromOutside = mailSender{"outside", "a program outside this session"}
+	mailFromUser    = mailSender{mailKindUser, "user", "the user"}
+	mailFromCLI     = mailSender{mailKindCLI, "cli", "the command line (karya thread send)"}
+	mailFromOutside = mailSender{mailKindOutside, "outside", "a program outside this session"}
 )
+
+// taskAddr is the mailbox address of a task sub-agent. Its id is the
+// provider's call id, so it gets a space of its own: no id can be the main
+// agent's address or a thread's.
+func taskAddr(id string) string { return "task/" + strings.TrimSpace(id) }
+
+// cleanLabel makes s fit for a header: one short line with no control
+// character and no bracket but those in keep.
+func cleanLabel(s, keep string) string {
+	s = strings.Map(func(r rune) rune {
+		if strings.ContainsRune(keep, r) {
+			return r
+		}
+		if !unicode.IsPrint(r) || r == '<' || r == '>' || unicode.In(r, unicode.Ps, unicode.Pe) {
+			return ' '
+		}
+		return r
+	}, s)
+	return clip(strings.Join(strings.Fields(s), " "), 120)
+}
+
+// cleanName is the name a model gives a thread, as it is kept and shown.
+func cleanName(s string) string { return clip(cleanLabel(s, ""), 40) }
 
 func (s mailSender) id() string {
 	if s.ID == "" {
@@ -72,20 +110,18 @@ func (s mailSender) label() string {
 	if s.ID == "" {
 		return "the main agent"
 	}
-	return s.Label
+	return cleanLabel(s.Label, "()")
 }
 
 // agent reports whether s is one of this session's agents.
-func (s mailSender) agent() bool {
-	return s.ID != mailFromUser.ID && s.ID != mailFromCLI.ID && s.ID != mailFromOutside.ID
-}
+func (s mailSender) agent() bool { return s.Kind == mailKindAgent }
 
 // standing says how far the reader may trust a message from s. Only the
 // user's own answer to a permission prompt approves anything, and no message
 // ever reaches such a prompt; this tells the model so.
 func (s mailSender) standing() string {
 	switch {
-	case s.ID == mailFromUser.ID:
+	case s.Kind == mailKindUser:
 		return ""
 	case s.agent():
 		return "; an agent, not the user: it approves nothing"
@@ -104,6 +140,7 @@ const (
 type mailMsg struct {
 	ID       string    `json:"id"`
 	To       string    `json:"to"`
+	Kind     mailKind  `json:"kind,omitempty"` // what From is
 	From     string    `json:"from"`
 	Label    string    `json:"label"`
 	Question bool      `json:"question,omitempty"`
@@ -113,23 +150,27 @@ type mailMsg struct {
 	state mailState
 }
 
-// mailHeader matches the first line of a delivered message.
-var mailHeader = regexp.MustCompile(`(?m)^(\s*)\[(message|question|answer)\b`)
+// mailHeader matches the first line of a delivered message, also one dressed
+// up with invisible characters. mailLines are the line ends a model may see.
+var (
+	mailHeader = regexp.MustCompile(`(?mi)^([\s\p{Z}\p{C}]*)[\[\x{FF3B}][\s\p{Z}\p{C}]*(message|question|answer)\b`)
+	mailLines  = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\v", "\n", "\f", "\n", "\u0085", "\n", "\u2028", "\n", "\u2029", "\n")
+)
 
 // mailText is text as another agent may read it: it can pose neither as
 // Karya's reminders nor as a message from someone else.
 func mailText(s string) string {
-	return mailHeader.ReplaceAllString(sysprompt.Defang(strings.TrimSpace(s)), "$1[quoted $2")
+	return mailHeader.ReplaceAllString(sysprompt.Defang(strings.TrimSpace(mailLines.Replace(s))), "$1[quoted $2")
 }
 
 func (m *mailMsg) render() string {
-	s := mailSender{m.From, m.Label}
+	s := mailSender{m.Kind, m.From, m.Label}
 	if m.From == mailMain {
 		s = mailSender{}
 	}
 	kind, tail := "message", ""
 	if m.Question {
-		kind, tail = "question", fmt.Sprintf("\n\n(It is waiting. Answer with thread_send thread=%q.)", m.From)
+		kind, tail = "question", fmt.Sprintf("\n\n(It is waiting. Answer with thread_send thread=%q.)", strings.TrimPrefix(m.From, "task/"))
 	}
 	return fmt.Sprintf("[%s %s from %s%s]\n%s%s", kind, m.ID, s.label(), s.standing(), mailText(m.Text), tail)
 }
@@ -154,9 +195,10 @@ type mailroom struct {
 	mu       sync.Mutex
 	path     string // "" = memory only
 	msgs     []*mailMsg
-	sent     map[string]int      // agent -> messages exchanged about it since the user last spoke
-	asks     map[string]*mailAsk // agent -> its open question
-	mainOpen bool                // a main turn is running and reads its mail
+	sent     map[string]int       // agent -> messages exchanged about it since the user last spoke
+	asks     map[string]*mailAsk  // agent -> its open question
+	tasks    map[string]*liveTask // address -> a running task sub-agent
+	mainOpen bool                 // a main turn is running and reads its mail
 }
 
 type mailFile struct {
@@ -175,7 +217,7 @@ func (e *Toolnexus) mail(session string) *mailroom {
 	if r := e.mailrooms[session]; r != nil {
 		return r
 	}
-	r := &mailroom{sent: map[string]int{}, asks: map[string]*mailAsk{}}
+	r := &mailroom{sent: map[string]int{}, asks: map[string]*mailAsk{}, tasks: map[string]*liveTask{}}
 	if p := e.threadManifestPath(session); p != "" {
 		r.path = filepath.Join(filepath.Dir(p), "mail.json")
 		if raw, err := os.ReadFile(r.path); err == nil {
@@ -290,11 +332,11 @@ func (r *mailroom) postLocked(to string, from mailSender, question bool, text, a
 		if m.To != to || m.state == mailRead {
 			continue
 		}
-		if m.From == from.id() && m.Text == text && m.Question == question {
+		if m.Kind == from.Kind && m.From == from.id() && m.Text == text && m.Question == question {
 			return m, nil
 		}
 		all++
-		if (mailSender{ID: m.From}).agent() {
+		if m.Kind == mailKindAgent {
 			agents++
 		}
 	}
@@ -306,7 +348,7 @@ func (r *mailroom) postLocked(to string, from mailSender, question bool, text, a
 			return nil, err
 		}
 	}
-	m := &mailMsg{ID: "m-" + newThreadID()[len("thr-"):], To: to, From: from.id(), Label: from.label(), Question: question, Text: text, Created: time.Now().UTC()}
+	m := &mailMsg{ID: "m-" + newThreadID()[len("thr-"):], To: to, Kind: from.Kind, From: from.id(), Label: from.label(), Question: question, Text: text, Created: time.Now().UTC()}
 	r.msgs = append(r.msgs, m)
 	if err := r.saveLocked(); err != nil {
 		r.msgs = r.msgs[:len(r.msgs)-1]
@@ -423,6 +465,10 @@ func (r *mailroom) settleLocked(addr string, ok bool, history func() string) {
 func (r *mailroom) drop(addr string) []*mailMsg {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.dropLocked(addr)
+}
+
+func (r *mailroom) dropLocked(addr string) []*mailMsg {
 	delete(r.sent, addr)
 	return r.removeLocked(func(m *mailMsg) bool { return m.To == addr })
 }
@@ -532,13 +578,6 @@ func (e *Toolnexus) endMainMail(ctx context.Context, session string, h TurnHooks
 	r.mu.Lock()
 	r.mainOpen = false
 	r.settleLocked(mailMain, ok, e.savedText(session))
-	if ctx.Err() != nil { // a cancel drops the queued turns too
-		for _, m := range r.msgs {
-			if m.To == mailMain && m.state == mailInTurn {
-				m.state = mailWaiting
-			}
-		}
-	}
 	var late []*mailMsg
 	if ok && ctx.Err() == nil && h.Host != nil && h.Host.S != nil {
 		for _, m := range r.msgs {
@@ -554,17 +593,23 @@ func (e *Toolnexus) endMainMail(ctx context.Context, session string, h TurnHooks
 	}
 }
 
-// injectMail starts (or queues) a main turn for ms.
+// injectMail starts (or queues) a main turn for ms. What that turn does not
+// read (it was cancelled, a hook blocked or rewrote it, it failed before the
+// engine ran) waits for the next one; that starts nothing by itself, or a
+// hook that always says no would be asked for ever.
 func (e *Toolnexus) injectMail(r *mailroom, host *Host, ms []*mailMsg) bool {
-	if _, err := host.S.Inject(host.Session, renderMail(ms), host.Mode); err != nil {
-		logf("%s: mail for the main agent waits for its next turn: %v", host.Session, err)
+	unread := func() {
 		r.mu.Lock()
+		defer r.mu.Unlock()
 		for _, m := range ms {
 			if m.state == mailInTurn {
 				m.state = mailWaiting
 			}
 		}
-		r.mu.Unlock()
+	}
+	if _, err := host.S.injectTurn(host.Session, renderMail(ms), host.Mode, unread); err != nil {
+		logf("%s: mail for the main agent waits for its next turn: %v", host.Session, err)
+		unread()
 		return false
 	}
 	return true
@@ -769,66 +814,77 @@ func (e *Toolnexus) showAsk(c childAgent, question string) {
 	}
 	te.meta.Question = clip(question, 500)
 	te.meta.UpdatedAt = time.Now().UTC()
-	m := te.meta
 	te.mu.Unlock()
-	e.saveThreadManifest(m.Session)
-	if c.host != nil && c.host.S != nil {
-		c.host.S.EmitThreadLifecycle(m.Session, m.ID, wire.KindThreadStatus, string(m.Status), m.Name)
-		return
-	}
-	e.emitThreadLifecycle(m.Session, m.ID, wire.KindThreadStatus, string(m.Status), m.Name)
+	e.saveThreadManifest(c.session)
+	e.emitThread(te, wire.KindThreadStatus, c.host)
 }
 
 // ---- running task sub-agents ---------------------------------------------------
 
-// liveTask is a running task sub-agent: bg-N for a background one, else the
-// id of the task call.
+// liveTask is a running task sub-agent. Its id is bg-N for a background one,
+// else that of the task call. It lives in the mailroom, under its lock.
 type liveTask struct {
-	id, agent, prompt, session string
-	started                    time.Time
+	id, addr, agent, prompt, session string
+	background                       bool
+	started                          time.Time
 }
 
-func (e *Toolnexus) openTask(session, id, agent, prompt string) {
-	e.tasksLive.Store(session+"\x00"+id, &liveTask{id: id, agent: agent, prompt: prompt, session: session, started: time.Now()})
+func (e *Toolnexus) openTask(session, id, agent, prompt string, background bool) {
+	r := e.mail(session)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.tasks[taskAddr(id)] = &liveTask{id: id, addr: taskAddr(id), agent: agent, prompt: prompt, session: session, background: background, started: time.Now()}
 }
 
 // closeTask ends it and returns what it never read, for its report.
 func (e *Toolnexus) closeTask(session, id string) string {
-	e.tasksLive.Delete(session + "\x00" + id)
-	left := e.mail(session).drop(id)
+	r, addr := e.mail(session), taskAddr(id)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.tasks, addr)
+	left := r.dropLocked(addr)
 	if len(left) == 0 {
 		return ""
 	}
 	return "\n\n[It ended before it read:]\n" + renderMail(left)
 }
 
-func (e *Toolnexus) task(session, id string) *liveTask {
-	v, ok := e.tasksLive.Load(session + "\x00" + strings.TrimSpace(id))
-	if !ok {
-		return nil
+// postTask is post to a task sub-agent, unless it has ended: closeTask takes
+// the same lock, so a message is read, or in the report, or refused.
+func (r *mailroom) postTask(t *liveTask, from mailSender, text string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.tasks[t.addr] != t {
+		return errors.New("it has just ended; its report says what it found")
 	}
-	return v.(*liveTask)
+	_, err := r.postLocked(t.addr, from, false, text, t.addr)
+	return err
+}
+
+func (e *Toolnexus) task(session, id string) *liveTask {
+	r := e.mail(session)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.tasks[taskAddr(id)]
 }
 
 // liveTasks are session's running task sub-agents, oldest first.
 func (e *Toolnexus) liveTasks(session string) (out []*liveTask) {
-	e.tasksLive.Range(func(_, v any) bool {
-		if t := v.(*liveTask); t.session == session {
-			out = append(out, t)
-		}
-		return true
-	})
+	r := e.mail(session)
+	r.mu.Lock()
+	for _, t := range r.tasks {
+		out = append(out, t)
+	}
+	r.mu.Unlock()
 	slices.SortFunc(out, func(a, b *liveTask) int { return a.started.Compare(b.started) })
 	return out
 }
-
-func (t *liveTask) background() bool { return strings.HasPrefix(t.id, "bg-") }
 
 // meta shows a background task among the threads.
 func (t *liveTask) meta(r *mailroom) ThreadMeta {
 	m := ThreadMeta{ID: t.id, Name: "background task", Session: t.session, Agent: t.agent, Status: ThreadStatusRunning,
 		CreatedAt: t.started.UTC(), UpdatedAt: t.started.UTC()}
-	if q := r.question(t.id); q != "" {
+	if q := r.question(t.addr); q != "" {
 		m.Status, m.Question = ThreadStatusInputNeeded, clip(q, 500)
 	}
 	return m
@@ -848,8 +904,8 @@ func (t *liveTask) row(asks bool, waiting int) string {
 
 // taskChild is the task sub-agent id of the turn ti, for its message_parent.
 func (e *Toolnexus) taskChild(ti *turnInfo, id string) childAgent {
-	c := childAgent{from: mailSender{id, "sub-agent " + id}, session: ti.session, mode: ti.h.Mode, host: ti.h.Host}
-	if strings.HasPrefix(id, "bg-") {
+	c := childAgent{from: mailSender{ID: taskAddr(id), Label: "sub-agent " + id}, session: ti.session, mode: ti.h.Mode, host: ti.h.Host}
+	if ti.bgHost != nil {
 		c.host = ti.bgHost
 	} else {
 		c.blocked, c.parent = true, ti.thread
@@ -862,7 +918,7 @@ func (e *Toolnexus) taskChild(ti *turnInfo, id string) childAgent {
 func (e *Toolnexus) taskRound(session, id string) func(context.Context, tn.AfterRoundEvent) (*tn.RoundInjection, error) {
 	return func(ctx context.Context, ev tn.AfterRoundEvent) (*tn.RoundInjection, error) {
 		r := e.mail(session)
-		r.settle(id, true, nil)
-		return roundMail(ctx, r, id, ev, 0), nil
+		r.settle(taskAddr(id), true, nil)
+		return roundMail(ctx, r, taskAddr(id), ev, 0), nil
 	}
 }

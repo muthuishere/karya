@@ -139,14 +139,14 @@ func (e *Toolnexus) taskTool(childTools []tn.Tool) tn.Tool {
 		}
 		run.Ctx = context.WithValue(run.Ctx, childRunKey{}, limited)
 		if ti != nil {
-			e.openTask(ti.session, callID, name, a["prompt"].(string)) // messages can reach it (mailbox.go)
+			e.openTask(ti.session, callID, name, a["prompt"].(string), ti.bgHost != nil) // messages can reach it (mailbox.go)
 		}
 		res, err := bt.Execute(a, &run)
 		if err == nil {
 			res = limited.finish(res)
 		}
 		if ti != nil {
-			res.Output += e.closeTask(ti.session, callID)
+			res.Output = mailText(res.Output) + e.closeTask(ti.session, callID) // the report cannot pose as a message
 		}
 		dur := time.Since(start)
 		var inTok, outTok, toolUses int

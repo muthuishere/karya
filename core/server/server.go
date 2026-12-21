@@ -361,6 +361,7 @@ type queued struct {
 	notes        []string     // said when the turn starts: images that could not be attached
 	images       []string     // the files its sender, a person, named (TurnHooks.Images)
 	cmd          *CommandTurn // a user command's narrowing and model (commands.go)
+	end          func()       // see turn.end
 }
 
 // maxQueue bounds waiting submits per session; past it a submit is refused
@@ -376,6 +377,7 @@ type turn struct {
 	cmd    *CommandTurn              // set when the turn runs a user command
 	notes  []string                  // notices the turn opens with
 	images []string                  // TurnHooks.Images
+	end    func()                    // runs when the turn is over (injectTurn)
 }
 
 func (s *Server) lookup(id string) *session {
@@ -547,6 +549,12 @@ func (s *Server) submit(c *conn, f wire.Frame) {
 // starting now). It returns the turn number, or an error when the queue is
 // full or the server is closing.
 func (s *Server) Inject(id, prompt, mode string) (int64, error) {
+	return s.injectTurn(id, prompt, mode, nil)
+}
+
+// injectTurn is Inject; end (may be nil) runs once the turn is over, also
+// when it never ran: cancelled in the queue, or refused before the engine.
+func (s *Server) injectTurn(id, prompt, mode string, end func()) (int64, error) {
 	ss := s.sessionFor(id)
 	ss.mu.Lock()
 	ss.turnNo++
@@ -556,7 +564,7 @@ func (s *Server) Inject(id, prompt, mode string) (int64, error) {
 			ss.mu.Unlock()
 			return 0, errors.New("session busy: queue full")
 		}
-		ss.queue = append(ss.queue, queued{no: no, prompt: prompt, mode: mode, line: prompt})
+		ss.queue = append(ss.queue, queued{no: no, prompt: prompt, mode: mode, line: prompt, end: end})
 		s.emitLocked(ss, wire.Frame{Kind: wire.KindQueued, Turn: no, Position: len(ss.queue), Text: prompt})
 		ss.mu.Unlock()
 		return no, nil
@@ -566,6 +574,7 @@ func (s *Server) Inject(id, prompt, mode string) (int64, error) {
 		ss.mu.Unlock()
 		return 0, errors.New("server closing")
 	}
+	t.end = end
 	s.emitLocked(ss, wire.Frame{Kind: wire.KindQueued, Turn: no, Position: 0, Text: prompt})
 	ss.mu.Unlock()
 	go s.run(ss, t, prompt, mode)
@@ -649,8 +658,12 @@ func (s *Server) cancel(c *conn, f wire.Frame) {
 	ss.mu.Lock()
 	t := ss.active
 	kept := ss.queue[:0]
+	var ends []func()
 	for _, q := range ss.queue {
 		if f.Turn == 0 || f.Turn == q.no {
+			if q.end != nil {
+				ends = append(ends, q.end)
+			}
 			s.emitLocked(ss, wire.Frame{Kind: wire.KindDone, Turn: q.no, Status: wire.StatusCancelled})
 			continue
 		}
@@ -658,6 +671,9 @@ func (s *Server) cancel(c *conn, f wire.Frame) {
 	}
 	ss.queue = kept
 	ss.mu.Unlock()
+	for _, end := range ends {
+		end()
+	}
 	if t != nil && (f.Turn == 0 || f.Turn == t.no) {
 		t.cancel()
 	}
@@ -749,6 +765,9 @@ func (s *Server) run(ss *session, t *turn, prompt, mode string) {
 	}()
 	status, msg := s.drive(ss, t, prompt, mode)
 	t.cancel()
+	if t.end != nil {
+		t.end()
+	}
 	// done and the hand-off to the next queued submit happen under one lock,
 	// so no submit can slip in between and jump the queue.
 	ss.mu.Lock()
@@ -766,7 +785,7 @@ func (s *Server) run(ss *session, t *turn, prompt, mode string) {
 		ss.queue = ss.queue[1:]
 		next = s.startLocked(ss, q.no)
 		if next != nil {
-			next.cmd, next.notes, next.images = q.cmd, q.notes, q.images
+			next.cmd, next.notes, next.images, next.end = q.cmd, q.notes, q.images, q.end
 			// The queued prompt starts now: say so, or a UI that counted it as
 			// waiting never drops it from its queue.
 			s.emitLocked(ss, wire.Frame{Kind: wire.KindQueued, Turn: next.no, ReplyTo: q.seq, Position: 0, Text: q.line})
@@ -778,6 +797,8 @@ func (s *Server) run(ss *session, t *turn, prompt, mode string) {
 	ss.mu.Unlock()
 	if next != nil {
 		go s.run(ss, next, q.prompt, q.mode)
+	} else if q.end != nil {
+		q.end()
 	}
 }
 

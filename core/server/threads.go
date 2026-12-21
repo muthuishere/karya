@@ -22,6 +22,7 @@ import (
 	tn "github.com/muthuishere/toolnexus/golang"
 
 	"github.com/muthuishere/karya/core/sysprompt"
+	"github.com/muthuishere/karya/core/wire"
 	"github.com/muthuishere/karya/core/worktree"
 )
 
@@ -246,6 +247,7 @@ type sessionThreads struct {
 }
 
 type threadEntry struct {
+	emitMu   sync.Mutex // orders its status events; taken before mu
 	mu       sync.Mutex
 	meta     ThreadMeta
 	cancel   context.CancelFunc
@@ -314,6 +316,9 @@ func (e *Toolnexus) sessionThreadsFor(session string) *sessionThreads {
 							meta.Status = ThreadStatusIdle
 						}
 						meta.Question = ""
+						if meta.Name = cleanName(meta.Name); meta.Name == "" {
+							meta.Name = meta.ID
+						}
 						if st.byID[meta.ID] == nil {
 							st.order = append(st.order, meta.ID)
 							st.byID[meta.ID] = &threadEntry{meta: meta}
@@ -385,6 +390,7 @@ func (e *Toolnexus) findThread(session, ref string) (*threadEntry, error) {
 	if te := st.byID[ref]; te != nil {
 		return te, nil
 	}
+	called := cleanName(ref) // as it is kept
 	var archivedMatch *threadEntry
 	for _, id := range st.order {
 		te := st.byID[id]
@@ -394,7 +400,7 @@ func (e *Toolnexus) findThread(session, ref string) (*threadEntry, error) {
 		te.mu.Lock()
 		name, status := te.meta.Name, te.meta.Status
 		te.mu.Unlock()
-		if name == ref {
+		if name == called {
 			if status != ThreadStatusArchived {
 				return te, nil
 			}
@@ -869,6 +875,7 @@ func formatThreadNotification(tid, tname string, res threadTurnOutcome) string {
 	if status == "" {
 		status = "completed"
 	}
+	res.Output = mailText(res.Output) // a prompt to the main agent: it cannot pose as a message
 	summary := firstLineSummary(res.Output, 140)
 	if res.LimitHit != "" {
 		summary = fmt.Sprintf("stopped at budget limit %s", res.LimitHit)
@@ -886,7 +893,7 @@ func formatThreadNotification(tid, tname string, res threadTurnOutcome) string {
 			body = fmt.Sprintf("incomplete (%s): budget limit reached; partial transcript preserved.", res.LimitHit)
 		}
 	} else if res.Err != nil {
-		body = res.Err.Error()
+		body = mailText(res.Err.Error())
 	}
 	usageLine := fmt.Sprintf("turns=%d tool_calls=%d tokens=%din/%dout duration=%dms",
 		res.Usage.Turns, res.Usage.ToolCalls, res.Usage.InputTokens, res.Usage.OutputTokens, res.Usage.Duration.Milliseconds())
@@ -1021,7 +1028,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		p:       p,
 		depth:   te.meta.Depth,
 		inFork:  style == ThreadStyleFork || (ti != nil && ti.inFork),
-		from:    mailSender{te.meta.ID, fmt.Sprintf("thread %s (%s)", te.meta.ID, te.meta.Name)},
+		from:    mailSender{ID: te.meta.ID, Label: fmt.Sprintf("thread %s (%s)", te.meta.ID, te.meta.Name)},
 		thread:  te,
 	}
 	if ti != nil {
@@ -1169,6 +1176,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 	acp := te.acp
 	te.mu.Unlock()
 	e.saveThreadManifest(session)
+	e.emitThread(te, wire.KindThreadStatus, host)
 
 	started := time.Now()
 	var turnH TurnHooks
@@ -1324,6 +1332,9 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 			te.mu.Unlock()
 		}
 		e.saveThreadManifest(session)
+		if !archived { // archiving has its own event
+			e.emitThread(te, wire.KindThreadStatus, host)
+		}
 		e.fireSubagentStop(context.Background(), session, p, turnH, tid, agentName, u.InputTokens, u.OutputTokens, u.ToolCalls, u.Duration)
 
 		res := threadTurnOutcome{Status: status, LimitHit: hit, VerifyStatus: verifyStatus, VerifyOutput: verifyOut, Output: out, Usage: u}
@@ -1424,6 +1435,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 }
 
 func formatForegroundOutcome(res threadTurnOutcome) (string, error) {
+	res.Output = mailText(res.Output)
 	if res.LimitHit != "" {
 		if res.Output != "" {
 			return fmt.Sprintf("incomplete (%s)\n%s", res.LimitHit, res.Output), nil
@@ -1601,13 +1613,13 @@ func (e *Toolnexus) threadSpawnTool(agentNames []string) tn.Tool {
 			}
 
 			id := newThreadID()
-			if strings.TrimSpace(name) == "" {
+			if name = cleanName(name); name == "" { // it stands in headers the main agent reads
 				name = id
 			}
 			var wtPath, wtBranch, wtRepo, wtBase string
 			var wtHook bool
 			if isolation == ThreadIsolationWorktree {
-				wt, werr := worktree.Create(ctx, e.root, strings.TrimSpace(name))
+				wt, werr := worktree.Create(ctx, e.root, name)
 				if werr != nil {
 					return tn.ToolResult{IsError: true, Output: fmt.Sprintf("worktree isolation failed (no fallback to shared): %v", werr)}, nil
 				}
@@ -1620,7 +1632,7 @@ func (e *Toolnexus) threadSpawnTool(agentNames []string) tn.Tool {
 			}
 			meta := ThreadMeta{
 				ID:           id,
-				Name:         strings.TrimSpace(name),
+				Name:         name,
 				Session:      session,
 				Agent:        ty.Name,
 				Style:        style,
@@ -1746,7 +1758,7 @@ func (e *Toolnexus) sendToThread(ctx context.Context, te *threadEntry, text stri
 		te.mu.Lock()
 		meta, p := te.meta, te.provider
 		mail := e.mail(meta.Session)
-		if from.ID == mailFromUser.ID {
+		if from.Kind == mailKindUser {
 			mail.userSpoke(meta.ID)
 		}
 		if from.ID != meta.ID && mail.answer(meta.ID, from, text) {
@@ -1801,13 +1813,13 @@ func (e *Toolnexus) sendToThread(ctx context.Context, te *threadEntry, text stri
 // sendToTask delivers text to a running task sub-agent.
 func (e *Toolnexus) sendToTask(t *liveTask, ti *turnInfo, text string) tn.ToolResult {
 	from, mail := senderOf(ti), e.mail(t.session)
-	if from.ID == mailFromUser.ID {
-		mail.userSpoke(t.id)
+	if from.Kind == mailKindUser {
+		mail.userSpoke(t.addr)
 	}
-	if mail.answer(t.id, from, text) {
+	if mail.answer(t.addr, from, text) {
 		return sentTo(deliveryAnswered, "Answered the question of sub-agent %s; it goes on.", t.id)
 	}
-	if _, err := mail.post(t.id, from, false, text, t.id); err != nil {
+	if err := mail.postTask(t, from, text); err != nil {
 		return tn.ToolResult{IsError: true, Output: fmt.Sprintf("sub-agent %s: %v", t.id, err)}
 	}
 	return sentTo(deliveryQueued, "Queued for sub-agent %s: it reads it before its next model call. If it finishes first, its report includes the unread message.", t.id)
@@ -1869,7 +1881,7 @@ func (e *Toolnexus) formatThreadList(session string, includeArchived bool) strin
 		rows = append(rows, line)
 	}
 	for _, t := range e.liveTasks(session) {
-		rows = append(rows, t.row(mail.question(t.id) != "", mail.waiting(t.id)))
+		rows = append(rows, t.row(mail.question(t.addr) != "", mail.waiting(t.addr)))
 	}
 	if len(rows) == 0 {
 		return "no threads"

@@ -209,7 +209,6 @@ type Toolnexus struct {
 
 	mailMu    sync.Mutex
 	mailrooms map[string]*mailroom // session -> its agents' mailboxes (mailbox.go)
-	tasksLive sync.Map             // session+id -> *liveTask: running task sub-agents (mailbox.go)
 
 	routing routingState // subagent routing, delegation, and per-agent usage (routing.go)
 }

@@ -132,10 +132,11 @@ func (e *Toolnexus) observerReportTool(obs *armedObserver) tn.Tool {
 				return tn.ToolResult{IsError: true, Output: "observer_report requires a non-empty message"}, nil
 			}
 			sev, _ := args["severity"].(string)
-			if sev == "" {
+			if sev != "info" && sev != "error" {
 				sev = "warn"
 			}
-			note := fmt.Sprintf("[observer %s (%s) watching %s (%s)]\n%s", obs.name, sev, obs.observedName, obs.observedID, msg)
+			// Names and text come from models: none may read as a header.
+			note := fmt.Sprintf("[observer %s (%s) watching %s (%s)]\n%s", cleanName(obs.name), sev, cleanName(obs.observedName), obs.observedID, mailText(msg))
 			switch obs.target {
 			case ObserverTargetObserved:
 				te := obs.targetEntry
@@ -148,7 +149,7 @@ func (e *Toolnexus) observerReportTool(obs *armedObserver) tn.Tool {
 				if !st.busy() {
 					return tn.ToolResult{IsError: true, Output: fmt.Sprintf("observed target %s is no longer running (status=%s)", obs.observedID, st)}, nil
 				}
-				from := mailSender{"observer", "observer " + obs.name}
+				from := mailSender{ID: "observer", Label: "observer " + cleanName(obs.name)}
 				if _, err := e.mail(obs.session).post(te.id(), from, false, note, ""); err != nil {
 					return tn.ToolResult{IsError: true, Output: err.Error()}, nil
 				}

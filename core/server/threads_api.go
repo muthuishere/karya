@@ -81,6 +81,21 @@ func (e *Toolnexus) emitThreadLifecycle(session, threadID string, kind wire.Kind
 	}
 }
 
+// emitThread tells watchers a thread's status as it is now, on host's server
+// when it has one. One at a time per thread, so the newest status is last.
+func (e *Toolnexus) emitThread(te *threadEntry, kind wire.Kind, host *Host) {
+	te.emitMu.Lock()
+	defer te.emitMu.Unlock()
+	te.mu.Lock()
+	m := te.meta
+	te.mu.Unlock()
+	if host != nil && host.S != nil {
+		host.S.EmitThreadLifecycle(m.Session, m.ID, kind, string(m.Status), m.Name)
+		return
+	}
+	e.emitThreadLifecycle(m.Session, m.ID, kind, string(m.Status), m.Name)
+}
+
 // BindThreadEvents wires thread lifecycle frames onto srv's event stream.
 func (e *Toolnexus) BindThreadEvents(srv *Server) {
 	if e == nil || srv == nil {
@@ -150,7 +165,7 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 		includeArchived := boolArgDefault(args, "include_archived", true)
 		list := e.listThreadMetas(session, includeArchived)
 		for _, t := range e.liveTasks(session) {
-			if t.background() { // a foreground one is on screen under its task call
+			if t.background { // a foreground one is on screen under its task call
 				list = append(list, t.meta(e.mail(session)))
 			}
 		}
@@ -165,7 +180,7 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 		te, ferr := e.findThread(session, ref)
 		if t := e.task(session, ref); ferr != nil && t != nil {
 			m := t.meta(e.mail(session))
-			return ThreadOpResponse{OK: true, Output: t.row(m.Question != "", e.mail(session).waiting(t.id)) + "\nIts report arrives in the session when it finishes.", Thread: &m}
+			return ThreadOpResponse{OK: true, Output: t.row(m.Question != "", e.mail(session).waiting(t.addr)) + "\nIts report arrives in the session when it finishes.", Thread: &m}
 		}
 		tool = e.threadReadTool()
 		res, err := tool.Execute(args, tc)
@@ -211,7 +226,9 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 		if metas := e.listThreadMetas(session, true); len(metas) > 0 {
 			m := metas[len(metas)-1]
 			meta = &m
-			e.emitThreadLifecycle(session, m.ID, wire.KindThreadCreated, string(m.Status), m.Name)
+			if te, err := e.findThread(session, m.ID); err == nil {
+				e.emitThread(te, wire.KindThreadCreated, nil)
+			}
 		}
 	case "send", "thread_send", "interrupt", "thread_interrupt", "archive", "thread_archive":
 		ref, _ := args["thread"].(string)
@@ -224,7 +241,7 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 			if op == "archive" || op == "thread_archive" {
 				kind = wire.KindThreadArchived
 			}
-			e.emitThreadLifecycle(session, m.ID, kind, string(m.Status), m.Name)
+			e.emitThread(te, kind, nil)
 		}
 	}
 	return ThreadOpResponse{OK: true, Output: res.Output, Thread: meta, Delivery: delivery}
