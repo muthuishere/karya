@@ -45,7 +45,6 @@ type ObserverDigest struct {
 type observerArmSpec struct {
 	Session         string
 	ObservedID      string
-	ObservedName    string
 	ObserverNames   []string
 	ObserverMessage string
 	Target          string // ObserverTargetObserved | ObserverTargetCoordinator
@@ -62,7 +61,6 @@ type armedObserver struct {
 	name            string
 	session         string
 	observedID      string
-	observedName    string
 	observerMessage string
 	target          string
 	targetEntry     *threadEntry
@@ -135,8 +133,8 @@ func (e *Toolnexus) observerReportTool(obs *armedObserver) tn.Tool {
 			if sev != "info" && sev != "error" {
 				sev = "warn"
 			}
-			// Names and text come from models: none may read as a header.
-			note := fmt.Sprintf("[observer %s (%s) watching %s (%s)]\n%s", cleanName(obs.name), sev, cleanName(obs.observedName), obs.observedID, mailText(msg))
+			// The text comes from a model: it may not read as a header.
+			note := fmt.Sprintf("[observer %s (%s) watching thread %s]\n%s", cleanName(obs.name), sev, obs.observedID, mailText(msg))
 			switch obs.target {
 			case ObserverTargetObserved:
 				te := obs.targetEntry
@@ -149,8 +147,7 @@ func (e *Toolnexus) observerReportTool(obs *armedObserver) tn.Tool {
 				if !st.busy() {
 					return tn.ToolResult{IsError: true, Output: fmt.Sprintf("observed target %s is no longer running (status=%s)", obs.observedID, st)}, nil
 				}
-				from := mailSender{ID: "observer", Label: "observer " + cleanName(obs.name)}
-				if _, err := e.mail(obs.session).post(te.id(), from, false, note, ""); err != nil {
+				if _, err := e.mail(obs.session).post(te.id(), mailObserver, false, note, ""); err != nil {
 					return tn.ToolResult{IsError: true, Output: err.Error()}, nil
 				}
 				return tn.ToolResult{Output: "reported to observed thread"}, nil
@@ -277,7 +274,6 @@ func (e *Toolnexus) armObservers(parentCtx context.Context, spec observerArmSpec
 			name:            name,
 			session:         spec.Session,
 			observedID:      spec.ObservedID,
-			observedName:    spec.ObservedName,
 			observerMessage: spec.ObserverMessage,
 			target:          spec.Target,
 			targetEntry:     spec.TargetEntry,

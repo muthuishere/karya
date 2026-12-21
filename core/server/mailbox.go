@@ -66,14 +66,15 @@ const (
 
 // mailSender is who a message is from. The zero value is the main agent.
 type mailSender struct {
-	Kind      mailKind
-	ID, Label string
+	Kind mailKind
+	ID   string
 }
 
 var (
-	mailFromUser    = mailSender{mailKindUser, "user", "the user"}
-	mailFromCLI     = mailSender{mailKindCLI, "cli", "the command line (karya thread send)"}
-	mailFromOutside = mailSender{mailKindOutside, "outside", "a program outside this session"}
+	mailFromUser    = mailSender{mailKindUser, "user"}
+	mailFromCLI     = mailSender{mailKindCLI, "cli"}
+	mailFromOutside = mailSender{mailKindOutside, "outside"}
+	mailObserver    = mailSender{ID: "observer"}
 )
 
 // taskAddr is the mailbox address of a task sub-agent. Its id is the
@@ -82,12 +83,9 @@ var (
 func taskAddr(id string) string { return "task/" + strings.TrimSpace(id) }
 
 // cleanLabel makes s fit for a header: one short line with no control
-// character and no bracket but those in keep.
-func cleanLabel(s, keep string) string {
+// character and no bracket.
+func cleanLabel(s string) string {
 	s = strings.Map(func(r rune) rune {
-		if strings.ContainsRune(keep, r) {
-			return r
-		}
 		if !unicode.IsPrint(r) || r == '<' || r == '>' || unicode.In(r, unicode.Ps, unicode.Pe) {
 			return ' '
 		}
@@ -97,7 +95,7 @@ func cleanLabel(s, keep string) string {
 }
 
 // cleanName is the name a model gives a thread, as it is kept and shown.
-func cleanName(s string) string { return clip(cleanLabel(s, ""), 40) }
+func cleanName(s string) string { return clip(cleanLabel(s), 40) }
 
 func (s mailSender) id() string {
 	if s.ID == "" {
@@ -106,11 +104,28 @@ func (s mailSender) id() string {
 	return s.ID
 }
 
+// label is the sender in a message's header: its kind and id. A thread's
+// name is left out, since a model chose it; thread_spawn and thread_list say
+// which id has which name.
 func (s mailSender) label() string {
+	switch s.Kind {
+	case mailKindUser:
+		return "the user"
+	case mailKindCLI:
+		return "the command line (karya thread send)"
+	case mailKindOutside:
+		return "a program outside this session"
+	}
 	if s.ID == "" {
 		return "the main agent"
 	}
-	return cleanLabel(s.Label, "()")
+	if s == mailObserver {
+		return "an observer"
+	}
+	if id, ok := strings.CutPrefix(s.ID, "task/"); ok {
+		return "sub-agent " + cleanLabel(id)
+	}
+	return "thread " + cleanLabel(s.ID)
 }
 
 // agent reports whether s is one of this session's agents.
@@ -142,7 +157,6 @@ type mailMsg struct {
 	To       string    `json:"to"`
 	Kind     mailKind  `json:"kind,omitempty"` // what From is
 	From     string    `json:"from"`
-	Label    string    `json:"label"`
 	Question bool      `json:"question,omitempty"`
 	Text     string    `json:"text"`
 	Created  time.Time `json:"created"`
@@ -164,7 +178,7 @@ func mailText(s string) string {
 }
 
 func (m *mailMsg) render() string {
-	s := mailSender{m.Kind, m.From, m.Label}
+	s := mailSender{m.Kind, m.From}
 	if m.From == mailMain {
 		s = mailSender{}
 	}
@@ -348,7 +362,7 @@ func (r *mailroom) postLocked(to string, from mailSender, question bool, text, a
 			return nil, err
 		}
 	}
-	m := &mailMsg{ID: "m-" + newThreadID()[len("thr-"):], To: to, Kind: from.Kind, From: from.id(), Label: from.label(), Question: question, Text: text, Created: time.Now().UTC()}
+	m := &mailMsg{ID: "m-" + newThreadID()[len("thr-"):], To: to, Kind: from.Kind, From: from.id(), Question: question, Text: text, Created: time.Now().UTC()}
 	r.msgs = append(r.msgs, m)
 	if err := r.saveLocked(); err != nil {
 		r.msgs = r.msgs[:len(r.msgs)-1]
@@ -886,7 +900,7 @@ func (e *Toolnexus) liveTasks(session string) (out []*liveTask) {
 }
 
 // shown is its id as text for a model: an id comes from the provider.
-func (t *liveTask) shown() string { return cleanLabel(t.id, "") }
+func (t *liveTask) shown() string { return cleanLabel(t.id) }
 
 // meta shows a background task among the threads.
 func (t *liveTask) meta(r *mailroom) ThreadMeta {
@@ -912,7 +926,7 @@ func (t *liveTask) row(asks bool, waiting int) string {
 
 // taskChild is the task sub-agent id of the turn ti, for its message_parent.
 func (e *Toolnexus) taskChild(ti *turnInfo, id string) childAgent {
-	c := childAgent{from: mailSender{ID: taskAddr(id), Label: "sub-agent " + id}, session: ti.session, mode: ti.h.Mode, host: ti.h.Host}
+	c := childAgent{from: mailSender{ID: taskAddr(id)}, session: ti.session, mode: ti.h.Mode, host: ti.h.Host}
 	if ti.bgHost != nil {
 		c.host = ti.bgHost
 	} else {

@@ -1028,7 +1028,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		p:       p,
 		depth:   te.meta.Depth,
 		inFork:  style == ThreadStyleFork || (ti != nil && ti.inFork),
-		from:    mailSender{ID: te.meta.ID, Label: fmt.Sprintf("thread %s (%s)", te.meta.ID, te.meta.Name)},
+		from:    mailSender{ID: te.meta.ID},
 		thread:  te,
 	}
 	if ti != nil {
@@ -1077,7 +1077,6 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		obs, _ = e.armObservers(initCtx, observerArmSpec{
 			Session:         session,
 			ObservedID:      te.meta.ID,
-			ObservedName:    te.meta.Name,
 			ObserverNames:   ty.Observers,
 			ObserverMessage: ty.ObserverMessage,
 			Target:          ObserverTargetCoordinator,

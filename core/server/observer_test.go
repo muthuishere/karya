@@ -114,7 +114,6 @@ func TestObserverDigestNonceCappedReadOnlyAndSilence(t *testing.T) {
 	obs, err := e.armObservers(context.Background(), observerArmSpec{
 		Session:         "s1",
 		ObservedID:      "thr-obs",
-		ObservedName:    "worker",
 		ObserverNames:   []string{"watcher"},
 		ObserverMessage: "check for secret leaks",
 		Target:          ObserverTargetCoordinator,
@@ -207,7 +206,6 @@ func TestObserverReportReachesObservedAndCoordinatorAndRefusesWhenClosed(t *test
 	obsCoord, err := e.armObservers(context.Background(), observerArmSpec{
 		Session:       "s-coord",
 		ObservedID:    "thr-1",
-		ObservedName:  "w1",
 		ObserverNames: []string{"watcher"},
 		Target:        ObserverTargetCoordinator,
 		Provider:      e.provider,
@@ -236,7 +234,6 @@ func TestObserverReportReachesObservedAndCoordinatorAndRefusesWhenClosed(t *test
 	obsWorker, err := e.armObservers(context.Background(), observerArmSpec{
 		Session:       "s-obs",
 		ObservedID:    "thr-2",
-		ObservedName:  "w2",
 		ObserverNames: []string{"watcher"},
 		Target:        ObserverTargetObserved,
 		TargetEntry:   te,
