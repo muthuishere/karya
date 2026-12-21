@@ -190,9 +190,12 @@ type Toolnexus struct {
 
 	hk      *hooks.Dispatcher // the user's lifecycle hooks (hookfire.go); nil = none
 	hst     hookState
-	lastCtx sync.Map       // session -> int: the newest request's context, as reported (callusage.go)
-	turnUse sync.Map       // session -> *turnUsage: this turn's per-call usage, summed (callusage.go)
-	ctel    cacheTelemetry // per-session cache plans and effectiveness (cacheplan.go, cachetel.go)
+	lastCtx sync.Map // session -> int: the newest request's context, as reported (callusage.go)
+	turnUse sync.Map // session -> *turnUsage: this turn's per-call usage, summed (callusage.go)
+	// session -> int: automatic compaction waits until the context is this
+	// large, after an attempt that came to nothing (compact.go)
+	compactFrom sync.Map
+	ctel        cacheTelemetry // per-session cache plans and effectiveness (cacheplan.go, cachetel.go)
 
 	cm      codeModeState  // per-session Code Mode state (codemode.go)
 	hr      harnessState   // per-session ToolNexus harness selection (harness.go)

@@ -28,7 +28,7 @@ Write Markdown with exactly these sections:
 ## State — what is verified working, what is built but unverified, what is broken; anything uncommitted.
 ## Next — the ordered list of what to do next, concrete enough to start on immediately.
 ## Gotchas — traps hit and how they were resolved (wrong commands, env quirks, tools that refuse things), decisions made and why.
-Keep exact paths, identifiers, versions and numbers. Do not invent anything. Output only the note.`
+Keep exact paths, identifiers, versions and numbers. Do not invent anything. Stay under 1500 words: shorten Done first, never Next. Output only the note.`
 
 // hasMeaningfulWork reports whether hist did enough work to justify writing or
 // replacing the folder's handover note: at least one tool call, or at least two

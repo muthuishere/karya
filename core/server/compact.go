@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"strings"
 	"sync"
@@ -31,7 +32,7 @@ const (
 
 // summarizerPrompt is Karya's own instruction for the summary call.
 const summarizerPrompt = `You condense an agent's working history so the work can continue in a fresh context.
-Write a dense summary that keeps: the user's goals and constraints, decisions made and why, files and commands touched with their outcome, errors seen and how they were resolved, and what remains to do next. Keep exact paths, identifiers and numbers. Do not invent anything. Output only the summary.`
+Write a dense summary that keeps: the user's goals and constraints, decisions made and why, files and commands touched with their outcome, errors seen and how they were resolved, and what remains to do next. Keep exact paths, identifiers and numbers. Do not invent anything. Stay under 1500 words: when there is more, drop the oldest detail first, never what remains to do. Output only the summary.`
 
 // anchor is the last provider-reported context size for a session: the
 // prompt+completion tokens of the call that saw the first n messages.
@@ -98,9 +99,10 @@ func (e *Toolnexus) compactHooks(ctx context.Context, session string, p Provider
 	}
 	var sent int // messages in the call about to be made
 	var pending *Compaction
+	count := func(msgs []any) int { return countTokens(e.anchors.get(session), msgs) }
 	compact := agents.Compactor(agents.CompactorOptions{
 		MaxTokens:   at,
-		CountTokens: func(msgs []any) int { return countTokens(e.anchors.get(session), msgs) },
+		CountTokens: count,
 		Summarize:   func(older []any) (string, error) { return e.summarizeHooked(ctx, session, p, older) },
 		OnCompact: func(_ context.Context, ci agents.CompactInfo) {
 			pending = &Compaction{TokensBefore: ci.TokensBefore, TokensAfter: ci.TokensAfter, Summary: ci.Summary}
@@ -117,13 +119,17 @@ func (e *Toolnexus) compactHooks(ctx context.Context, session string, p Provider
 				ev.Messages, clipped = msgs, true
 				e.anchors.set(session, anchor{}) // it described the unclipped prefix
 			}
-			ov, err := compact(ctx, ev)
-			if err != nil {
-				if ctx.Err() != nil {
-					return nil, err // cancelled: let the turn end
+			var ov *tn.LLMOverride
+			if tokens := count(ev.Messages); e.compactDue(session, tokens, at) {
+				var err error
+				if ov, err = compact(ctx, ev); err != nil {
+					if ctx.Err() != nil {
+						return nil, err // cancelled: let the turn end
+					}
+					log.Printf("karyad: session %s: compaction failed, keeping full context: %v", session, err)
+					e.compactLater(session, tokens, p)
+					ov = nil
 				}
-				log.Printf("karyad: compaction failed, keeping full context: %v", err)
-				ov = nil
 			}
 			if ov != nil && pending != nil {
 				switch {
@@ -170,6 +176,26 @@ func (e *Toolnexus) compactHooks(ctx context.Context, session string, p Provider
 			return nil
 		},
 	}
+}
+
+// compactDue reports whether a context of tokens is worth a compaction: over
+// the limit at, and grown past the point an attempt that came to nothing set
+// (compactLater). A context back under the limit clears that point.
+func (e *Toolnexus) compactDue(session string, tokens, at int) bool {
+	if tokens <= at {
+		e.compactFrom.Delete(session)
+		return false
+	}
+	from, ok := e.compactFrom.Load(session)
+	return !ok || tokens >= from.(int)
+}
+
+// compactLater puts the next automatic compaction off until the context has
+// grown by another twentieth of the window. Every attempt pays for a summary
+// call, and one made again on the same context ends the same way. A context
+// that reaches the window meanwhile is compacted by compactOverflow.
+func (e *Toolnexus) compactLater(session string, tokens int, p Provider) {
+	e.compactFrom.Store(session, tokens+max(p.planWindow()/20, 1))
 }
 
 // compactOverflow runs when the provider rejects a call as too long for its
@@ -230,27 +256,59 @@ func (e *Toolnexus) summarize(ctx context.Context, p Provider, older []any) (str
 }
 
 // summarizeWith is summarize with its own instruction (compaction, handover).
+// It asks for as much output as a turn on p does, and fails when the summary
+// is cut off there or empty: the end of a summary is what remains to be done,
+// and a history replaced by half of one cannot be got back by the model.
 func (e *Toolnexus) summarizeWith(ctx context.Context, p Provider, system string, older []any) (string, error) {
 	b, err := json.Marshal(older)
 	if err != nil {
 		return "", err
 	}
+	params := p
+	params.Thinking = "" // it would take its tokens from the summary's
+	cut := false
 	c := tn.CreateClient(tn.ClientOptions{
-		BaseURL:      p.BaseURL,
-		Style:        p.Style,
-		Model:        p.Model,
-		APIKeyEnv:    p.KeyEnv,
-		APIKey:       p.apiKey(),
-		Headers:      p.Headers,
-		SystemPrompt: system,
-		MaxTurns:     1,
-		HTTPClient:   e.oneShotClient(ctx, p, roleSummary), // metered, not marked (cachetel.go)
+		BaseURL:       p.BaseURL,
+		Style:         p.Style,
+		Model:         p.Model,
+		APIKeyEnv:     p.KeyEnv,
+		APIKey:        p.apiKey(),
+		Headers:       p.Headers,
+		SystemPrompt:  system,
+		MaxTurns:      1,
+		BodyTransform: modelParams(params, nil),
+		HTTPClient:    e.oneShotClient(ctx, p, roleSummary), // metered, not marked (cachetel.go)
+		Hooks: &tn.Hooks{AfterLLM: func(_ context.Context, ev tn.AfterLLMEvent) error {
+			cut = cutOff(ev.Response)
+			return nil
+		}},
 	})
 	res, err := c.Run(ctx, "Summarize this history:\n"+string(b), nil)
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(res.Text), nil
+	text := strings.TrimSpace(res.Text)
+	switch {
+	case cut:
+		return "", errors.New("the summary was cut off at the model's output limit, so it was not used (a larger maxOutput for this model allows a longer one)")
+	case text == "":
+		return "", errors.New("the model returned an empty summary, so it was not used")
+	}
+	return text, nil
+}
+
+// cutOff reports whether a raw model response (OpenAI chat or Anthropic
+// messages shape) stopped at an output or context limit instead of ending.
+func cutOff(r map[string]any) bool {
+	if s, _ := r["stop_reason"].(string); s == "max_tokens" || s == "model_context_window_exceeded" {
+		return true
+	}
+	cs, _ := r["choices"].([]any)
+	if len(cs) == 0 {
+		return false
+	}
+	c, _ := cs[0].(map[string]any)
+	return c["finish_reason"] == "length"
 }
 
 // systemToUser rewrites role "system" messages in the call about to be made as
