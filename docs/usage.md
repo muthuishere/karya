@@ -127,6 +127,8 @@ When an image is not sent, a note says so and why: you did not name it, the ment
 
 Up and down move the cursor through a prompt that wraps over several rows; from the first row up recalls older prompts, and down from the newest one brings back what you were typing.
 
+The cursor is your terminal's own, with the shape, colour and blinking you set there. It is where typing goes: in the input box, or in the search line of an open picker. It is hidden where keys choose or scroll instead: on a permission prompt's options until you type an answer, and in a sub-agent's view.
+
 ## Compact: shrink the context now
 
 Karya compacts by itself when the context is nearly full. It keeps the newest work as it is, up to half of the context, and summarizes the rest. In one long turn that means your prompt, a summary of the steps so far and the newest steps. It only does so when that frees at least a tenth of the context, and otherwise tries again when the context has grown by another twentieth of the window.

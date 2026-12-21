@@ -106,10 +106,10 @@ func (m *Model) preUpdate(msg tea.Msg) (tea.Msg, tea.Cmd, bool) {
 		}
 		return nil, nil, true
 	case editorDone:
-		return nil, m.editorFinished(v), true
+		return nil, tea.Batch(m.editorFinished(v), resetCursorShape), true
 	case keysEdited:
 		m.reloadKeys()
-		return nil, nil, true
+		return nil, resetCursorShape, true
 	case InMsg:
 		in, drop := m.uxIn(v.In)
 		if drop {

@@ -37,6 +37,9 @@ type picker struct {
 	tabs   []string
 	sets   [][]pickItem
 	tab    int
+
+	search    string // the search line as last drawn, up to the cursor
+	searchRow int    // its row in the box
 }
 
 func (p *picker) setTab(i int) {
@@ -162,7 +165,12 @@ func (p *picker) view(w int) []string {
 	inner := w - 4
 	sel := lipgloss.NewStyle().Foreground(lipgloss.Color("0")).Background(accent).Bold(true)
 	head := lipgloss.NewStyle().Bold(true).Render(p.title) + dim.Render(fmt.Sprintf("  %d", len(vis)))
-	search := lipgloss.NewStyle().Foreground(accent).Render("› ") + p.filter
+	shown := p.filter
+	if over := ansi.StringWidth(shown) - (inner - 3); over > 0 { // keep its end, and a cell for the cursor
+		shown = ansi.TruncateLeft(shown, over+1, "…")
+	}
+	p.search = "› " + shown
+	search := lipgloss.NewStyle().Foreground(accent).Render("› ") + shown
 	if p.filter == "" {
 		search += dim.Render("type to search")
 	}
@@ -182,7 +190,9 @@ func (p *picker) view(w int) []string {
 		body = append(body, "")
 		body = append(body, p.header(inner)...)
 	}
-	body = append(body, "", search, "")
+	body = append(body, "")
+	p.searchRow = lipgloss.Height(boxStyle.Width(w).Render(strings.Join(body, "\n"))) - 1 // a long title or header may wrap
+	body = append(body, search, "")
 	switch {
 	case p.loading:
 		body = append(body, dim.Render("  loading…"))

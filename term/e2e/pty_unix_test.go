@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // ptyProc is a program under a pseudo-terminal of 40 rows and 120 columns.
@@ -19,6 +20,7 @@ type ptyProc struct {
 	// hangup closes the terminal under the program, as closing its window does.
 	hangup func()
 	resize func(cols, rows int) // nil where the harness cannot
+	term   *termScreen          // what it shows
 }
 
 // startPTY runs argv under script(1), which keeps the terminal open.
@@ -34,10 +36,13 @@ func startPTY(t *testing.T, dir string, env []string, argv ...string) *ptyProc {
 	}
 	cmd.Dir, cmd.Env = dir, env
 	stdin, _ := cmd.StdinPipe() // held open: the terminal never sees EOF
+	term := newTermScreen(t, 120, 40)
+	cmd.Stdout = term
+	cmd.WaitDelay = 2 * time.Second // a process left behind may hold the output open
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	p := &ptyProc{done: make(chan struct{}), keys: stdin}
+	p := &ptyProc{done: make(chan struct{}), keys: stdin, term: term}
 	go func() { cmd.Wait(); close(p.done) }()
 	p.kill = func() {
 		stdin.Close()

@@ -136,6 +136,9 @@ type Model struct {
 	ctlWatches    []*CtlWatch   // ctl wait requests still waiting
 	ctlIdentity   [2]string     // the session id and name OnIdentity last heard
 	mcpUntrusted  string        // the server's note on project MCP servers held back until /mcp trust (ctl status)
+	pickTop       int           // the picker's first screen row, as last drawn (cursor.go)
+	compTop       int           // the input panel's first screen row, as last drawn
+	widths        ansi.Method   // how Bubble Tea counts cells on this terminal
 }
 
 const maxComposerLines = 8
@@ -168,6 +171,7 @@ func New(cfg Config) *Model {
 	ta.KeyMap.InsertNewline = key.NewBinding(key.WithKeys("shift+enter", "alt+enter", "ctrl+j"))
 	ta.SetStyles(composerStyles())
 	ta.SetHeight(1)
+	ta.SetVirtualCursor(false) // the terminal's own cursor instead (cursor.go)
 	ta.Focus()
 	initMode := "default"
 	if cfg.Bypass {
@@ -257,6 +261,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if g, ok := msg.(globalListMsg); ok { // /resume-global's crossmem list (resumeglobal.go)
 		m.gotGlobalRows(g)
 		return m, nil
+	}
+	if r, ok := msg.(tea.ModeReportMsg); ok {
+		m.gotMode(r)
 	}
 	msg, uxCmd, handled := m.preUpdate(msg)
 	if handled {
@@ -382,7 +389,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.tr.addErr("connect: " + msg.err.Error())
 		}
 		m.cfg.Send(wire.Query{Name: "reload"}) // the server picks up the new key
-		return m, nil
+		return m, resetCursorShape
 	}
 	if pm, ok := msg.(tea.PasteMsg); ok {
 		c := normalizePaste(pm.Content)
@@ -1037,7 +1044,7 @@ func (m *Model) composer() string {
 		return bar + s + bg.Render(strings.Repeat(" ", max(0, m.w-3-ansi.StringWidth(s))))
 	}
 	out := []string{row("")} // padding above the input
-	for _, l := range strings.Split(m.comp.View(), "\n") {
+	for _, l := range strings.Split(m.inputView(), "\n") {
 		out = append(out, row(l))
 	}
 	out = append(out, row(""), row(m.infoLine()), row("")) // and below the info line
@@ -1503,6 +1510,7 @@ func (m *Model) ViewString() string {
 		b.WriteByte('\n')
 		b.WriteString(m.busyLine())
 	}
+	m.pickTop = strings.Count(b.String(), "\n") + 1
 	if m.pick != nil {
 		for _, l := range m.pick.view(m.w) {
 			b.WriteByte('\n')
@@ -1511,6 +1519,7 @@ func (m *Model) ViewString() string {
 	}
 	b.WriteByte('\n')
 	b.WriteString("\n") // air between the conversation and the input panel
+	m.compTop = strings.Count(b.String(), "\n")
 	b.WriteString(m.composer())
 	m.stripTop = -1
 	if rows := m.agentRows(); len(rows) > 0 {
@@ -1526,6 +1535,8 @@ func (m *Model) ViewString() string {
 	// the input is down there. Lose the top of the conversation instead.
 	if cut := len(body) - max(1, m.h-1); cut > 0 {
 		body = body[cut:]
+		m.pickTop -= cut
+		m.compTop -= cut
 		for _, p := range []*int{&m.sugTop, &m.stripTop} {
 			if *p >= 0 {
 				*p = max(-1, *p-cut)
@@ -1571,6 +1582,7 @@ func (m *Model) View() tea.View {
 	v.WindowTitle = m.title()
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	v.Cursor = m.cursor()
 	return v
 }
 
