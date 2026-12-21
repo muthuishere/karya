@@ -24,17 +24,19 @@ type uiThread struct {
 	ObserverCount int       `json:"observer_count,omitempty"`
 	LastReply     string    `json:"last_reply,omitempty"`
 	LastError     string    `json:"last_error,omitempty"`
+	Question      string    `json:"question,omitempty"` // what it asks while input_needed
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 type uiThreadOpResp struct {
-	OK      bool             `json:"ok"`
-	Output  string           `json:"output,omitempty"`
-	Error   string           `json:"error,omitempty"`
-	Thread  *uiThread        `json:"thread,omitempty"`
-	Threads []uiThread       `json:"threads,omitempty"`
-	Entries []map[string]any `json:"entries,omitempty"`
+	OK       bool             `json:"ok"`
+	Output   string           `json:"output,omitempty"`
+	Error    string           `json:"error,omitempty"`
+	Thread   *uiThread        `json:"thread,omitempty"`
+	Threads  []uiThread       `json:"threads,omitempty"`
+	Entries  []map[string]any `json:"entries,omitempty"`
+	Delivery string           `json:"delivery,omitempty"` // set on a send's answer: queued, delivered or answered
 }
 
 func (t uiThread) elapsed() time.Duration {
@@ -42,7 +44,7 @@ func (t uiThread) elapsed() time.Duration {
 		return 0
 	}
 	end := t.UpdatedAt
-	if t.Status == "running" || t.Status == "waiting_approval" || end.IsZero() {
+	if t.Status == "running" || t.Status == "waiting_approval" || t.Status == "input_needed" || end.IsZero() {
 		end = time.Now()
 	}
 	if d := end.Sub(t.CreatedAt); d > 0 {
@@ -94,6 +96,9 @@ func (m *Model) handleThreadEvent(ev wire.ThreadEvent) {
 				m.focusThread = &cp
 			}
 			found = true
+			if ev.Status == "input_needed" { // the event has no question: get it
+				m.askThreads()
+			}
 			break
 		}
 	}
@@ -122,12 +127,19 @@ func (m *Model) handleThreadOpResult(out string) {
 	if json.Unmarshal([]byte(out), &resp) != nil {
 		return
 	}
+	if resp.Delivery != "" { // the answer to a send: say what became of the message
+		m.tellPending = max(0, m.tellPending-1)
+		m.tellTr().addNote(firstLine(resp.Output))
+	}
 	if resp.Threads != nil {
 		m.threads = resp.Threads
 		if m.focusThread != nil {
 			for i := range m.threads {
 				if m.threads[i].ID == m.focusThread.ID {
 					cp := m.threads[i]
+					if cp.Question != m.focusThread.Question {
+						m.showQuestion(cp)
+					}
 					m.focusThread = &cp
 					break
 				}
@@ -151,6 +163,7 @@ func (m *Model) handleThreadOpResult(out string) {
 			m.focusThread = &cp
 			if len(resp.Entries) > 0 {
 				m.rebuildFocusThreadTranscript(resp.Entries)
+				m.showQuestion(cp)
 			}
 		}
 	}
@@ -169,6 +182,7 @@ func (m *Model) openThread(t uiThread) {
 	if cp.LastError != "" {
 		m.focusThreadTr.addErr(cp.LastError)
 	}
+	m.showQuestion(cp)
 	m.threadQuiet++
 	arg, _ := json.Marshal(map[string]any{"op": "read", "args": map[string]any{"thread": cp.ID, "tail": 40}})
 	m.cfg.Send(wire.Query{Name: "thread_op", Arg: string(arg)})
@@ -226,14 +240,36 @@ func (m *Model) sendToFocusedThread(text string) {
 	if m.focusThreadTr != nil {
 		m.focusThreadTr.addUser(text)
 	}
-	m.threadQuiet++
+	m.tell(m.focusThread.ID, text)
+	m.comp.Reset()
+}
+
+// tell sends the user's message to a thread or a running sub-agent. One that
+// works reads it before its next model call; nothing is interrupted.
+func (m *Model) tell(agent, text string) {
+	m.tellPending++
 	arg, _ := json.Marshal(map[string]any{
 		"op":    "send",
+		"from":  "user",
 		"typed": true,
-		"args":  map[string]any{"thread": m.focusThread.ID, "prompt": text, "background": true},
+		"args":  map[string]any{"thread": agent, "prompt": text, "background": true},
 	})
 	m.cfg.Send(wire.Query{Name: "thread_op", Arg: string(arg)})
-	m.comp.Reset()
+}
+
+// tellTr is where the outcome of a send is shown.
+func (m *Model) tellTr() *transcript {
+	if m.focusThread != nil && m.focusThreadTr != nil {
+		return m.focusThreadTr
+	}
+	return m.tr
+}
+
+// showQuestion shows what the thread waits for; the next message answers it.
+func (m *Model) showQuestion(t uiThread) {
+	if t.Question != "" && m.focusThreadTr != nil {
+		m.focusThreadTr.addNote("asks: " + t.Question + "  (your next message is the answer)")
+	}
 }
 
 func (m *Model) threadFocusHeader() string {

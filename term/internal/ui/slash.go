@@ -88,6 +88,15 @@ var baseCommands = []command{
 		m.openSubPicker()
 		return nil
 	}},
+	{name: "tell", args: "<agent> <message>", desc: "message a thread or a running sub-agent; it reads it before its next model call (ids: ctrl+a)", run: func(m *Model, arg string) tea.Cmd {
+		agent, text, _ := strings.Cut(arg, " ")
+		if text = strings.TrimSpace(text); text == "" {
+			m.tr.addNote("usage: /tell <agent> <message>  (thread id or name, or a sub-agent's id; ctrl+a lists them, m writes to the open one)")
+			return nil
+		}
+		m.tell(agent, text)
+		return nil
+	}},
 	{name: "provider", args: "[id]", desc: "switch provider (its default model); not set up yet: add its key", run: func(m *Model, arg string) tea.Cmd { m.switchProvider(arg); return nil }},
 	{name: "model", args: "[model]", desc: "switch model within this provider", run: func(m *Model, arg string) tea.Cmd { m.switchModel(arg); return nil }},
 	{name: "models", args: "[search]", desc: "search every provider's models and switch", run: func(m *Model, arg string) tea.Cmd { m.searchModels(arg); return nil }},

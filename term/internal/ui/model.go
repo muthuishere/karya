@@ -121,6 +121,7 @@ type Model struct {
 	focusThread   *uiThread   // focused persistent thread (nil = coordinator)
 	focusThreadTr *transcript // rendered transcript for the focused persistent thread
 	threadQuiet   int         // quiet thread_op queries in flight
+	tellPending   int         // messages to agents whose outcome has not come back
 	choice        int         // highlighted option in the ask popup
 	started       time.Time
 	frame         int
@@ -606,13 +607,20 @@ func (m *Model) handleIn(in wire.In) {
 		}
 		if v.Query == "thread_op" {
 			quiet := m.threadQuiet > 0
-			if quiet {
-				m.threadQuiet--
+			if v.Error && m.tellPending > 0 { // a message that did not arrive is never silent
+				m.tellPending--
+				m.tellTr().addErr(v.Output)
+				break
 			}
 			if !v.Error {
+				told := m.tellPending
 				m.handleThreadOpResult(v.Output)
+				if m.tellPending < told {
+					break
+				}
 			}
 			if quiet {
+				m.threadQuiet--
 				break
 			}
 		}
@@ -722,6 +730,12 @@ func (m *Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.focusTr.scroll(1<<30, th)
 		case "end", "G":
 			m.focusTr.offset = 0
+		case "m": // write to it
+			if m.focus.running() {
+				id := m.focus.id
+				m.focus, m.focusTr = nil, nil
+				m.comp.SetValue("/tell " + id + " ")
+			}
 		}
 		return m, nil
 	}
@@ -1440,8 +1454,13 @@ func (m *Model) ViewString() string {
 	var lines []string
 	if m.focus != nil {
 		head := subStyle.Render("◆ "+m.focus.kind) + "  " + m.focus.desc
-		head = ansi.Truncate(head, m.w-24, "…")
-		head += strings.Repeat(" ", max(1, m.w-ansi.StringWidth(head)-22)) + dim.Render("esc back · ↑↓ scroll")
+		hint := "esc back · ↑↓ scroll"
+		if m.focus.running() {
+			hint = "m message · " + hint
+		}
+		hw := ansi.StringWidth(hint) + 2
+		head = ansi.Truncate(head, m.w-hw-2, "…")
+		head += strings.Repeat(" ", max(1, m.w-ansi.StringWidth(head)-hw)) + dim.Render(hint)
 		lines = append([]string{head}, m.focusTr.view(th-1)...)
 	} else if m.focusThread != nil && m.focusThreadTr != nil {
 		lines = append([]string{m.threadFocusHeader()}, m.focusThreadTr.view(th-1)...)
