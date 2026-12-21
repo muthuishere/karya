@@ -35,6 +35,7 @@ import (
 
 	tn "github.com/muthuishere/toolnexus/golang"
 
+	"github.com/muthuishere/karya/core/osfile"
 	"github.com/muthuishere/karya/core/sysprompt"
 	"github.com/muthuishere/karya/core/wire"
 )
@@ -254,11 +255,11 @@ func (e *Toolnexus) mail(session string) *mailroom {
 	r := &mailroom{sent: map[string]int{}, asks: map[string]*mailAsk{}, tasks: map[string]*liveTask{}}
 	if p := e.threadManifestPath(session); p != "" {
 		r.path = filepath.Join(filepath.Dir(p), "mail.json")
-		if raw, err := os.ReadFile(r.path); err == nil {
+		if raw, err := osfile.ReadFile(r.path); err == nil {
 			var f mailFile
 			if err := json.Unmarshal(raw, &f); err != nil {
 				logf("%s: unreadable mailbox kept as %s.bad: %v", session, r.path, err)
-				_ = os.Rename(r.path, r.path+".bad")
+				_ = osfile.Rename(r.path, r.path+".bad")
 			} else {
 				r.msgs = f.Messages
 				if f.Sent != nil {
@@ -293,7 +294,7 @@ func (r *mailroom) saveLocked() error {
 		}
 	}
 	if len(f.Messages) == 0 && len(f.Sent) == 0 {
-		if err := os.Remove(r.path); err != nil && !os.IsNotExist(err) {
+		if err := osfile.Remove(r.path); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 		return nil
@@ -308,7 +309,7 @@ func (r *mailroom) saveLocked() error {
 	if err := os.WriteFile(r.path+".tmp", b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(r.path+".tmp", r.path)
+	return osfile.Rename(r.path+".tmp", r.path)
 }
 
 func (r *mailroom) save() {

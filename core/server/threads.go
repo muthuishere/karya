@@ -304,7 +304,7 @@ func (e *Toolnexus) sessionThreadsFor(session string) *sessionThreads {
 	if !st.loaded {
 		st.loaded = true
 		if p := e.threadManifestPath(session); p != "" {
-			if raw, err := os.ReadFile(p); err == nil {
+			if raw, err := osfile.ReadFile(p); err == nil {
 				var mf threadManifest
 				if json.Unmarshal(raw, &mf) == nil {
 					for _, meta := range mf.Threads {
@@ -422,7 +422,7 @@ func (e *Toolnexus) sessionOfAgent(ref string) string {
 	paths, _ := filepath.Glob(filepath.Join(e.root, ".karya", "sessions", "*", "threads", "manifest.json"))
 	for _, p := range paths {
 		var mf threadManifest
-		raw, err := os.ReadFile(p)
+		raw, err := osfile.ReadFile(p)
 		if err != nil || json.Unmarshal(raw, &mf) != nil {
 			continue
 		}
