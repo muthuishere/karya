@@ -41,6 +41,8 @@ Downloads the latest `windows/amd64` release, verifies SHA-256, installs to `%LO
 
 ### npm
 
+Not on npm yet: the package is not published, so this command fails today. Use the installer above until it is.
+
 ```sh
 npm install -g @muthuishere/karya
 ```
