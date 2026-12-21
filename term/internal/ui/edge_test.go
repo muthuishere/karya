@@ -693,3 +693,21 @@ func TestCancelDuringAskClearsIt(t *testing.T) {
 		t.Fatalf("submit %+v", s)
 	}
 }
+
+// On Windows the console reports the Shift key of each capital in a paste as a
+// NUL of its own. None of them may stay: not in a path, which would then name
+// no file, nor in a long paste, which shows as a token and is sent as it is.
+func TestPasteDropsWindowsNULs(t *testing.T) {
+	img := filepath.Join(t.TempDir(), "Shot.png")
+	os.WriteFile(img, []byte("x"), 0o600)
+	m, _ := newM(t, Config{}, 100, 30)
+	m.Update(tea.PasteMsg{Content: "\x00" + strings.ReplaceAll(img, "S", "\x00S")})
+	if got := m.ComposerValue(); got != "[Image #1] " {
+		t.Fatalf("composer %q", got)
+	}
+	m, _ = newM(t, Config{}, 100, 30)
+	m.Update(tea.PasteMsg{Content: strings.Repeat("\x00Line\r", 40)})
+	if got := m.pastes.expand(m.ComposerValue()); strings.Contains(got, "\x00") || !strings.Contains(got, "Line\nLine") {
+		t.Fatalf("sent %q", got)
+	}
+}

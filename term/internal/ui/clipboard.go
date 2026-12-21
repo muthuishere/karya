@@ -155,6 +155,7 @@ func clipboardText() string {
 // normalizePaste makes line endings "\n": a CRLF or lone CR paste would
 // otherwise show as blank lines between every line.
 func normalizePaste(s string) string {
+	s = strings.ReplaceAll(s, "\x00", "") // Windows: the Shift key of a capital in the paste
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	return strings.ReplaceAll(s, "\r", "\n")
 }

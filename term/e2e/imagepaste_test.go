@@ -1,5 +1,3 @@
-//go:build !windows
-
 package e2e
 
 import (
@@ -41,7 +39,7 @@ func (r *tuiRun) paste(text string) {
 // a multiplexer does) shows as a token in the middle of a prompt, the cursor
 // moves and edits around it, and the model gets one image.
 func TestPastedScreenshotReachesModelInUI(t *testing.T) {
-	for _, h := range []string{"standard", "freehand", "codemode"} {
+	for _, h := range harnesses {
 		t.Run(h, func(t *testing.T) {
 			api := newVisionAPI(t, nil)
 			r := startTUI(t, api.config(), "vision/m1", "paste"+h, "KARYA_HARNESS="+h)
@@ -91,7 +89,7 @@ func TestImagePathFormsReachAPI(t *testing.T) {
 func TestAgentsGetImageOrUserIsTold(t *testing.T) {
 	e := newEnv(t, config(t, fakeHTTP(t).URL+"/v1"))
 	pic := bigPhoto(t, 300, 200)
-	prompt := fmt.Sprintf("what is %q", pic)
+	prompt := "what is \"" + pic + "\""
 	notes := func(model string) (text, note string) {
 		dir, _ := filepath.EvalSymlinks(tempDir(t))
 		frames, _ := e.runStream(dir, model, nil, prompt)
@@ -167,7 +165,7 @@ func TestMentionedImageReachesModel(t *testing.T) {
 	if code != 0 || !strings.Contains(so, "saw 1 image(s).") {
 		t.Fatalf("worktree thread: exit %d\n%s%s", code, so, se)
 	}
-	if got := api.last(t); !strings.Contains(got.text, "proj-wt-eye/web/shot.png") {
+	if got := api.last(t); !strings.Contains(got.text, filepath.Join("proj-wt-eye", "web", "shot.png")) {
 		t.Fatalf("the thread got %q", got.text)
 	}
 	r.must("send", "/threads") // the first open asks for the list; the next shows it
@@ -193,4 +191,38 @@ func TestMentionedImageReachesModel(t *testing.T) {
 	}
 	r.must("send", "and @new.png now")
 	r.must("wait", "text:was not sent as an image", "--timeout", "20s")
+}
+
+// Images named in a prompt sent by karya ctl reach the model as they do when a
+// person types it: by an absolute path (C:\\... on Windows), and by "@name".
+func TestCtlSendAttachesImages(t *testing.T) {
+	raw, err := os.ReadFile(bigPhoto(t, 60, 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := newVisionAPI(t, nil)
+	r := startTUI(t, api.config(), "vision/m1", "ctlimages")
+	pic := filepath.Join(r.dir, "shot.png")
+	writeFile(t, pic, string(raw))
+	for i, prompt := range []string{"first " + pic + " please", "second @shot.png please"} {
+		r.must("send", prompt)
+		got := api.waitFor(t, strings.Fields(prompt)[0])
+		if len(got.images) != i+1 || !strings.Contains(got.text, pic) {
+			t.Fatalf("%q: %d images, text %q", prompt, len(got.images), got.text)
+		}
+		r.must("wait", "idle", "--timeout", "30s")
+	}
+}
+
+// A long paste shows as a token; the model gets its text as it was, with no
+// byte added by the terminal (Windows adds a NUL for the Shift of a capital).
+func TestLongPasteReachesModel(t *testing.T) {
+	api := newVisionAPI(t, nil)
+	r := startTUI(t, api.config(), "vision/m1", "longpaste")
+	r.paste(strings.Repeat("Some Text: \"A\"\r", 30) + "The End")
+	r.must("wait", "text:[Pasted text #1", "--timeout", "10s")
+	r.must("key", "enter")
+	if got := api.waitFor(t, "The End"); !strings.Contains(got.text, strings.Repeat("Some Text: \"A\"\n", 30)+"The End") {
+		t.Fatalf("the model got %.300q", got.text[strings.Index(got.text, "Some"):])
+	}
 }
