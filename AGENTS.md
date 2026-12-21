@@ -9,7 +9,7 @@ Karya is a Go agent runtime: a server (`karyad`, linked into the `karya` binary)
 - `core/` (module `github.com/muthuishere/karya/core`): the server, wire protocol (`core/wire/PROTOCOL.md`), providers, hooks, tools, the three harnesses (`standard`, `freehand`, `codemode`).
 - `term/` (module `github.com/muthuishere/karya/term`): the `karya` binary (`term/cmd/karya`), the Bubble Tea UI, `karya ctl`, and the real-binary tests in `term/e2e` that run against a scripted fake model.
 - `Taskfile.yml`: `check` (vet for darwin, linux and windows, then tests for core and term), `install`, `release:snapshot`, `release`.
-- Releases are cut locally with `task release -- <version>` (`.goreleaser.yaml`, `scripts/release-local.sh`). `.github/workflows/ci.yml` checks `core` and `term` on pull requests.
+- Releases are cut locally with `task release -- <version>` (`.goreleaser.yaml`, `scripts/release-local.sh`). The only GitHub Actions workflow, `.github/workflows/npm-publish.yml`, publishes the npm wrapper when the GitHub release is out. Do not add others: run `task check` locally before a push.
 - User-facing behaviour is documented in `docs/usage.md`; update it with any behaviour change.
 - This file must be kept in sync with the actual code — do not treat it as a seed document
 

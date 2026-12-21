@@ -1,5 +1,5 @@
 # Release build for the karya binary (term/cmd/karya). Run from the Mac with
-# `task release -- <version>` (scripts/release-local.sh); no GitHub Actions.
+# `task release -- <version>` (scripts/release-local.sh); never in GitHub Actions.
 # The old module in legacy/ has its own config and is not released from here.
 version: 2
 project_name: karya

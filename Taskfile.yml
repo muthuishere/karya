@@ -44,12 +44,17 @@ tasks:
       - goreleaser release --snapshot --clean --skip=publish
 
   release:
-    desc: "Full local release: checks, npm version bump, tag, push, build, GitHub release, npm publish (SKIP_NPM=1 skips npm). Usage: task release -- 0.1.0"
+    desc: "Full local release: checks, npm version bump, tag, push, build, GitHub release, then wait for the workflow to publish npm (SKIP_NPM=1 skips the wait). Usage: task release -- 0.1.0"
     cmds:
       - bash scripts/release-local.sh {{.CLI_ARGS}}
 
+  npm:wait:
+    desc: "Wait for the npm-publish workflow to put a version on npm; prints the run URL if it fails. Usage: task npm:wait -- 0.1.9"
+    cmds:
+      - bash scripts/npm-wait.sh {{.CLI_ARGS}}
+
   npm:publish:
-    desc: "Publish the @muthuishere/karya npm wrapper (needs npm login as muthuishere and the GitHub release for its version)"
+    desc: "Fallback: publish the npm wrapper by hand (needs npm login as muthuishere and the GitHub release for its version). Usage: task npm:publish -- --otp=<code>"
     dir: npm
     cmds:
       - |
@@ -58,7 +63,8 @@ tasks:
         [ "$WHO" = muthuishere ] || { echo "npm must be signed in as muthuishere (got '$WHO')" >&2; exit 1; }
         VER="$(node -p 'require("./package.json").version')"
         curl -fsSLI -o /dev/null "https://github.com/muthuishere/karya/releases/download/v$VER/checksums.txt" || { echo "GitHub release v$VER has no checksums.txt; release it before publishing npm" >&2; exit 1; }
-        npm publish --access public
+        git diff --quiet "v$VER" -- . || { echo "npm/ differs from tag v$VER; publish what was tagged" >&2; exit 1; }
+        npm publish --access public {{.CLI_ARGS}}
 
   site:dev:
     desc: "Run the GitHub Pages site (site/) locally at http://localhost:4321/karya/"

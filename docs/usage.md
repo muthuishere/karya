@@ -277,10 +277,15 @@ Because `~/.local/bin/karya` is a symlink, every `task install` updates the bina
 Releases are built locally with goreleaser and published to [GitHub Releases](https://github.com/muthuishere/karya/releases).
 
 ```
-task release -- 0.1.6       # vet and tests, tag, push main and the tag, goreleaser in a clean worktree, gh release
+task release -- 0.1.6       # vet and tests, tag, push main and the tag, goreleaser in a clean worktree, gh release, wait for npm
 SKIP_TESTS=1 task release -- 0.1.6
 task release:snapshot       # archives into dist/ without tagging
+task npm:wait -- 0.1.9      # wait for a version to appear on npm
 ```
+
+Publishing the GitHub release starts `.github/workflows/npm-publish.yml`, which publishes the npm wrapper with [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so no npm login or token is involved. `SKIP_NPM=1` skips only the wait. To retry a tag: `gh workflow run npm-publish.yml -f tag=v0.1.9`. By hand: `task npm:publish -- --otp=<code>`.
+
+The trust is set once for the package, and expires unless a publish uses it within 2 days: `npm trust github @muthuishere/karya --repo muthuishere/karya --file npm-publish.yml --allow-publish`.
 
 `karya --version` prints the tag; a source build prints `dev <commit>` (`task install` on an exact git tag embeds that tag as the version). macOS release binaries (`darwin/amd64`, `darwin/arm64`) are ad-hoc codesigned (`io.github.muthuishere.karya`). A Homebrew tap is planned; use GitHub Releases or build from source in the meantime.
 
