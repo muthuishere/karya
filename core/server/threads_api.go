@@ -37,6 +37,9 @@ type ThreadOpRequest struct {
 	// "cli" (karya thread). Anything else is a program outside the session.
 	// It labels the message and never grants anything.
 	From string `json:"from,omitempty"`
+	// AnySession: the caller named no session, so an agent's id that the
+	// request's session does not have is looked up in the folder's others.
+	AnySession bool `json:"any_session,omitempty"`
 }
 
 // ThreadOpResponse is the JSON response returned by ExecThreadOp.
@@ -122,6 +125,16 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 	op := strings.ToLower(strings.TrimSpace(req.Op))
 	if op == "stop" {
 		op = "interrupt"
+	}
+	if ref, _ := args["thread"].(string); req.AnySession && strings.TrimSpace(ref) != "" {
+		ref = strings.TrimSpace(ref)
+		if _, err := e.findThread(session, ref); err != nil && e.task(session, ref) == nil {
+			s := e.sessionOfAgent(ref)
+			if s == "" {
+				return ThreadOpResponse{Error: err.Error() + ", and no other session of this folder has that id (a name needs its session: --session ID)"}
+			}
+			session = s
+		}
 	}
 
 	p, _ := e.ProviderFor(session)

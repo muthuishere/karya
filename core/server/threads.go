@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -410,7 +412,41 @@ func (e *Toolnexus) findThread(session, ref string) (*threadEntry, error) {
 	if archivedMatch != nil {
 		return archivedMatch, nil
 	}
-	return nil, fmt.Errorf("unknown thread %q", ref)
+	return nil, fmt.Errorf("unknown thread %q in session %q", ref, session)
+}
+
+// sessionOfAgent is the one session of this folder that has a thread or a
+// running task sub-agent with the id ref, "" when none or several do.
+func (e *Toolnexus) sessionOfAgent(ref string) string {
+	in := map[string]bool{}
+	paths, _ := filepath.Glob(filepath.Join(e.root, ".karya", "sessions", "*", "threads", "manifest.json"))
+	for _, p := range paths {
+		var mf threadManifest
+		raw, err := os.ReadFile(p)
+		if err != nil || json.Unmarshal(raw, &mf) != nil {
+			continue
+		}
+		if slices.ContainsFunc(mf.Threads, func(m ThreadMeta) bool { return m.ID == ref }) {
+			in[filepath.Base(filepath.Dir(filepath.Dir(p)))] = true
+		}
+	}
+	e.mailMu.Lock()
+	rooms := maps.Clone(e.mailrooms)
+	e.mailMu.Unlock()
+	for s, r := range rooms {
+		r.mu.Lock()
+		if r.tasks[taskAddr(ref)] != nil {
+			in[s] = true
+		}
+		r.mu.Unlock()
+	}
+	if len(in) != 1 {
+		return ""
+	}
+	for s := range in {
+		return s
+	}
+	return ""
 }
 
 func (te *threadEntry) closeRuntimeLocked() {

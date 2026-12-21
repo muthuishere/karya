@@ -229,7 +229,7 @@ The send says which one happened: `Queued`, `Delivered` or `Answered`.
 | From | How |
 |---|---|
 | the terminal | open the thread (`ctrl+a`) and type; or `/tell <agent> <message>` for any thread or running sub-agent; or `m` in a running sub-agent's view |
-| a script | `karya thread send <thread> "message"` (`--json` adds `delivery`) |
+| a script | `karya thread send <thread> "message"` (`--json` adds `delivery`). `<thread>` is an id, found in any session of the folder, or a name, which needs `--session <id>` unless the session is `default` |
 | the main agent | the `thread_send` tool, with a thread's id or name, or a background task's id (`bg-1`) |
 | a thread or sub-agent, to the main agent | the `message_parent` tool: a note, or with `wait: true` a question. A forked thread uses `thread_send` with `thread: "main"` |
 

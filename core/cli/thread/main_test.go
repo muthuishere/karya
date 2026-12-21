@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -125,6 +126,36 @@ func TestCLIThreadHeadlessAgainstTestKaryad(t *testing.T) {
 	code, _, errb = runCLI("read", "no-such-thread")
 	if code == 0 || !strings.Contains(strings.ToLower(errb), "thread") {
 		t.Fatalf("expected clear error for unknown thread: code=%d err=%q", code, errb)
+	}
+
+	// 5b. Without --session, a thread's id is looked up in the folder's other
+	// sessions; a name, or an id nobody has, says where it looked.
+	id := listResp.Threads[0].ID
+	noSession := func(args ...string) (int, string, string) {
+		var out, errb bytes.Buffer
+		code := run(append([]string{args[0], "--dir", dir, "--no-spawn"}, args[1:]...), &out, &errb, nil)
+		return code, out.String(), errb.String()
+	}
+	if code, out, errb = noSession("read", "--json", id); code != 0 || !strings.Contains(out, "cli-reply:hello-bg") {
+		t.Fatalf("read by id: code=%d out=%q err=%q", code, out, errb)
+	}
+	if code, out, errb = noSession("send", "--foreground", id, "elsewhere"); code != 0 || !strings.Contains(out, "cli-reply:elsewhere") {
+		t.Fatalf("send by id: code=%d out=%q err=%q", code, out, errb)
+	}
+	for _, args := range [][]string{{"read", "fg1"}, {"send", "thr-00000000", "x"}, {"stop", "fg1"}, {"archive", "fg1"}, {"watch", "fg1"}} {
+		if code, _, errb = noSession(args...); code == 0 || !strings.Contains(errb, `session "default"`) || !strings.Contains(errb, "--session") {
+			t.Fatalf("%v: code=%d err=%q", args, code, errb)
+		}
+	}
+	// A session given is the only one searched.
+	var eout, eerr bytes.Buffer
+	if code = run([]string{"read", "--dir", dir, "--no-spawn", "--session", "s-other", id}, &eout, &eerr, nil); code == 0 || !strings.Contains(eerr.String(), `session "s-other"`) {
+		t.Fatalf("another session given: code=%d err=%q", code, eerr.String())
+	}
+	for _, sub := range []string{"list", "spawn", "send", "read", "watch", "stop", "archive"} {
+		if !regexp.MustCompile(`(?m)^  ` + sub + ` .*--session`).MatchString(usage) {
+			t.Errorf("the help does not show --session for %s", sub)
+		}
 	}
 
 	// 6. A working thread takes a message, says so, and reads it as the

@@ -169,7 +169,8 @@ func run(args []string, stdout, stderr io.Writer, spawn client.SpawnFunc) int {
 	if dir == "" {
 		dir, _ = os.Getwd()
 	}
-	if session == "" {
+	anySession := session == "" // then an id is looked up in the folder's other sessions too
+	if anySession {
 		session = "default"
 	}
 	if noSpawn {
@@ -190,10 +191,20 @@ func run(args []string, stdout, stderr io.Writer, spawn client.SpawnFunc) int {
 			fmt.Fprintln(stderr, "karya thread watch: requires <thread-id>")
 			return 2
 		}
+		// The read finds the thread's session, or says that there is no such thread.
+		raw, err := callThreadOp(conn, session, server.ThreadOpRequest{Op: "read", From: "cli", AnySession: anySession, Args: map[string]any{"thread": rest[0], "tail": 1}})
+		if err != nil {
+			fmt.Fprintf(stderr, "karya thread watch: %v\n", err)
+			return 1
+		}
+		var resp server.ThreadOpResponse
+		if json.Unmarshal([]byte(raw), &resp) == nil && resp.Thread != nil && resp.Thread.Session != "" {
+			session = resp.Thread.Session
+		}
 		return watchThread(conn, session, rest[0], asJSON, stdout, stderr)
 	}
 
-	opReq := server.ThreadOpRequest{Op: sub, Mode: mode, From: "cli", Typed: true, Args: map[string]any{}}
+	opReq := server.ThreadOpRequest{Op: sub, Mode: mode, From: "cli", Typed: true, AnySession: anySession, Args: map[string]any{}}
 	switch sub {
 	case "list":
 		opReq.Args["include_archived"] = includeArchived
@@ -317,11 +328,14 @@ func watchThread(conn *client.Conn, session, threadID string, asJSON bool, stdou
 
 const usage = `karya thread <cmd> [flags]    drive persistent session threads against karyad
   list     [--session ID] [--active] [--json]
-  spawn    [--name N] [--agent A] [--style fresh|fork] [--model M] [--harness H] [--foreground] [--json] "<prompt>"
-  send     [--foreground] [--json] <thread|bg-N> "<message>"   idle: starts a turn; working: read before its next
+  spawn    [--session ID] [--name N] [--agent A] [--style fresh|fork] [--model M] [--harness H] [--foreground] [--json] "<prompt>"
+  send     [--session ID] [--foreground] [--json] <thread|bg-N> "<message>"   idle: starts a turn; working: read before its next
            model call; waiting on a question: the answer
-  read     [--tail N] [--json] <thread>
-  watch    [--json] <thread>
-  stop     [--json] <thread>
-  archive  [--json] <thread>
+  read     [--session ID] [--tail N] [--json] <thread>
+  watch    [--session ID] [--json] <thread>
+  stop     [--session ID] [--json] <thread>
+  archive  [--session ID] [--json] <thread>
+
+<thread> is a thread's id or name. Without --session, list, spawn and names use the
+session "default"; an id is found in any session of the folder.
 `
