@@ -70,6 +70,29 @@ func TestOpenThreadStartsAsking(t *testing.T) {
 	}
 }
 
+// The end of an open thread's turn is an event: its status changes and its
+// answer is fetched.
+func TestOpenThreadShowsItsAnswerWhenTheTurnEnds(t *testing.T) {
+	m, r := newM(t, Config{}, 120, 30)
+	m.Update(InMsg{wire.ThreadEvent{Kind: wire.KindThreadCreated, ThreadID: "thr-1", Status: "running", Text: "builder"}})
+	m.threads[0].Question = "which port?"
+	m.openThread(m.threads[0])
+	before := len(r.queries("thread_op"))
+	m.Update(InMsg{wire.ThreadEvent{Kind: "thread_status", ThreadID: "thr-1", Status: "running", Text: "builder"}})
+	if len(r.queries("thread_op")) != before {
+		t.Fatal("read again while it works")
+	}
+	m.Update(InMsg{wire.ThreadEvent{Kind: "thread_status", ThreadID: "thr-1", Status: "idle", Text: "builder"}})
+	if op := lastOp(t, r); op.Op != "read" || op.Args["thread"] != "thr-1" || m.focusThread.Status != "idle" || m.focusThread.Question != "" {
+		t.Fatalf("after the turn: sent %+v, thread %+v", op, m.focusThread)
+	}
+	sendResult(t, m, uiThreadOpResp{OK: true, Thread: &uiThread{ID: "thr-1", Name: "builder", Status: "idle"},
+		Entries: []map[string]any{{"role": "user", "content": "go"}, {"role": "assistant", "content": "PORT-8123 it is"}}})
+	if v := ansi.Strip(m.ViewString()); !strings.Contains(v, "PORT-8123 it is") {
+		t.Fatalf("the answer is not shown:\n%s", v)
+	}
+}
+
 // /tell reaches any agent, and m in a running sub-agent's view starts one.
 func TestTellARunningSubAgent(t *testing.T) {
 	m, r := newM(t, Config{}, 120, 30)

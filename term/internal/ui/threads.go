@@ -90,14 +90,21 @@ func (m *Model) handleThreadEvent(ev wire.ThreadEvent) {
 			if ev.Kind == wire.KindThreadArchived {
 				m.threads[i].Status = "archived"
 			}
+			if m.threads[i].Status != "input_needed" {
+				m.threads[i].Question = ""
+			}
 			m.threads[i].UpdatedAt = time.Now()
 			if m.focusThread != nil && m.focusThread.ID == ev.ThreadID {
 				cp := m.threads[i]
 				m.focusThread = &cp
 			}
 			found = true
-			if ev.Status == "input_needed" { // the event has no question: get it
+			switch {
+			case m.threads[i].Status == "input_needed": // the event has no question: get it
 				m.askThreads()
+			case m.threads[i].Status == "running" || m.threads[i].Status == "waiting_approval":
+			case m.focusThread != nil && m.focusThread.ID == ev.ThreadID: // its turn ended: show what it said
+				m.readThread(ev.ThreadID)
 			}
 			break
 		}
@@ -183,8 +190,12 @@ func (m *Model) openThread(t uiThread) {
 		m.focusThreadTr.addErr(cp.LastError)
 	}
 	m.showQuestion(cp)
+	m.readThread(cp.ID)
+}
+
+func (m *Model) readThread(id string) {
 	m.threadQuiet++
-	arg, _ := json.Marshal(map[string]any{"op": "read", "args": map[string]any{"thread": cp.ID, "tail": 40}})
+	arg, _ := json.Marshal(map[string]any{"op": "read", "args": map[string]any{"thread": id, "tail": 40}})
 	m.cfg.Send(wire.Query{Name: "thread_op", Arg: string(arg)})
 }
 
