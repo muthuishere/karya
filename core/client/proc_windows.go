@@ -9,13 +9,16 @@ import (
 )
 
 const (
-	detachedProcess       = 0x00000008
+	createNoWindow        = 0x08000000
 	createNewProcessGroup = 0x00000200
 )
 
-// Detach makes cmd outlive this process and its terminal.
+// Detach makes cmd outlive this process and its terminal. It gets a console of
+// its own that nobody sees, which the commands it runs share. With no console
+// (DETACHED_PROCESS) Windows opened one, a Terminal window on Windows 11, for
+// every command.
 func Detach(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow | createNewProcessGroup}
 }
 
 func sibling(exe, name string) string { return filepath.Join(filepath.Dir(exe), name+".exe") }
