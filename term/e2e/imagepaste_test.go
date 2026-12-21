@@ -180,7 +180,7 @@ func TestMentionedImageReachesModel(t *testing.T) {
 	if got := api.waitFor(t, "again @"); len(got.images) != 2 || !strings.Contains(got.text, "again @"+filepath.Join(filepath.Dir(repo), "proj-wt-eye", "web", "shot.png")) {
 		t.Fatalf("typed to the thread: %d images\n%s", len(got.images), r.screen())
 	}
-	r.must("wait", "text:saw 2 image(s).", "--timeout", "20s") // the open thread shows its answer by itself
+	r.must("wait", "text:saw 2 image(s).", "--timeout", "20s")                               // the open thread shows its answer by itself
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) { // its turn must be over before the next
 		if so, _, _ := r.e.exe(sub, 20*time.Second, nil, "", "thread", "list", "--session", r.state().Session, "--json"); strings.Contains(so, "saw 2 image(s).") {
 			break
