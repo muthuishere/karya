@@ -1,0 +1,80 @@
+# Publishes the npm wrapper (npm/) with npm trusted publishing (OIDC): no npm
+# token, no other secret. This is the only workflow in the repo. Tests run with
+# `task check`; binaries are built and released by scripts/release-local.sh.
+#
+# npm trusts this file by name: renaming it breaks publishing.
+name: npm publish
+# scripts/npm-wait.sh finds the run by this title.
+run-name: npm publish ${{ github.event.release.tag_name || inputs.tag }}
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to publish, e.g. v0.1.9"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: npm-publish-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check the tag name
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag must look like v1.2.3 (prereleases are not published)"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      # Trusted publishing needs Node >= 22.14 and npm >= 11.5.1; Node 24 has both.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Check the version and the GitHub release
+        run: |
+          VERSION="${TAG#v}"
+          PKG_VERSION="$(node -p 'require("./npm/package.json").version')"
+          [ "$PKG_VERSION" = "$VERSION" ] || { echo "::error::npm/package.json is $PKG_VERSION but the tag is $TAG"; exit 1; }
+          curl -fsSLI --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/checksums.txt" \
+            || { echo "::error::GitHub release $TAG has no checksums.txt; the wrapper could not install"; exit 1; }
+
+      - name: Check whether npm already has it
+        id: npm
+        run: |
+          SPEC="$(node -p 'const p = require("./npm/package.json"); p.name + "@" + p.version')"
+          if FOUND="$(npm view "$SPEC" version 2>"$RUNNER_TEMP/npm-view.err")"; then
+            if [ "$FOUND" = "${TAG#v}" ]; then
+              echo "::notice::$SPEC is already on npm; nothing to publish"
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif ! grep -q E404 "$RUNNER_TEMP/npm-view.err"; then
+            cat "$RUNNER_TEMP/npm-view.err"
+            echo "::error::could not ask npm about $SPEC"
+            exit 1
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      # npm reports a refused OIDC exchange only at verbose level.
+      - name: Publish
+        if: steps.npm.outputs.publish == 'true'
+        working-directory: npm
+        run: npm publish --access public --loglevel verbose
