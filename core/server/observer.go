@@ -242,7 +242,7 @@ func (e *Toolnexus) armObservers(parentCtx context.Context, spec observerArmSpec
 
 		ty, _, err := e.resolveSubagentType(name)
 		if err != nil {
-			log.Printf("karyad: observer %q not armed: %v", name, err)
+			log.Printf("karyad: session %s: observer %q not armed: %v", spec.Session, name, err)
 			continue
 		}
 

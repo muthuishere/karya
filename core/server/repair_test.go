@@ -107,7 +107,7 @@ func TestRepairAfterRejectSavesAndExplains(t *testing.T) {
 	store := tn.NewInMemoryConversationStore()
 	store.Save("s1", jsonMsgs(t, imageTurn))
 	e := &Toolnexus{store: store}
-	err := e.repairAfterReject("s1", jsonMsgs(t, priorTurn), &tn.ProviderError{Status: 400, Body: "Could not process image"})
+	err := e.repairAfterReject("s1", Provider{}, jsonMsgs(t, priorTurn), &tn.ProviderError{Status: 400, Body: "Could not process image"})
 	if !strings.Contains(err.Error(), "Send your message again") {
 		t.Fatalf("err = %v", err)
 	}

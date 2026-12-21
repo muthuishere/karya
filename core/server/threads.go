@@ -1253,7 +1253,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 			}
 			if host != nil && host.S != nil {
 				if _, ierr := host.S.Inject(host.Session, msg, host.Mode); ierr != nil {
-					log.Printf("karyad: thread %s done but could not report: %v", tid, ierr)
+					log.Printf("karyad: session %s: thread %s done but could not report: %v", session, tid, ierr)
 				}
 			}
 		})

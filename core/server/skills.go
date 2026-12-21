@@ -29,7 +29,7 @@ type skillCatalog struct {
 
 func loadSkillCatalog(dirs []string, usage *toolUsage, pinned []string) *skillCatalog {
 	c := &skillCatalog{usage: usage, pinned: append(builtinNames(), pinned...)}
-	c.src = tn.LoadSkillsWith(tn.LoadSkillsOptions{Dirs: dirs, Skills: builtinSkills()})
+	c.src = loadSkillsQuietly(tn.LoadSkillsOptions{Dirs: dirs, Skills: builtinSkills()})
 	return c
 }
 

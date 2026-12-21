@@ -185,7 +185,7 @@ func (e *Toolnexus) composePrompt(session string, p Provider) *sessPrompt {
 	secs := sysprompt.Build(e.sessionBuilders(), c)
 	app := sysprompt.Section{ID: "append", Scope: sysprompt.Session, Body: e.pr.opts.Append}
 	if err := sysprompt.Validate(secs); err != nil {
-		log.Printf("karyad: prompt: %v", err)
+		log.Printf("karyad: session %s: prompt: %v", session, err)
 	}
 	// The session sections carry text Karya did not write (git log and
 	// status, the handover note, other agents' records, memory pointers):
@@ -265,7 +265,7 @@ func (e *Toolnexus) loadSnapshot(session string) *sessPrompt {
 	}
 	var sp sessPrompt
 	if json.Unmarshal(b, &sp) != nil || sp.V != 1 || sp.Hash != sp.hash() || sp.Static < 0 || sp.Static > len(sp.System) {
-		log.Printf("karyad: prompt snapshot %s is damaged; composing a new prompt", filepath.Base(path))
+		log.Printf("karyad: session %s: its saved prompt is damaged; composing a new one", session)
 		return nil
 	}
 	sp.Source = "snapshot"
@@ -309,7 +309,7 @@ func (e *Toolnexus) saveSnapshot(session string, sp *sessPrompt) {
 		}
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("karyad: prompt snapshot: %v", err)
+		log.Printf("karyad: session %s: its prompt could not be saved: %v", session, err)
 	}
 }
 

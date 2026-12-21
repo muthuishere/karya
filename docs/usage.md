@@ -57,6 +57,10 @@ The ledger is `~/.karya/usage/YYYY-MM.jsonl`, one line per model call whose prov
 
 Up to v0.1.8, running Karya's own tests added fake calls to it. `karya usage clean` shows how many there are and changes nothing; `karya usage clean --apply` removes them. It only takes rows whose folder is one `go test` makes (`/tmp/TestName123/001`), moves each changed file to `~/.karya/usage/backup` first, and is safe while servers are running.
 
+## The server's log
+
+Each folder's server writes `.karya/karyad.log`. A start begins with the Karya version. Lines about a session carry its id, so `grep <id> .karya/karyad.log` gives its history. A request the provider refuses is logged with the provider's own reason, cut to 300 characters and without the key. Skills that were skipped or have too long a description are one line per start.
+
 ## Resume across agents
 
 `karya --resume-global` (alias `--resume-all`), or `/resume-global` inside the UI, opens a picker of this folder's sessions: Karya's own and the ones from other coding agents (claude, codex, copilot, devin, opencode), newest first, with each row's first and last question. Karya rows show first, with their first and last question; the foreign rows join when crossmem has listed them, which can take a few seconds on a large store.

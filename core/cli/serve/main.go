@@ -21,6 +21,7 @@
 package serve
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -83,6 +84,7 @@ func run(args []string) error {
 		defer f.Close()
 		log.SetOutput(f)
 	}
+	log.Printf("karyad: karya %s (wire protocol %d), pid %d", cmp.Or(server.Version, "unknown"), wire.Version, os.Getpid())
 	paths, err := loader.DefaultPaths(*dir)
 	if err != nil {
 		return err

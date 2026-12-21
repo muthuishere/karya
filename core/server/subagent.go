@@ -333,7 +333,7 @@ func backgroundable(t tn.Tool, e *Toolnexus) tn.Tool {
 			}
 			prompt := fmt.Sprintf("[background task %s %s]\n\n%s", id, status, out)
 			if _, err := h.S.Inject(h.Session, prompt, h.Mode); err != nil {
-				log.Printf("karyad: background task %s done but could not report: %v", id, err)
+				log.Printf("karyad: session %s: background task %s done but could not report: %v", h.Session, id, err)
 			}
 		}()
 		return tn.ToolResult{Output: fmt.Sprintf("Started background task %s. Its report will arrive as a new message in this session; carry on with other work.", id)}, nil

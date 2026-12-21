@@ -64,7 +64,7 @@ func (e *Toolnexus) cmToolkit(cs *cmSession) *tn.Toolkit {
 	if cs.tk == nil {
 		tk, err := tn.CreateToolkit(context.Background(), tn.Options{Builtins: false})
 		if err != nil { // no sources at all: cannot fail in practice
-			log.Printf("karyad: code mode toolkit: %v", err)
+			log.Printf("karyad: session %s: code mode toolkit: %v", cs.id, err)
 			return e.tk.Load()
 		}
 		tk.Register(e.replTool(cs), pollTool(cs))
@@ -320,7 +320,7 @@ func (e *Toolnexus) cmRegisterTool(cs *cmSession, op string, t tn.Tool) {
 			return e.cmInvoke(ctx, cs, op, name, args)
 		}})
 	if err != nil {
-		log.Printf("karyad: code mode: %v", err)
+		log.Printf("karyad: session %s: code mode: %v", cs.id, err)
 		return
 	}
 	cs.mu.Lock()
@@ -705,10 +705,10 @@ func (e *Toolnexus) cmFallBack(ctx context.Context, cs *cmSession, n int) string
 	}
 	if ref != "" {
 		if _, err := codemode.AddFallback(cmRecordPath(), ref, today()); err != nil {
-			log.Printf("karyad: code mode: record fallback: %v", err)
+			log.Printf("karyad: session %s: code mode: record fallback: %v", cs.id, err)
 		}
 	}
-	log.Printf("karyad: session %s: code mode off after %d script failures in a row (%s)", shortID(cs.id), n, ref)
+	log.Printf("karyad: session %s: code mode off after %d script failures in a row (%s)", cs.id, n, ref)
 	e.noteBadModel(ref) // a soft failure for this model; the Code Mode fallback itself stays as it is
 	if codeModeFellBack != nil {
 		codeModeFellBack(cs.id, ref) // #25: switch model here

@@ -116,7 +116,7 @@ func TestInlineSkipsFakeImage(t *testing.T) {
 func TestRejectAfterInlineTurnsInliningOff(t *testing.T) {
 	e := &Toolnexus{store: tn.NewInMemoryConversationStore()}
 	e.inlineNow.Store("s", 2)
-	err := e.repairAfterReject("s", nil, &tn.ProviderError{Status: 400, Body: "model does not support images"})
+	err := e.repairAfterReject("s", Provider{}, nil, &tn.ProviderError{Status: 400, Body: "model does not support images"})
 	if !e.noInline("s") || !strings.Contains(err.Error(), "stop attaching images") {
 		t.Fatalf("err=%v off=%v", err, e.noInline("s"))
 	}

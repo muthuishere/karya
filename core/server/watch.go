@@ -221,12 +221,12 @@ func (s *Server) fire(ctx context.Context, w *watch, prompt string) {
 	if w.SendTo != "" {
 		h := &Host{S: s, Session: w.Session, Mode: ModeDefault}
 		if _, err := h.Send(ctx, w.SendTo, "", prompt); err != nil {
-			log.Printf("karyad: watch %s could not message %s: %v", w.ID, w.SendTo, err)
+			log.Printf("karyad: session %s: watch %s could not message %s: %v", w.Session, w.ID, w.SendTo, err)
 		}
 		return
 	}
 	if _, err := s.Inject(w.Session, prompt, w.mode); err != nil {
-		log.Printf("karyad: watch %s fired but no turn started: %v", w.ID, err)
+		log.Printf("karyad: session %s: watch %s fired but no turn started: %v", w.Session, w.ID, err)
 	}
 }
 

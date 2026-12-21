@@ -261,7 +261,7 @@ func (sc *sessClient) switchMode(ctx context.Context, mode string) bool {
 		id = sc.p.ACPModes[1]
 	}
 	if err := sc.acp.SetMode(ctx, id); err != nil {
-		log.Printf("karyad: acp %s: set mode %q: %v; restarting the agent", sc.p.label(), id, err)
+		log.Printf("karyad: session %s: acp %s: set mode %q: %v; restarting the agent", sc.session, sc.p.label(), id, err)
 		return false
 	}
 	sc.loadMode = mode
@@ -507,7 +507,7 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 		// The key came from a command and has aged out: drop the client so the
 		// next one resolves a fresh value. History is in the store; only the
 		// prompt cache starts cold.
-		log.Printf("karyad: %s: key from a command is older than %v; rebuilding the client", sc.p.label(), keys.CommandTTL)
+		log.Printf("karyad: session %s: %s: key from a command is older than %v; rebuilding the client", session, sc.p.label(), keys.CommandTTL)
 		e.cmu.Lock()
 		if e.clients[session] == sc {
 			sc.close()
@@ -581,7 +581,7 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 		defer close(out)
 		for ev := range ch {
 			if ev.Type == "error" && ev.Err != nil {
-				ev.Err = e.repairAfterReject(session, before, ev.Err)
+				ev.Err = e.repairAfterReject(session, sc.p, before, ev.Err)
 			}
 			out <- ev
 		}

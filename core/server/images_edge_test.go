@@ -448,7 +448,7 @@ func TestRejectedStatuses(t *testing.T) {
 func TestRepairAfterRejectPassesOtherErrorsThrough(t *testing.T) {
 	e := &Toolnexus{store: tn.NewInMemoryConversationStore()}
 	orig := &tn.ProviderError{Status: 429, Body: "slow down"}
-	if err := e.repairAfterReject("s", nil, orig); err != orig {
+	if err := e.repairAfterReject("s", Provider{}, nil, orig); err != orig {
 		t.Fatalf("got %v", err)
 	}
 	if e.noInline("s") {

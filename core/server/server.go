@@ -281,7 +281,7 @@ func (s *Server) handle(nc net.Conn) {
 func (c *conn) send(s *Server, f wire.Frame) {
 	if err := c.out.Send(f); err != nil {
 		if errors.Is(err, wire.ErrQueueFull) {
-			log.Printf("karyad: dropping slow client")
+			log.Printf("karyad: session %s: dropping slow client", f.Session)
 		}
 		c.close()
 	}

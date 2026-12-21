@@ -286,7 +286,7 @@ func (d *Dispatcher) async(h *Hook, c Call, payload []byte) {
 		}
 	}
 	if o.code != 0 {
-		log.Printf("karyad: hook %s %s (async): %s", c.Event, h.label(), o.describe())
+		log.Printf("karyad: session %s: hook %s %s (async): %s", c.Session, c.Event, h.label(), o.describe())
 	}
 }
 
@@ -357,7 +357,7 @@ func (d *Dispatcher) run(parent context.Context, h *Hook, cfg *Config, c Call, p
 		o.err = fmt.Errorf("timed out after %v", h.timeout())
 	}
 	if o.code != 0 && o.code != 2 {
-		log.Printf("karyad: hook %s %s: %s", c.Event, h.label(), o.describe())
+		log.Printf("karyad: session %s: hook %s %s: %s", c.Session, c.Event, h.label(), o.describe())
 		if h.OnFailure == "block" {
 			o.stderr = fmt.Sprintf("%s hook failed (%s) and is set to block", h.Type, o.describe())
 			o.code = 2

@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"unicode"
 
 	tn "github.com/muthuishere/toolnexus/golang"
+
+	"github.com/muthuishere/karya/core/keys"
 )
 
 // A provider that rejects a request (HTTP 400 and kin) rejects the data in
@@ -154,10 +157,54 @@ func dropEmptyText(msgs []any) ([]any, bool) {
 	return ov.Messages, true
 }
 
+// rejectReason is a provider's error body as one short line for the log: its
+// message when it has one, with the provider's key and headers taken out. It is
+// cut because it can quote the prompt.
+func rejectReason(p Provider, body string) string {
+	secrets := map[string]string{"PROVIDER_KEY": p.apiKey()}
+	for name, v := range p.Headers {
+		if len(v) >= 8 {
+			secrets["HEADER_"+name] = v
+		}
+	}
+	redacted := func(s string) string { return string(keys.Redact([]byte(s), secrets)) }
+	s := redacted(body) // before anything is cut: half a key would not be found
+	var j struct {
+		Message string          `json:"message"`
+		Error   json.RawMessage `json:"error"`
+	}
+	if json.Unmarshal([]byte(s), &j) == nil {
+		var in struct {
+			Message string `json:"message"`
+		}
+		var text string
+		switch {
+		case json.Unmarshal(j.Error, &in) == nil && in.Message != "":
+			s = in.Message
+		case json.Unmarshal(j.Error, &text) == nil && text != "":
+			s = text
+		case j.Message != "":
+			s = j.Message
+		}
+		s = redacted(s) // a key that JSON had escaped
+	}
+	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
+	if s == "" {
+		return "no reason given"
+	}
+	if r := []rune(s); len(r) > maxReason {
+		s = string(r[:maxReason]) + "…"
+	}
+	return s
+}
+
+// maxReason is how much of a provider's error text the log keeps.
+const maxReason = 300
+
 // repairAfterReject cleans session's stored history after err, when err is
 // the provider rejecting what was sent. It returns err, extended to say what
-// was removed so the user knows to send again.
-func (e *Toolnexus) repairAfterReject(session string, before []any, err error) error {
+// was removed so the user knows to send again. p is the provider that refused.
+func (e *Toolnexus) repairAfterReject(session string, p Provider, before []any, err error) error {
 	pe, ok := rejected(err)
 	if !ok {
 		return err
@@ -170,8 +217,14 @@ func (e *Toolnexus) repairAfterReject(session string, before []any, err error) e
 		inlined = true
 		e.inlineOff.Store(session, struct{}{})
 		body += " (image)" // repairHistory: strip every attachment
-		log.Printf("karyad: %s: provider rejected inlined images (%d); not attaching images from now on", session, pe.Status)
 	}
+	done := "nothing was removed from this session's history"
+	defer func() {
+		if inlined {
+			done += "; not attaching images from now on"
+		}
+		log.Printf("karyad: session %s: %s rejected the request (%d: %s); %s", session, p.label(), pe.Status, rejectReason(p, pe.Body), done)
+	}()
 	msgs, gerr := e.store.Get(session)
 	if gerr != nil {
 		return err
@@ -179,10 +232,10 @@ func (e *Toolnexus) repairAfterReject(session string, before []any, err error) e
 	fixed, what := repairHistory(msgs, before, body)
 	if what != "" {
 		if serr := e.store.Save(session, fixed); serr != nil {
-			log.Printf("karyad: %s: repair history after %d: %v", session, pe.Status, serr)
+			done = fmt.Sprintf("its history could not be repaired: %v", serr)
 			what = ""
 		} else {
-			log.Printf("karyad: %s: provider rejected the request (%d); %s", session, pe.Status, what)
+			done = what
 		}
 	}
 	if inlined {

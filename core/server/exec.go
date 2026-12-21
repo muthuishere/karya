@@ -155,7 +155,7 @@ func (e *Toolnexus) runExec(ctx context.Context, session, prompt string, p Provi
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Dir = e.root
 		cmd.Env = append(os.Environ(), p.ACPEnv...)
-		cmd.Stderr = logWriter{prefix: "karyad: exec " + p.label() + ": "}
+		cmd.Stderr = logWriter{prefix: "karyad: session " + session + ": exec " + p.label() + ": "}
 		stdin, err := cmd.StdinPipe()
 		if err != nil {
 			fail(err)
@@ -330,7 +330,7 @@ func (e *Toolnexus) runExecText(ctx context.Context, session, prompt string, p P
 		cmd.Dir = e.root
 		cmd.Env = append(os.Environ(), p.ACPEnv...)
 		var errTail tailBuffer
-		cmd.Stderr = io.MultiWriter(logWriter{prefix: "karyad: exec " + p.label() + ": "}, &errTail)
+		cmd.Stderr = io.MultiWriter(logWriter{prefix: "karyad: session " + session + ": exec " + p.label() + ": "}, &errTail)
 		if !usedPrompt {
 			cmd.Stdin = strings.NewReader(prompt)
 		}

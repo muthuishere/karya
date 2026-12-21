@@ -211,7 +211,7 @@ func (e *Toolnexus) webSummarizer(tc *tn.ToolContext) webfetch.Summarizer {
 			if q, err := e.fromRef(reg, ref); err == nil && q.kind() == providers.KindHTTP {
 				p = q
 			} else {
-				log.Printf("karyad: web_fetch: KARYA_WEB_FETCH_MODEL %s unusable (%v); using the session's model", ref, err)
+				log.Printf("karyad: session %s: web_fetch: KARYA_WEB_FETCH_MODEL %s unusable (%v); using the session's model", session, ref, err)
 			}
 		}
 	}

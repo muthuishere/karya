@@ -93,7 +93,7 @@ func TestRepairAfterRejectNamesRewindWhenUnfixable(t *testing.T) {
 	store := tn.NewInMemoryConversationStore()
 	store.Save("s1", jsonMsgs(t, priorTurn))
 	e := &Toolnexus{store: store}
-	err := e.repairAfterReject("s1", jsonMsgs(t, priorTurn), &tn.ProviderError{Status: 400, Body: `{"error":{"message":"messages.1: unexpected thing"}}`})
+	err := e.repairAfterReject("s1", Provider{}, jsonMsgs(t, priorTurn), &tn.ProviderError{Status: 400, Body: `{"error":{"message":"messages.1: unexpected thing"}}`})
 	if err == nil || !strings.Contains(err.Error(), "message 1") || !strings.Contains(err.Error(), "/rewind") {
 		t.Fatalf("err = %v", err)
 	}
