@@ -120,6 +120,9 @@ func TestMentionComposerFlow(t *testing.T) {
 	typeIn := func(s string) {
 		for _, r := range s {
 			m.Update(kp(string(r)))
+			if m.at.loading {
+				m.Update(mentionFilesMsg{m.at.id, listFiles(dir)})
+			}
 		}
 	}
 	typeIn("read @ma")

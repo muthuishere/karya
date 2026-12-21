@@ -224,6 +224,9 @@ func (m *Model) CtlMenu() CtlMenu {
 		}
 		return mn
 	}
+	if m.MentionLoading() {
+		return CtlMenu{Kind: "mention", Loading: true, Items: []string{}}
+	}
 	if p, ok := m.slashPrefix(); ok {
 		if ms := matches(p); len(ms) > 0 {
 			mn := CtlMenu{Kind: "slash", Selected: min(m.sugAt, len(ms)-1), Items: []string{}}

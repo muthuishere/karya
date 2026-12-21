@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 const (
@@ -18,12 +20,59 @@ const (
 // mention is the @-file completion: the files of the session folder, listed
 // once each time the menu opens, and the matches for the token being typed.
 type mention struct {
-	loaded bool
-	files  []string
-	query  string
-	hits   []string
-	off    bool // esc closed the menu for this token
+	loaded  bool
+	loading bool // the listing runs off the UI loop
+	slow    bool // it has run for mentionSlow: say so
+	id      int  // which listing (Model.atSeq)
+	files   []string
+	query   string
+	hits    []string
+	off     bool // esc closed the menu for this token
 }
+
+// mentionSlow is how long a listing runs before the menu shows it is busy.
+const mentionSlow = 150 * time.Millisecond
+
+type mentionFilesMsg struct {
+	id    int
+	files []string
+}
+
+type mentionSlowMsg struct{ id int }
+
+// listFolder is listFiles; tests replace it.
+var listFolder = listFiles
+
+// listMentions starts listing the folder when a mention has just begun. It
+// runs beside the UI: git can take seconds in a big or cold repository.
+func (m *Model) listMentions() tea.Cmd {
+	m.mentionHits() // forgets the last word's list once that word is done
+	if _, ok := mentionToken(m.comp.Value()); !ok || m.ask != nil || m.pick != nil || m.at.off || m.at.loaded || m.at.loading {
+		return nil
+	}
+	m.atSeq++
+	id, dir, list := m.atSeq, m.cfg.Dir, listFolder
+	m.at.loading, m.at.id = true, id
+	return tea.Batch(
+		func() tea.Msg { return mentionFilesMsg{id, list(dir)} },
+		tea.Tick(mentionSlow, func(time.Time) tea.Msg { return mentionSlowMsg{id} }),
+	)
+}
+
+// gotMentionFiles opens the menu on a finished listing, unless the word it
+// was for is gone.
+func (m *Model) gotMentionFiles(msg mentionFilesMsg) {
+	q, ok := mentionToken(m.comp.Value())
+	if !ok || !m.at.loading || msg.id != m.at.id {
+		return
+	}
+	m.at.loading, m.at.loaded, m.at.files = false, true, msg.files
+	m.at.query, m.at.hits = q, matchFiles(msg.files, q)
+	m.sugAt = 0
+}
+
+// MentionLoading reports whether an open @file menu still waits for its list.
+func (m *Model) MentionLoading() bool { m.mentionHits(); return m.at.loading && !m.at.off }
 
 // mentionToken is the "@partial" word at the end of the composer (without
 // the @), and whether there is one. The @ must start a word.
@@ -37,22 +86,16 @@ func mentionToken(v string) (string, bool) {
 }
 
 // mentionHits lists the files matching the token being typed, best first.
-// Empty when no token is being typed, a prompt or picker is open, or esc
-// closed the menu.
+// Empty when no token is being typed, a prompt or picker is open, esc closed
+// the menu, or the listing is still running.
 func (m *Model) mentionHits() []string {
 	q, ok := mentionToken(m.comp.Value())
 	if !ok || m.ask != nil || m.pick != nil {
 		m.at = mention{} // the next @ lists the folder again
 		return nil
 	}
-	if m.at.off {
+	if m.at.off || !m.at.loaded {
 		return nil
-	}
-	if !m.at.loaded {
-		m.at = mention{loaded: true, files: listFiles(m.cfg.Dir)}
-		m.at.hits = matchFiles(m.at.files, q)
-		m.at.query = q
-		m.sugAt = 0
 	}
 	if q != m.at.query {
 		m.at.query, m.at.hits = q, matchFiles(m.at.files, q)

@@ -183,7 +183,7 @@ func (m *Model) rebuildFocusThreadTranscript(entries []map[string]any) {
 	tr := newTranscript(max(20, m.w-2*margin))
 	for _, entry := range entries {
 		role, _ := entry["role"].(string)
-		content, _ := entry["content"].(string)
+		content := entryText(entry["content"])
 		if strings.TrimSpace(content) == "" {
 			continue
 		}
@@ -198,6 +198,25 @@ func (m *Model) rebuildFocusThreadTranscript(entries []map[string]any) {
 		}
 	}
 	m.focusThreadTr = tr
+}
+
+// entryText is a stored message's text; a prompt sent with images is a list
+// of blocks.
+func entryText(content any) string {
+	blocks, ok := content.([]any)
+	if !ok {
+		s, _ := content.(string)
+		return s
+	}
+	var out []string
+	for _, b := range blocks {
+		if bm, _ := b.(map[string]any); bm["type"] == "text" {
+			if s, _ := bm["text"].(string); s != "" {
+				out = append(out, s)
+			}
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 func (m *Model) sendToFocusedThread(text string) {

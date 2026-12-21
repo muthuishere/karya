@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,7 @@ type tuiRun struct {
 	e    *env
 	dir  string
 	cmd  *exec.Cmd
+	keys io.Writer // the terminal's keyboard, for what ctl cannot send (pastes)
 	done chan struct{}
 }
 
@@ -66,7 +68,7 @@ func startTUIArgs(t *testing.T, config, model, name, args string, extraEnv ...st
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	r := &tuiRun{t: t, e: e, dir: dir, cmd: cmd, done: make(chan struct{})}
+	r := &tuiRun{t: t, e: e, dir: dir, cmd: cmd, keys: stdin, done: make(chan struct{})}
 	go func() { cmd.Wait(); close(r.done) }()
 	t.Cleanup(func() {
 		stdin.Close()

@@ -85,8 +85,14 @@ func (h *ctlHandler) keys(ks []tea.KeyPressMsg) error {
 	for _, k := range ks {
 		p.Send(k)
 	}
-	_, err := h.onUI(func(*ui.Model) any { return nil }) // the barrier: queued behind the keys
-	return err
+	// The barrier: queued behind the keys. An @file menu they opened is
+	// waited for too, so the next key or read acts on the open menu.
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		v, err := h.onUI(func(m *ui.Model) any { return m.MentionLoading() })
+		if err != nil || v == false || time.Now().After(deadline) {
+			return err
+		}
+	}
 }
 
 func (h *ctlHandler) named(names []string) error {

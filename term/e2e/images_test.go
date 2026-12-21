@@ -164,26 +164,36 @@ func TestPastedImageReachesAPIResized(t *testing.T) {
 }
 
 // A model that refuses images: the first turn fails with a clear message,
-// and the session keeps working without them.
+// and the session keeps working without them; a new image is not sent, and
+// the user is told.
 func TestRefusedImageDoesNotPoisonSession(t *testing.T) {
-	api := newVisionAPI(t, func(sr seenRequest) string {
-		if len(sr.images) > 0 {
-			return "Invalid content: this model does not support image input"
-		}
-		return ""
-	})
-	e := newEnv(t, api.config())
-	pic := bigPhoto(t, 400, 300)
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	for _, h := range []string{"standard", "freehand", "codemode"} {
+		t.Run(h, func(t *testing.T) {
+			api := newVisionAPI(t, func(sr seenRequest) string {
+				if len(sr.images) > 0 {
+					return "Invalid content: this model does not support image input"
+				}
+				return ""
+			})
+			e := newEnv(t, api.config())
+			pic := bigPhoto(t, 400, 300)
+			dir, _ := filepath.EvalSymlinks(t.TempDir())
 
-	r := e.runIn(dir, "vision/m1", fmt.Sprintf("look at %q", pic))
-	if r.Status == "ok" || !strings.Contains(r.Error, "stop attaching images") {
-		t.Fatalf("status %s error %q", r.Status, r.Error)
-	}
-	r = e.runIn(dir, "vision/m1", "-c", "hello again")
-	want(t, r, "saw 0 image(s).")
-	if r.Status != "ok" {
-		t.Fatalf("second turn: %+v", r)
+			r := e.runIn(dir, "vision/m1", "--harness", h, fmt.Sprintf("look at %q", pic))
+			if r.Status == "ok" || !strings.Contains(r.Error, "stop attaching images") {
+				t.Fatalf("status %s error %q", r.Status, r.Error)
+			}
+			r = e.runIn(dir, "vision/m1", "--harness", h, "-c", "hello again")
+			want(t, r, "saw 0 image(s).")
+			if r.Status != "ok" {
+				t.Fatalf("second turn: %+v", r)
+			}
+			r = e.runIn(dir, "vision/m1", "--harness", h, "-c", fmt.Sprintf("and %q", pic))
+			want(t, r, "saw 0 image(s).")
+			if !strings.Contains(r.stderr, "refused images earlier") {
+				t.Fatalf("the image was left out without a word: stderr %q", r.stderr)
+			}
+		})
 	}
 }
 

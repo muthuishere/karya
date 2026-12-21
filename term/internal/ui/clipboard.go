@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,20 +17,35 @@ import (
 // pastedPathMsg carries the path ctrl+v produced: a clipboard image saved to
 // a file, or a file copied in Finder. Empty means the clipboard held neither.
 type pastedPathMsg struct {
-	path string
-	text string // clipboard text, when it held no image or file
-	err  error
+	token string // the "[Pasting #1…]" it takes the place of; "" = goes in at the cursor
+	path  string
+	text  string // clipboard text, when it held no image or file
+	err   error
 }
 
-// pasteClipboardPath reads the clipboard off the UI loop: osascript and
-// xclip can take a moment, and the composer must not freeze meanwhile.
-func pasteClipboardPath() tea.Cmd {
+// clipboardTimeout ends a clipboard tool that hangs, so a paste always lands
+// or says why it did not.
+const clipboardTimeout = 10 * time.Second
+
+// readClipboard is what ctrl+v reads; tests replace it.
+var readClipboard = func() pastedPathMsg {
+	p, err := clipboardPath(pasteDir())
+	if p == "" && err == nil {
+		return pastedPathMsg{text: clipboardText()}
+	}
+	return pastedPathMsg{path: p, err: err}
+}
+
+// pasteClipboard reads the clipboard off the UI loop: osascript and xclip can
+// take a moment, and the composer must not freeze meanwhile. A placeholder
+// marks the spot, so typing goes on around it.
+func (m *Model) pasteClipboard() tea.Cmd {
+	tok := m.pastes.pasting()
+	m.comp.InsertString(tok)
 	return func() tea.Msg {
-		p, err := clipboardPath(pasteDir())
-		if p == "" && err == nil {
-			return pastedPathMsg{text: clipboardText()}
-		}
-		return pastedPathMsg{path: p, err: err}
+		msg := readClipboard()
+		msg.token = tok
+		return msg
 	}
 }
 
@@ -44,33 +60,28 @@ func pasteDir() string {
 func clipboardPath(dir string) (string, error) {
 	switch runtime.GOOS {
 	case "darwin":
-		// A file copied in Finder: use it where it is.
-		if out, err := exec.Command("osascript", "-e", "get POSIX path of (the clipboard as «class furl»)").Output(); err == nil {
-			if p := strings.TrimSpace(string(out)); p != "" {
-				return p, nil
-			}
-		}
-		if exec.Command("osascript", "-e", "the clipboard as «class PNGf»").Run() != nil {
-			return "", nil // no image
-		}
 		dst, err := newPastePath(dir)
 		if err != nil {
 			return "", err
 		}
-		script := fmt.Sprintf(`set f to open for access POSIX file %q with write permission
-try
-	write (the clipboard as «class PNGf») to f
-end try
-close access f`, dst)
-		if out, err := exec.Command("osascript", "-e", script).CombinedOutput(); err != nil {
-			return "", fmt.Errorf("save clipboard image: %v: %s", err, bytes.TrimSpace(out))
+		// One osascript for all of it: each start costs tens of milliseconds.
+		out, err := clipboardTool("osascript", "-e", fmt.Sprintf(readClipboardScript, dst))
+		if err != nil {
+			return "", fmt.Errorf("read the clipboard: %w", err)
 		}
-		return checkPNG(dst)
+		kind, p, _ := strings.Cut(strings.TrimRight(string(out), "\n"), "\n")
+		switch kind {
+		case "file":
+			return p, nil
+		case "image":
+			return checkPNG(dst)
+		}
+		return "", nil
 	case "linux":
 		var data []byte
-		if out, err := exec.Command("wl-paste", "--type", "image/png").Output(); err == nil && len(out) > 0 {
+		if out, err := clipboardTool("wl-paste", "--type", "image/png"); err == nil && len(out) > 0 {
 			data = out
-		} else if out, err := exec.Command("xclip", "-selection", "clipboard", "-t", "image/png", "-o").Output(); err == nil && len(out) > 0 {
+		} else if out, err := clipboardTool("xclip", "-selection", "clipboard", "-t", "image/png", "-o"); err == nil && len(out) > 0 {
 			data = out
 		}
 		if len(data) == 0 {
@@ -88,23 +99,53 @@ close access f`, dst)
 	return "", nil
 }
 
+// readClipboardScript prints "file" and the path of a file copied in Finder,
+// or "image" after saving a copied image to the given path, or "none". It
+// asks whether a file is there first: AppleScript turns plain text into a
+// file reference without complaint, and ctrl+v then pasted text as a path.
+const readClipboardScript = `if (clipboard info for «class furl») is not {} then
+	return "file" & linefeed & POSIX path of (the clipboard as «class furl»)
+end if
+try
+	set d to the clipboard as «class PNGf»
+on error
+	return "none"
+end try
+set f to open for access POSIX file %q with write permission
+try
+	write d to f
+end try
+close access f
+return "image"`
+
+// clipboardTool runs a clipboard program and returns its output.
+func clipboardTool(name string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), clipboardTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, name, args...).Output()
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("%s did not answer in %v", name, clipboardTimeout)
+	}
+	return out, err
+}
+
 // clipboardText reads plain text off the OS clipboard ("" when there is none
 // or no tool to read it), so ctrl+v pastes text as well as images.
 func clipboardText() string {
-	var cmd *exec.Cmd
+	var out []byte
+	var err error
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("pbpaste")
+		out, err = clipboardTool("pbpaste")
 	case "linux":
 		if os.Getenv("WAYLAND_DISPLAY") != "" {
-			cmd = exec.Command("wl-paste", "--no-newline")
+			out, err = clipboardTool("wl-paste", "--no-newline")
 		} else {
-			cmd = exec.Command("xclip", "-selection", "clipboard", "-o")
+			out, err = clipboardTool("xclip", "-selection", "clipboard", "-o")
 		}
 	default:
 		return ""
 	}
-	out, err := cmd.Output()
 	if err != nil {
 		return ""
 	}

@@ -221,6 +221,9 @@ func (m *Model) suggestRows() []string {
 		}
 		return m.dropdown(rows, "enter insert")
 	}
+	if m.MentionLoading() && m.at.slow {
+		return []string{dim.Render(ansi.Truncate("  listing files…", m.w, "…"))}
+	}
 	p, ok := m.slashPrefix()
 	if !ok || m.ask != nil || m.pick != nil {
 		return nil

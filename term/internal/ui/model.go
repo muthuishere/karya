@@ -72,6 +72,8 @@ type Model struct {
 	busy            bool
 	hist            []string
 	histAt          int
+	draft           string // what was typed before up recalled a prompt; down brings it back
+	sendOnPaste     bool   // enter was pressed while a paste was still being read
 	pastes          pastes // tokens in the input for pasted images and long text
 	session         string // current session id, once the server named it
 	bypass          bool
@@ -101,6 +103,7 @@ type Model struct {
 	pendingProvider string  // /provider picked this id: no default model opens its models
 	sugAt           int     // highlighted row of the slash / @file dropdown
 	at              mention // @file completion (mention.go)
+	atSeq           int     // numbers the @file listings, so a late one is ignored
 	selFrom         int     // mouse selection: first and last screen row, -1 = none
 	selTo           int
 	selFromX        int // columns of the first and last cell
@@ -255,7 +258,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	prev := m.session
 	mm, cmd := m.update(msg)
 	m.reportState()
-	return mm, tea.Batch(cmd, uxCmd, m.postUpdate(prev))
+	return mm, tea.Batch(cmd, uxCmd, m.postUpdate(prev), m.listMentions())
 }
 
 // reportState tells OnState the current state; the receiver skips repeats.
@@ -281,25 +284,12 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.layout()
 		return m, nil
 	case pastedPathMsg:
-		switch {
-		case msg.err != nil:
-			m.tr.addErr(msg.err.Error())
-		case msg.path == "" && msg.text != "":
-			m.comp.InsertString(m.pastes.text(normalizePaste(msg.text)))
-		case msg.path == "":
-			m.tr.addNote("clipboard is empty")
-		default:
-			p := msg.path
-			if imageExtRe.MatchString(p) {
-				p = m.pastes.image(p)
-			} else if strings.ContainsAny(p, " \t") {
-				p = `"` + p + `"`
-			}
-			if v := m.comp.Value(); v != "" && !strings.HasSuffix(v, " ") && !strings.HasSuffix(v, "\n") {
-				p = " " + p
-			}
-			m.comp.InsertString(p + " ")
-		}
+		return m, m.pasteLanded(msg)
+	case mentionFilesMsg:
+		m.gotMentionFiles(msg)
+		return m, nil
+	case mentionSlowMsg:
+		m.at.slow = m.at.slow || msg.id == m.at.id
 		return m, nil
 	case InMsg:
 		was := m.busy
@@ -391,7 +381,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		c := normalizePaste(pm.Content)
 		if m.ask == nil { // an answer to a question is sent as typed
 			if p, ok := droppedImage(c); ok {
-				c = m.pastes.image(p) + " "
+				c = m.spaced(m.pastes.image(p)) + " "
 			} else {
 				c = m.pastes.text(c)
 			}
@@ -487,6 +477,9 @@ func (m *Model) handleIn(in wire.In) {
 		m.usage.Context = 0 // the old size no longer holds; the turn's usage reports the new one
 	case wire.Notice:
 		m.tr.addNote(v.Text)
+		if m.focusThreadTr != nil { // it covers the main transcript
+			m.focusThreadTr.addNote(v.Text)
+		}
 		if from, to, ok := fallbackNotice(v.Text); ok { // "<from> failed (<cause>): switching to <to>"
 			if m.fellFrom == "" {
 				m.fellFrom = from
@@ -733,12 +726,13 @@ func (m *Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	th := m.transcriptHeight()
+	m.sendOnPaste = false // typing on after enter: the prompt is not finished
 	switch k.String() {
 	case "ctrl+c":
 		return m, tea.Quit
 	case "ctrl+v": // clipboard image → saved PNG path; copied file → its path
 		if m.ask == nil {
-			return m, pasteClipboardPath()
+			return m, m.pasteClipboard()
 		}
 	case "ctrl+a":
 		m.openSubPicker()
@@ -761,7 +755,7 @@ func (m *Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.closeThreadFocus()
 			return m, nil
 		}
-		if len(m.mentionHits()) > 0 { // close the @file menu, keep the text
+		if len(m.mentionHits()) > 0 || m.at.loading && !m.at.off { // close the @file menu, keep the text
 			m.at.off = true
 			return m, nil
 		}
@@ -784,6 +778,10 @@ func (m *Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "enter":
 		if m.completeMention() { // enter on the @file menu inserts the path
+			return m, nil
+		}
+		if m.waitingPaste() { // sent when the paste lands (pasteLanded)
+			m.sendOnPaste = true
 			return m, nil
 		}
 		text := strings.TrimSpace(m.comp.Value())
@@ -864,16 +862,25 @@ func (m *Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		if !browsing && m.rowBeyond(k.String() == "up") {
+			break // the prompt wraps: move the cursor in it first
+		}
 		if m.comp.LineCount() <= 1 && len(m.hist) > 0 {
-			if k.String() == "up" && m.histAt > 0 {
+			switch {
+			case k.String() == "up" && m.histAt > 0:
+				if m.histAt == len(m.hist) {
+					m.draft = m.comp.Value()
+				}
 				m.histAt--
-			} else if k.String() == "down" && m.histAt < len(m.hist) {
+			case k.String() == "down" && m.histAt < len(m.hist):
 				m.histAt++
+			default: // nothing older or newer: what is typed stays
+				return m, nil
 			}
 			if m.histAt < len(m.hist) {
 				m.comp.SetValue(m.hist[m.histAt])
 			} else {
-				m.comp.Reset()
+				m.comp.SetValue(m.draft)
 			}
 			return m, nil
 		}
@@ -890,6 +897,16 @@ func (m *Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.comp, cmd = m.comp.Update(k)
 	return m, cmd
+}
+
+// rowBeyond reports whether the composer has another screen row above (up) or
+// below the cursor.
+func (m *Model) rowBeyond(up bool) bool {
+	li := m.comp.LineInfo()
+	if up {
+		return m.comp.Line() > 0 || li.RowOffset > 0
+	}
+	return m.comp.Line() < m.comp.LineCount()-1 || li.RowOffset < li.Height-1
 }
 
 var (

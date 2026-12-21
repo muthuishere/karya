@@ -33,7 +33,7 @@ import (
 
 func TestMain(m *testing.M) {
 	switch os.Getenv("KARYA_FAKE") {
-	case "acp":
+	case "acp", "acpvision":
 		fakeACP()
 		os.Exit(0)
 	case "ndjson":
@@ -111,10 +111,10 @@ func fakeACP() {
 			ID     json.RawMessage `json:"id"`
 			Method string          `json:"method"`
 			Params struct {
-				ModeID  string                  `json:"modeId"`
-				ModelID string                  `json:"modelId"`
-				Value   any                     `json:"value"`
-				Prompt  []struct{ Text string } `json:"prompt"`
+				ModeID  string                                        `json:"modeId"`
+				ModelID string                                        `json:"modelId"`
+				Value   any                                           `json:"value"`
+				Prompt  []struct{ Type, Text, MimeType, Data string } `json:"prompt"`
 			} `json:"params"`
 		}
 		if json.Unmarshal(in.Bytes(), &msg) != nil || msg.ID == nil || msg.Method == "" {
@@ -123,7 +123,8 @@ func fakeACP() {
 		var result any = map[string]any{}
 		switch msg.Method {
 		case "initialize":
-			result = map[string]any{"protocolVersion": 1}
+			result = map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{
+				"promptCapabilities": map[string]any{"image": os.Getenv("KARYA_FAKE") == "acpvision"}}}
 		case "session/new":
 			result = map[string]any{"sessionId": "s1"}
 		case "session/set_mode":
@@ -133,9 +134,12 @@ func fakeACP() {
 		case "session/set_model":
 			model = msg.Params.ModelID
 		case "session/prompt":
-			text := ""
+			text, images := "", ""
 			for _, p := range msg.Params.Prompt {
 				text += p.Text
+				if p.Type == "image" && len(p.Data) > 100 {
+					images += " image=" + p.MimeType
+				}
 			}
 			perm := "-"
 			if strings.Contains(text, "EDIT") {
@@ -169,7 +173,7 @@ func fakeACP() {
 			}
 			send(map[string]any{"method": "session/update", "params": map[string]any{"sessionId": "s1",
 				"update": map[string]any{"sessionUpdate": "agent_message_chunk",
-					"content": map[string]any{"type": "text", "text": fmt.Sprintf("acp mode=%s model=%s perm=%s", mode, model, perm)}}}})
+					"content": map[string]any{"type": "text", "text": fmt.Sprintf("acp mode=%s model=%s perm=%s%s", mode, model, perm, images)}}}})
 			result = map[string]any{"stopReason": "end_turn"}
 		}
 		send(map[string]any{"id": msg.ID, "result": result})
@@ -332,7 +336,8 @@ func config(t *testing.T, http string) string {
 		"fakehttp": map[string]any{"baseURL": http, "key": "env:FAKE_KEY"},
 		"fakeacp": map[string]any{"kind": "acp", "command": []string{exe}, "env": []string{"KARYA_FAKE=acp"},
 			"askMode": "careful", "bypassMode": "yolo"},
-		"adapter": map[string]any{"kind": "exec", "command": []string{exe}, "env": []string{"KARYA_FAKE=ndjson"}},
+		"seeingacp": map[string]any{"kind": "acp", "command": []string{exe}, "env": []string{"KARYA_FAKE=acpvision"}},
+		"adapter":   map[string]any{"kind": "exec", "command": []string{exe}, "env": []string{"KARYA_FAKE=ndjson"}},
 		"cli": map[string]any{"kind": "exec", "format": "text", "command": []string{exe, "--ask", "{prompt}", "--model={model}"},
 			"env": []string{"KARYA_FAKE=text"}, "askArgs": []string{"--safe"}, "bypassArgs": []string{"--yolo"}},
 		"pipe":    map[string]any{"kind": "exec", "format": "text", "command": []string{exe}, "env": []string{"KARYA_FAKE=text"}},
