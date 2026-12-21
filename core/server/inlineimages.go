@@ -219,6 +219,26 @@ func (e *Toolnexus) imageStyle(session string, p Provider) tn.ClientStyle {
 	return p.Style
 }
 
+// shapeFor is the shape for the images of a message with these blocks. For
+// Anthropic that is toolnexus's own part shape when the message holds nothing
+// but text and images: toolnexus takes such a list for its parts, writes
+// Anthropic's blocks from it, and fails the turn on an image that already is
+// one. A list with anything else, as a tool result, goes out as it is.
+func shapeFor(style tn.ClientStyle, blocks []any) tn.ClientStyle {
+	if style != tn.StyleAnthropic {
+		return style
+	}
+	for _, b := range blocks {
+		m, _ := b.(map[string]any)
+		switch m["type"] {
+		case "text", "image", "image_url":
+		default:
+			return style
+		}
+	}
+	return partStyle
+}
+
 // imageBlock is the request block for an image in the provider's dialect.
 func imageBlock(style tn.ClientStyle, p tn.ContentPart) map[string]any {
 	if style == partStyle {
@@ -371,7 +391,7 @@ func (e *Toolnexus) inlineImages(session string, noNew bool, style tn.ClientStyl
 			continue
 		}
 		if blocks, isArr := m["content"].([]any); isArr {
-			if norm, changed := normalizeMessageImages(style, blocks); changed {
+			if norm, changed := normalizeMessageImages(shapeFor(style, blocks), blocks); changed {
 				if out == nil {
 					out = append([]any(nil), msgs...)
 				}
@@ -403,7 +423,7 @@ func (e *Toolnexus) inlineImages(session string, noNew bool, style tn.ClientStyl
 				continue
 			}
 			if part, ok := e.images.get(p); ok {
-				blocks = append(blocks, imageBlock(style, part))
+				blocks = append(blocks, imageBlock(shapeFor(style, nil), part)) // next to text only
 				budget--
 			}
 		}

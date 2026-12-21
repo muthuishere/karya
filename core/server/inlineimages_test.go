@@ -78,8 +78,7 @@ func TestInlineImagesAddsBlocksAndKeepsBytesStable(t *testing.T) {
 	}
 	first, _ := json.Marshal(ov.Messages)
 	blocks := ov.Messages[0].(map[string]any)["content"].([]any)
-	src := blocks[1].(map[string]any)["source"].(map[string]any)
-	data, _ := base64.StdEncoding.DecodeString(src["data"].(string))
+	data, _ := base64.StdEncoding.DecodeString(blocks[1].(map[string]any)["data"].(string))
 	cfg, ok := decodable(data)
 	if !ok || cfg.Width > maxImageSide {
 		t.Fatalf("sent image %v %v", cfg, ok)
@@ -157,14 +156,22 @@ func TestInlineImagesNormalizesAcrossProviderSwitch(t *testing.T) {
 		t.Fatalf("expected openai image_url block, got %s", b)
 	}
 
-	// 2. OpenAI image_url block in history -> switching to Anthropic converts to image/source.
+	// 2. OpenAI image_url block in history -> switching to Anthropic converts to
+	// a toolnexus part, which toolnexus sends as image/source; next to a tool
+	// result, which goes out as it is, to image/source.
 	ov2, _ := e.inlineImages("s", false, tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: ov.Messages}, nil)
 	if ov2 == nil {
 		t.Fatal("expected override converting openai image_url block to anthropic")
 	}
 	b2, _ := json.Marshal(ov2.Messages)
-	if !strings.Contains(string(b2), `"type":"image"`) || !strings.Contains(string(b2), `"media_type":"image/png"`) || !strings.Contains(string(b2), `"data":"QUJD"`) {
-		t.Fatalf("expected anthropic image block, got %s", b2)
+	if !strings.Contains(string(b2), `"type":"image"`) || !strings.Contains(string(b2), `"mimeType":"image/png"`) || !strings.Contains(string(b2), `"data":"QUJD"`) {
+		t.Fatalf("expected an image part, got %s", b2)
+	}
+	mixed := []any{map[string]any{"role": "user", "content": append([]any{map[string]any{"type": "tool_result", "tool_use_id": "t", "content": "x"}},
+		ov.Messages[0].(map[string]any)["content"].([]any)...)}}
+	ovm, _ := e.inlineImages("s", false, tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: mixed}, nil)
+	if bm, _ := json.Marshal(ovm); !strings.Contains(string(bm), `"media_type":"image/png"`) {
+		t.Fatalf("expected anthropic image block, got %s", bm)
 	}
 
 	// 3. Malformed image block (neither data nor url) is dropped, keeping the text path.
