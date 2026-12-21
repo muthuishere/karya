@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -66,7 +67,7 @@ func buildHarness(mode, dir string, opts harnessOpts) (tn.Harness, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &freehandHarness{Adapter: a, planMode: opts.planMode}, nil
+		return &freehandHarness{Adapter: a, planMode: opts.planMode, noImages: opts.noImages}, nil
 	default:
 		return nil, fmt.Errorf("unknown harness %q", mode)
 	}
@@ -111,6 +112,7 @@ var freehandPlanTools = map[string]bool{"read": true, "grep": true, "glob": true
 type freehandHarness struct {
 	*freehand.Adapter
 	planMode func() bool
+	noImages func() bool
 
 	mu   sync.Mutex
 	last *tn.Toolkit // the toolkit the last run was given, for /context
@@ -128,6 +130,55 @@ var (
 	_ tn.RunTools = (*freehandHarness)(nil)
 	_ tn.RunEnder = (*freehandHarness)(nil)
 )
+
+// Hooks implements tn.Harness. The adapter sends its own transcript file,
+// which keeps an image after the host's history lost it: once the model has
+// refused images they are taken out of what is sent, or every later turn
+// would be refused too. The file keeps them, for a model that takes them.
+func (h *freehandHarness) Hooks() *tn.Hooks {
+	hk := h.Adapter.Hooks()
+	if hk == nil || hk.BeforeLLM == nil || h.noImages == nil {
+		return hk
+	}
+	out := *hk
+	out.BeforeLLM = func(ctx context.Context, ev tn.BeforeLLMEvent) (*tn.LLMOverride, error) {
+		ov, err := hk.BeforeLLM(ctx, ev)
+		if err == nil && ov != nil && ov.Send != nil && h.noImages() {
+			ov.Send = withoutImages(ov.Send)
+		}
+		return ov, err
+	}
+	return &out
+}
+
+// withoutImages is msgs with every image part of the transcript's messages
+// replaced by a text note.
+func withoutImages(msgs []any) []any {
+	out := make([]any, len(msgs))
+	for i, raw := range msgs {
+		out[i] = raw
+		m, _ := raw.(map[string]any)
+		var cp map[string]any
+		for _, k := range []string{"content", "parts"} {
+			parts, ok := m[k].([]tn.ContentPart)
+			if !ok {
+				continue
+			}
+			clean := make([]tn.ContentPart, len(parts))
+			for j, p := range parts {
+				if clean[j] = p; p.Type == tn.PartImage {
+					clean[j] = tn.Text(removedNote)
+				}
+			}
+			if cp == nil {
+				cp = maps.Clone(m)
+			}
+			cp[k] = clean
+			out[i] = cp
+		}
+	}
+	return out
+}
 
 // Tools implements tn.Harness for callers without a run context; the loop uses
 // ToolsForRun.

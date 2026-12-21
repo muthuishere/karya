@@ -3,8 +3,12 @@ package server
 import (
 	"bytes"
 	"encoding/base64"
+	"fmt"
 	"image"
+	"net/url"
 	"os"
+	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -17,7 +21,8 @@ import (
 // Images named in a user prompt (a pasted screenshot is saved to a file and
 // its path typed into the prompt) are sent to API providers as image blocks,
 // resized, at request time. The prompt keeps the path too, so an ACP agent
-// or a CLI can open the file itself. Toolnexus saves the request as sent, so
+// or a CLI can open the file itself; an ACP agent that takes images gets the
+// newest prompt's as image blocks too. Toolnexus saves the request as sent, so
 // the stored prompt then holds the image and it is not encoded again. The
 // encoding is deterministic and cached by file, so the same history gives
 // the same bytes and the prompt cache holds.
@@ -32,27 +37,46 @@ const (
 
 var (
 	// quotedImageRe: a path in quotes, which may hold spaces ("/tmp/my shot.png").
-	quotedImageRe = regexp.MustCompile(`(?i)["']((?:/|~/|[A-Za-z]:\\)[^"'\n]*?\.(?:png|jpe?g|gif|webp))["']`)
-	// promptImageRe: a bare path, up to the first space.
-	promptImageRe = regexp.MustCompile(`(?i)(?:^|[\s(\[])((?:/|~/|[A-Za-z]:\\)[^\s"'()\[\]]*?\.(?:png|jpe?g|gif|webp))\b`)
+	// It may start with @ or be a file:// URL, as the bare one below.
+	quotedImageRe = regexp.MustCompile(`(?i)["']@?(?:file://(?:localhost)?)?((?:/|~/|[A-Za-z]:\\)[^"'\n]*?\.(?:png|jpe?g|gif|webp))["']`)
+	// apostropheImageRe: a path in double quotes that has an apostrophe in it.
+	apostropheImageRe = regexp.MustCompile(`(?i)"@?(?:file://(?:localhost)?)?((?:/|~/|[A-Za-z]:\\)[^"\n]*?\.(?:png|jpe?g|gif|webp))"`)
+	// promptImageRe: a bare path, up to the first space. Terminals and
+	// multiplexers paste a saved screenshot as "@/path" or "file:///path".
+	promptImageRe = regexp.MustCompile(`(?i)(?:^|[\s(\[])@?(?:file://(?:localhost)?)?((?:/|~/|[A-Za-z]:\\)[^\s"'()\[\]]*?\.(?:png|jpe?g|gif|webp))\b`)
 )
 
-// promptImagePaths returns the image files a prompt names that exist, in
-// order of appearance, once each.
+// promptImagePaths returns the image files a prompt names that exist and are
+// small enough to send, in order of appearance, once each.
 func promptImagePaths(text string) []string {
+	var out []string
+	for _, f := range promptImageFiles(text) {
+		if f.size <= maxInlineSource {
+			out = append(out, f.path)
+		}
+	}
+	return out
+}
+
+type imageFile struct {
+	path string
+	size int64
+}
+
+// promptImageFiles is promptImagePaths before the size limit.
+func promptImageFiles(text string) []imageFile {
 	type hit struct {
 		at   int
 		path string
 	}
 	var hits []hit
-	for _, m := range quotedImageRe.FindAllStringSubmatchIndex(text, -1) {
-		hits = append(hits, hit{m[2], text[m[2]:m[3]]})
-	}
-	for _, m := range promptImageRe.FindAllStringSubmatchIndex(text, -1) {
-		hits = append(hits, hit{m[2], text[m[2]:m[3]]})
+	for _, re := range []*regexp.Regexp{quotedImageRe, apostropheImageRe, promptImageRe} {
+		for _, m := range re.FindAllStringSubmatchIndex(text, -1) {
+			hits = append(hits, hit{m[2], text[m[2]:m[3]]})
+		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].at < hits[j].at })
-	var out []string
+	var out []imageFile
 	seen := map[string]bool{}
 	for _, h := range hits {
 		p := h.path
@@ -61,15 +85,56 @@ func promptImagePaths(text string) []string {
 				p = home + p[1:]
 			}
 		}
-		if seen[p] {
+		st, err := os.Stat(p)
+		if err != nil { // a file:// URL has its spaces as %20
+			if d, derr := url.PathUnescape(p); derr == nil && d != p {
+				p = d
+				st, err = os.Stat(p)
+			}
+		}
+		if err != nil || !st.Mode().IsRegular() || seen[p] {
 			continue
 		}
-		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && st.Size() <= maxInlineSource {
-			seen[p] = true
-			out = append(out, p)
-		}
+		seen[p] = true
+		out = append(out, imageFile{p, st.Size()})
 	}
 	return out
+}
+
+// noteImages tells the user, through notice, about every image prompt names
+// that the model will not get as an image, and why. Nothing is dropped in
+// silence: a pasted screenshot the model never saw looks like a bad answer.
+func (e *Toolnexus) noteImages(session string, p Provider, prompt string, notice func(string)) {
+	if notice == nil {
+		return
+	}
+	files := promptImageFiles(prompt)
+	if len(files) == 0 {
+		return
+	}
+	n := "The image in this prompt was"
+	if len(files) > 1 {
+		n = fmt.Sprintf("The %d images in this prompt were", len(files))
+	}
+	switch {
+	case len(p.Exec) > 0 || len(p.ACP) > 0 && !e.acpTakesImages(p):
+		notice(fmt.Sprintf("%s not sent as an image: %s takes text only, so it gets the file path and has to open the file itself.", n, p.label()))
+		return
+	case e.noInline(session):
+		notice(fmt.Sprintf("%s not sent: %s refused images earlier in this session, so it gets the file path only. Another model may take them.", n, p.label()))
+		return
+	}
+	sent := 0
+	for _, f := range files {
+		name := filepath.Base(f.path)
+		if f.size > maxInlineSource {
+			notice(fmt.Sprintf("%s was not sent as an image: it is %d MB, over the %d MB limit. The model gets its path only.", name, f.size>>20, maxInlineSource>>20))
+		} else if _, ok := e.images.get(f.path); !ok {
+			notice(fmt.Sprintf("%s was not sent as an image: it could not be read as one (damaged, or another format). The model gets its path only.", name))
+		} else if sent++; sent > maxInlineImages {
+			notice(fmt.Sprintf("%s was not sent as an image: a request carries at most %d. The model gets its path only.", name, maxInlineImages))
+		}
+	}
 }
 
 type inlined struct {
@@ -127,8 +192,31 @@ func encodeImageFile(path string) tn.ContentPart {
 	return tn.ContentPart{Type: tn.PartImage, MimeType: mime, Data: base64.StdEncoding.EncodeToString(raw)}
 }
 
+// partStyle asks for images as toolnexus's own part shape, not a provider's.
+// The freehand harness builds the request from its transcript and reads
+// images only in that shape or Anthropic's: an OpenAI image_url block lost
+// its image there without a word.
+const partStyle tn.ClientStyle = "part"
+
+// imageStyle is the shape session's images are given in.
+func (e *Toolnexus) imageStyle(session string, p Provider) tn.ClientStyle {
+	if h, _ := e.harnessFor(session, p); h == HarnessFreehand {
+		return partStyle
+	}
+	return p.Style
+}
+
 // imageBlock is the request block for an image in the provider's dialect.
 func imageBlock(style tn.ClientStyle, p tn.ContentPart) map[string]any {
+	if style == partStyle {
+		b := map[string]any{"type": "image"}
+		for k, v := range map[string]string{"mimeType": p.MimeType, "data": p.Data, "url": p.URL} {
+			if v != "" {
+				b[k] = v
+			}
+		}
+		return b
+	}
 	if style == tn.StyleAnthropic {
 		if p.Data != "" {
 			return map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": p.MimeType, "data": p.Data}}
@@ -189,8 +277,8 @@ func normalizeImageBlock(style tn.ClientStyle, m map[string]any) (repl any, chan
 		if data == "" && url == "" {
 			return nil, true, true
 		}
-		if style == tn.StyleAnthropic && hasAnthropicSource {
-			return m, false, false
+		if hasAnthropicSource == (style == tn.StyleAnthropic) && style != tn.StyleOpenAI {
+			return m, false, false // already in style's shape
 		}
 		return imageBlock(style, tn.ContentPart{Type: tn.PartImage, MimeType: mime, Data: data, URL: url}), true, false
 
@@ -200,7 +288,7 @@ func normalizeImageBlock(style tn.ClientStyle, m map[string]any) (repl any, chan
 		if u == "" {
 			return nil, true, true
 		}
-		if style != tn.StyleAnthropic {
+		if style != tn.StyleAnthropic && style != partStyle {
 			return m, false, false
 		}
 		if mime, data, ok := parseDataURL(u); ok {
@@ -322,13 +410,66 @@ func (e *Toolnexus) inlineImages(session string, style tn.ClientStyle, ev tn.Bef
 	return &c, added
 }
 
-// inlineFor runs inlineImages for an API provider and records how many
-// images the request carries; ACP agents and CLIs get the path as typed.
-func (e *Toolnexus) inlineFor(session string, p Provider, ev tn.BeforeLLMEvent, ov *tn.LLMOverride) *tn.LLMOverride {
-	if len(p.ACP) > 0 || len(p.Exec) > 0 {
+// acpTakesImages reports whether the ACP agent behind p said it accepts
+// image blocks. False until it has been started.
+func (e *Toolnexus) acpTakesImages(p Provider) bool {
+	v, _ := e.acpImages.Load(p.Ref)
+	return v == true
+}
+
+// learnACPImages keeps what a started agent said it accepts. Toolnexus holds
+// that in an unexported field and has no accessor, so it is read by name; a
+// toolnexus that renames it reads as "text only", which the user is told.
+func (e *Toolnexus) learnACPImages(p Provider, acp *tn.ACPClient) {
+	f := reflect.ValueOf(acp).Elem().FieldByName("promptCaps")
+	if f.Kind() == reflect.Struct {
+		f = f.FieldByName("Image")
+	}
+	e.acpImages.Store(p.Ref, f.Kind() == reflect.Bool && f.Bool())
+}
+
+// inlineACP adds the newest prompt's images for an ACP agent. They are sent
+// for this call only (Send): the agent keeps its own transcript, so history
+// must not carry them again on every later turn.
+func (e *Toolnexus) inlineACP(p Provider, ev tn.BeforeLLMEvent, ov *tn.LLMOverride) *tn.LLMOverride {
+	msgs := ev.Messages
+	if ov != nil && ov.Messages != nil {
+		msgs = ov.Messages
+	}
+	last := len(msgs) - 1
+	if last < 0 || !e.acpTakesImages(p) {
 		return ov
 	}
-	ov, n := e.inlineImages(session, p.Style, ev, ov)
+	// The in-process client speaks the OpenAI message shape. Its session
+	// name is empty: a refusal by an API model says nothing about the agent.
+	one, n := e.inlineImages("", tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: msgs[last:]}, nil)
+	if n == 0 {
+		return ov
+	}
+	c := tn.LLMOverride{}
+	if ov != nil {
+		c = *ov
+	}
+	c.Send = append(append([]any(nil), msgs[:last]...), one.Messages...)
+	return &c
+}
+
+// inlineFor runs inlineImages for an API provider and records how many
+// images the request carries. An ACP agent gets the newest prompt's images
+// if it takes them; CLIs get the path as typed.
+func (e *Toolnexus) inlineFor(session string, p Provider, ev tn.BeforeLLMEvent, ov *tn.LLMOverride) *tn.LLMOverride {
+	return e.inlineAs(e.imageStyle(session, p), session, p, ev, ov)
+}
+
+// inlineAs is inlineFor with the images' shape given.
+func (e *Toolnexus) inlineAs(style tn.ClientStyle, session string, p Provider, ev tn.BeforeLLMEvent, ov *tn.LLMOverride) *tn.LLMOverride {
+	if len(p.Exec) > 0 {
+		return ov
+	}
+	if len(p.ACP) > 0 {
+		return e.inlineACP(p, ev, ov)
+	}
+	ov, n := e.inlineImages(session, style, ev, ov)
 	if e.inputCompressOn() {
 		msgs := ev.Messages
 		if ov != nil && ov.Messages != nil {
@@ -353,7 +494,7 @@ func (e *Toolnexus) inlineFor(session string, p Provider, ev tn.BeforeLLMEvent, 
 
 // Inlining is switched off for a session whose provider rejected a request
 // that carried inlined images (a model without vision, or an image it cannot
-// read); the paths stay in the prompt.
+// read); the paths stay in the prompt. Picking a model turns it on again.
 func (e *Toolnexus) noInline(session string) bool {
 	_, off := e.inlineOff.Load(session)
 	return off

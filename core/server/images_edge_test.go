@@ -192,6 +192,7 @@ func TestPromptImagePathsForms(t *testing.T) {
 	}
 	a, b, c := mk("a.png"), mk("b.JPG"), mk("dir with space/c d.webp")
 	jpeg := mk("e.jpeg")
+	apos := writeImg(t, filepath.Join(dir, "Bob's shot.png"), imgBytes(t, "png", 3, 3))
 	homeImg := filepath.Join(home, "shot.gif")
 	os.WriteFile(homeImg, []byte("x"), 0o600)
 	os.Mkdir(filepath.Join(dir, "folder.png"), 0o755)
@@ -210,7 +211,15 @@ func TestPromptImagePathsForms(t *testing.T) {
 		{"\"~/shot.gif\"", []string{homeImg}},
 		{a + "x is not it", nil},
 		{"https://example.com" + a, nil},
-		{"file://" + a, nil},
+		{"file://" + a, []string{a}}, // as some terminals paste a saved screenshot
+		{"file://localhost" + a, []string{a}},
+		{"file://" + strings.ReplaceAll(c, " ", "%20"), []string{c}},
+		{"@" + a, []string{a}},
+		{"look at @" + a + " please", []string{a}},
+		{"\"@" + c + "\"", []string{c}},
+		{"\"" + apos + "\"", []string{apos}},
+		{"what is\"" + c + "\"this", []string{c}}, // a pasted token against a word
+		{"mail@" + a, nil},
 		{"no/leading/slash.png", nil},
 		{filepath.Join(dir, "folder.png"), nil},
 		{filepath.Join(dir, "missing.png"), nil},

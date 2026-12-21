@@ -493,6 +493,15 @@ func (te *threadEntry) sharedHooks(e *Toolnexus) *tn.Hooks {
 		return h
 	}
 	return &tn.Hooks{
+		BeforeLLM: func(_ context.Context, ev tn.BeforeLLMEvent) (*tn.LLMOverride, error) {
+			te.mu.Lock()
+			p, key, style := te.provider, threadStoreKey(te.meta.Session, te.meta.ID), te.provider.Style
+			if te.meta.Harness == HarnessFreehand {
+				style = partStyle
+			}
+			te.mu.Unlock()
+			return e.inlineAs(style, key, p, ev, nil), nil // images a prompt names, as in the main session
+		},
 		BeforeTool: func(ctx context.Context, ev tn.BeforeToolEvent) (*tn.ToolOverride, error) {
 			if f := get().BeforeTool; f != nil {
 				ov, err := f(ctx, ev)
@@ -624,6 +633,7 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 			return fmt.Errorf("%s: start ACP agent: %w", p.label(), err)
 		}
 		te.acp = acp
+		e.learnACPImages(p, acp)
 		te.client = tn.CreateInProcessClient(tn.InProcessOptions{
 			Model:          p.Model,
 			Generate:       acp.Generate,
@@ -644,6 +654,7 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 		var err error
 		prov, _, _ := strings.Cut(p.Ref, "/")
 		harness, err = buildHarness(te.meta.Harness, workDir, harnessOpts{
+			noImages:      func() bool { return e.noInline(storeKey) },
 			hooks:         hooks,
 			provider:      prov,
 			model:         p.Model,
@@ -920,6 +931,12 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 	if err := e.ensureThreadClient(initCtx, te, ty, p, mode); err != nil {
 		return "", err
 	}
+	if ti != nil && ti.h.OnNotice != nil {
+		te.mu.Lock()
+		name, key := te.meta.Name, threadStoreKey(session, te.meta.ID)
+		te.mu.Unlock()
+		e.noteImages(key, p, prompt, func(s string) { ti.h.OnNotice("thread " + name + ": " + s) })
+	}
 
 	var host *Host
 	if ti != nil {
@@ -1145,6 +1162,9 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 				case "error":
 					if ev.Err != nil {
 						runErr = ev.Err
+						if e.store != nil && acp == nil && len(p.Exec) == 0 { // a refused image must not fail every later turn too
+							runErr = e.repairAfterReject(storeKey, p, before, ev.Err)
+						}
 					}
 				}
 			}

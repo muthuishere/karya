@@ -187,6 +187,7 @@ type Toolnexus struct {
 	inlineOff sync.Map   // session -> struct{}: the provider refused inlined images
 	guardSeen sync.Map   // session+note -> struct{}: a history repair already logged (historyguard.go)
 	inlineNow sync.Map   // session -> int: images inlined into the request in flight
+	acpImages sync.Map   // provider ref -> bool: its ACP agent takes image blocks
 
 	hk      *hooks.Dispatcher // the user's lifecycle hooks (hookfire.go); nil = none
 	hst     hookState
@@ -470,6 +471,7 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	if err != nil {
 		return nil, err
 	}
+	typed := prompt                       // before reminders: only what the user sent counts for noteImages
 	if e.fhist != nil && e.store != nil { // rewind restores files by turn (filehistory.go)
 		if hist, herr := e.store.Get(session); herr == nil {
 			e.fhist.beginTurn(session, len(hist))
@@ -494,8 +496,10 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 		return nil, err
 	}
 	if p, err := e.ProviderFor(session); over != nil && len(over.Exec) > 0 {
+		e.noteImages(session, *over, typed, h.OnNotice)
 		return e.runExec(ctx, session, prompt, *over, h), nil
 	} else if over == nil && err == nil && len(p.Exec) > 0 {
+		e.noteImages(session, p, typed, h.OnNotice)
 		return e.runExec(ctx, session, prompt, p, h), nil
 	}
 	var sc *sessClient
@@ -554,6 +558,7 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	if err != nil {
 		return nil, err
 	}
+	e.noteImages(session, sc.p, typed, h.OnNotice)
 	tk := e.tk.Load()
 	if sc.code {
 		tk = e.cmToolkit(e.cmFor(session))
@@ -634,6 +639,7 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 			return nil, fmt.Errorf("%s: start ACP agent: %w", p.label(), err)
 		}
 		sc.acp = acp
+		e.learnACPImages(p, acp)
 		sc.c = tn.CreateInProcessClient(tn.InProcessOptions{
 			Model:          p.Model,
 			Generate:       acp.Generate,
@@ -680,6 +686,7 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 		prov, _, _ := strings.Cut(p.Ref, "/")
 		harness, err = buildHarness(hMode, e.root, harnessOpts{
 			planMode:      planMode,
+			noImages:      func() bool { return e.noInline(session) },
 			prompt:        sp.System,
 			replacePrompt: true,
 			hooks:         hooks,

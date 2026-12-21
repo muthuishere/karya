@@ -105,6 +105,11 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 		h: TurnHooks{
 			Mode: req.Mode,
 			Host: &Host{S: srv, Session: session, Mode: req.Mode},
+			OnNotice: func(text string) {
+				if srv != nil && validID(session) {
+					srv.emit(srv.sessionFor(session), wire.Frame{Kind: wire.KindNotice, Text: text})
+				}
+			},
 		},
 	}
 	if ctx == nil {

@@ -458,6 +458,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, intr <-ch
 				conn.Send(wire.Frame{Kind: wire.KindAnswer, Session: f.Session, Turn: f.Turn, ID: f.ID, Answer: "no"})
 			case wire.KindCompacted:
 				fmt.Fprintf(stderr, "~ context compacted (%d -> %d tokens)\n", f.TokensBefore, f.TokensAfter)
+			case wire.KindNotice:
+				endLine()
+				fmt.Fprintf(stderr, "karya-p: %s\n", f.Text)
 			case wire.KindUsage:
 				res.Usage = f.Usage
 			case wire.KindTodo:

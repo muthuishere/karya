@@ -214,6 +214,7 @@ func (e *Toolnexus) SetModel(session, ref string) (string, error) {
 		return "", err
 	}
 	prev := e.ModelFor(session)
+	e.inlineOff.Delete(session) // the model picked may take the images the last one refused
 	switching := prev != p.Ref
 	if switching {
 		r := e.fireEvent(context.Background(), hooks.PreModelSwitch, session, map[string]any{"from": prev, "to": p.Ref})
@@ -259,6 +260,7 @@ func (e *Toolnexus) SetSessionModel(session, ref string) (string, error) {
 		return "", err
 	}
 	prev := e.ModelFor(session)
+	e.inlineOff.Delete(session)
 	e.smu.Lock()
 	e.smodel[session] = p.Ref
 	e.saveSessionModels()

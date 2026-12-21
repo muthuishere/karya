@@ -143,13 +143,14 @@ func (e *Toolnexus) harnessFor(session string, p Provider) (string, string) {
 // harnessOpts configures buildHarness for freehand sessions and threads.
 type harnessOpts struct {
 	planMode      func() bool
-	prompt        string    // overrides freehandPrompt when non-empty
-	replacePrompt bool      // use PromptReplace instead of PromptAppend
-	hooks         *tn.Hooks // host hooks for tn-tool calls
-	provider      string    // provider prefix for pricing lookup
-	model         string    // fallback model name for pricing lookup
-	contextWindow int       // model context window in tokens (0 = unknown)
-	stateDir      string    // overrides default <dir>/.karya/freehand when non-empty
+	noImages      func() bool // the model refused images: send none (nil = never)
+	prompt        string      // overrides freehandPrompt when non-empty
+	replacePrompt bool        // use PromptReplace instead of PromptAppend
+	hooks         *tn.Hooks   // host hooks for tn-tool calls
+	provider      string      // provider prefix for pricing lookup
+	model         string      // fallback model name for pricing lookup
+	contextWindow int         // model context window in tokens (0 = unknown)
+	stateDir      string      // overrides default <dir>/.karya/freehand when non-empty
 }
 
 // toolBudget is KARYA_TOOL_BUDGET, else 5% of the planning window.

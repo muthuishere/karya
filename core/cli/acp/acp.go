@@ -655,6 +655,8 @@ func update(f wire.Frame) map[string]any {
 			entries = append(entries, map[string]string{"content": t.Text, "priority": "medium", "status": st})
 		}
 		return map[string]any{"sessionUpdate": "plan", "entries": entries}
+	case wire.KindNotice: // e.g. an image the model could not be given
+		return map[string]any{"sessionUpdate": "agent_thought_chunk", "content": map[string]string{"type": "text", "text": "(" + f.Text + ")\n"}}
 	case wire.KindCompacted:
 		return map[string]any{"sessionUpdate": "agent_thought_chunk", "content": map[string]string{"type": "text",
 			"text": fmt.Sprintf("(context compacted: %d → %d tokens)", f.TokensBefore, f.TokensAfter)}}
