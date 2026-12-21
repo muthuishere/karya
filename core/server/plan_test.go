@@ -10,6 +10,7 @@ import (
 	"github.com/muthuishere/karya/core/loader"
 	"github.com/muthuishere/karya/core/providers"
 	"github.com/muthuishere/karya/core/transcript"
+	"github.com/muthuishere/karya/core/wire"
 	tn "github.com/muthuishere/toolnexus/golang"
 )
 
@@ -336,5 +337,31 @@ func TestPlanToolsHeadlessExit(t *testing.T) {
 	res, err := et.Execute(map[string]any{}, &tn.ToolContext{Ctx: ctx})
 	if err != nil || res.IsError || !strings.Contains(res.Output, "headless") {
 		t.Fatalf("headless exit_plan_mode failed: res=%+v err=%v", res, err)
+	}
+}
+
+// Two quick shift+tabs send "plan on" and "plan off" back to back. They take
+// effect in that order, and before a query or prompt sent after them:
+// otherwise the terminal says bypass while the server still blocks changes.
+func TestPlanQueriesTakeEffectInOrder(t *testing.T) {
+	h := start(t, reply{texts: []string{"hi"}}, reply{})
+	c := h.dial(t)
+	c.send(wire.Frame{Kind: wire.KindSubmit, Prompt: "go", Mode: ModeBypass})
+	fs := c.until(wire.KindDone)
+	sess := fs[len(fs)-1].Session
+	for i := range 300 {
+		var seqs []uint64
+		for _, arg := range []string{"on", "off", "on", "off", "status"} {
+			seqs = append(seqs, c.send(wire.Frame{Kind: wire.KindQuery, Query: "plan", Text: arg, Session: sess}))
+		}
+		for j, seq := range seqs {
+			f := c.recv()
+			if f.ReplyTo != seq {
+				t.Fatalf("round %d: answer %d is for request %d, want %d", i, j, f.ReplyTo, seq)
+			}
+			if j == len(seqs)-1 && f.Output != "plan mode: off" {
+				t.Fatalf("round %d: after on, off, on, off: %q", i, f.Output)
+			}
+		}
 	}
 }

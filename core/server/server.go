@@ -208,6 +208,7 @@ type conn struct {
 	sessions     map[string]struct{} // attached sessions
 	threadFilter map[string]string   // session -> ThreadID filter ("" = all frames)
 	last         string              // session of the latest submit
+	planned      chan struct{}       // closed once every plan query so far took effect (read loop only)
 }
 
 func (c *conn) matchesThread(session, threadID string) bool {
@@ -260,6 +261,10 @@ func (s *Server) handle(nc net.Conn) {
 		}
 		switch f.Kind {
 		case wire.KindSubmit:
+			if c.planned != nil { // a prompt runs in the mode set before it
+				<-c.planned
+				c.planned = nil
+			}
 			s.submit(c, f)
 		case wire.KindCancel:
 			s.cancel(c, f)

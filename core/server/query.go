@@ -84,7 +84,15 @@ func (s *Server) query(c *conn, f wire.Frame) {
 		// it resolves instead of "unknown session".
 		s.sessionFor(f.Session)
 	}
+	before, done := c.planned, make(chan struct{})
+	if f.Query == "plan" { // on and off take effect in the order they were sent
+		c.planned = done
+	}
 	go func() { // agents dials other servers; keep the read loop free
+		defer close(done)
+		if f.Query == "plan" && before != nil {
+			<-before
+		}
 		limit := 5 * time.Second
 		if f.Query == "models" || f.Query == "inventory" || f.Query == "model" || f.Query == "handover" || f.Query == "thread_op" { // waits for startup, then asks every provider or runs a foreground thread turn
 			limit = 60 * time.Second
