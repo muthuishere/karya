@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/muthuishere/karya/core/shell"
 )
 
 // IsCommandRef says whether ref is "${<command>}": a shell command whose
@@ -81,7 +84,12 @@ func runCommandRef(ref string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	c := exec.CommandContext(ctx, "sh", "-c", inner)
+	c := shell.Command(ctx, inner)
+	if runtime.GOOS == "windows" {
+		if sh, err := exec.LookPath("sh"); err == nil { // references written for Git's sh keep working
+			c = exec.CommandContext(ctx, sh, "-c", inner)
+		}
+	}
 	var out bytes.Buffer
 	c.Stdout = &out
 	if err := c.Run(); err != nil {

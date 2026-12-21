@@ -7,12 +7,13 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
+
+	"github.com/muthuishere/karya/core/osfile"
+	"github.com/muthuishere/karya/core/shell"
 )
 
 const cmdMaxLines = 50 // per fire; more are counted, not shown
@@ -26,7 +27,7 @@ func (s *Server) runCommand(ctx context.Context, w *watch) {
 	if w.Filter != "" {
 		re, _ = regexp.Compile(w.Filter)
 	}
-	cmd := shellCommand(w.Target)
+	cmd := shell.Command(context.Background(), w.Target)
 	cmd.Dir = s.Root
 	setProcGroup(cmd)
 	out, err := cmd.StdoutPipe()
@@ -103,13 +104,6 @@ func exitText(err error) string {
 	return err.Error()
 }
 
-func shellCommand(c string) *exec.Cmd {
-	if runtime.GOOS == "windows" {
-		return exec.Command("cmd", "/C", c)
-	}
-	return exec.Command("sh", "-c", c)
-}
-
 // ---- persistence: watches survive a server restart ----
 
 type savedWatch struct {
@@ -139,7 +133,7 @@ func (s *Server) saveWatches() {
 	os.MkdirAll(filepath.Dir(p), 0o700)
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err == nil {
-		err = os.Rename(tmp, p)
+		err = osfile.Rename(tmp, p)
 		if err == nil {
 			return
 		}

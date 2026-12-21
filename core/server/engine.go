@@ -344,6 +344,8 @@ func (e *Toolnexus) rebuild(ctx context.Context) error {
 			extra = append(extra, shrinkingRead(b))
 		case "grep", "glob": // no .karya results (searchtools.go)
 			extra = append(extra, searchTool(b, e.root))
+		case "edit", "apply_patch", "bash": // line ends, quotes (fixtools.go)
+			extra = append(extra, fixTool(b, e.root))
 		}
 	}
 	tk, err := tn.CreateToolkit(ctx, tn.Options{

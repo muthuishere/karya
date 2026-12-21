@@ -11,9 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +21,8 @@ import (
 
 	tn "github.com/muthuishere/toolnexus/golang"
 
+	"github.com/muthuishere/karya/core/osfile"
+	"github.com/muthuishere/karya/core/shell"
 	"github.com/muthuishere/karya/core/sysprompt"
 	"github.com/muthuishere/karya/core/wire"
 	"github.com/muthuishere/karya/core/worktree"
@@ -354,7 +354,7 @@ func (e *Toolnexus) saveThreadManifest(session string) {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return
 	}
-	_ = os.Rename(tmp, p)
+	_ = osfile.Rename(tmp, p)
 }
 
 // Threads returns a snapshot of all threads for session in creation order.
@@ -627,8 +627,9 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 				// preserving the agent type's tool allowlist and any non-builtin tools.
 				wtBuiltins := tn.SelectBuiltins(tn.BuiltinsConfig{BaseDir: workDir, NotebookEdit: true, Background: tn.NewBackgroundShells()})
 				byName := map[string]tn.Tool{}
-				for _, bt := range wtBuiltins {
-					byName[bt.Name] = bt
+				for i, bt := range wtBuiltins {
+					bt = fixTool(bt, workDir)
+					wtBuiltins[i], byName[bt.Name] = bt, bt
 				}
 				var scoped []tn.Tool
 				if len(ty.Tools) > 0 {
@@ -888,12 +889,7 @@ type threadTurnOutcome struct {
 func runThreadVerify(dir, cmdStr string) (string, string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd", "/C", cmdStr)
-	} else {
-		cmd = exec.CommandContext(ctx, "sh", "-c", cmdStr)
-	}
+	cmd := shell.Command(ctx, cmdStr)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	snippet := firstLineSummary(string(out), 240)
