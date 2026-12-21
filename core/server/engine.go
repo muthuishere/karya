@@ -206,7 +206,12 @@ type Toolnexus struct {
 	th      thinkingState  // per-session thinking/reasoning override (thinking.go)
 	plan    planState      // per-session Plan Mode state (plan.go)
 	threads *threadManager // persistent child threads per session (threads.go)
-	routing routingState   // subagent routing, delegation, and per-agent usage (routing.go)
+
+	mailMu    sync.Mutex
+	mailrooms map[string]*mailroom // session -> its agents' mailboxes (mailbox.go)
+	tasksLive sync.Map             // session+id -> *liveTask: running task sub-agents (mailbox.go)
+
+	routing routingState // subagent routing, delegation, and per-agent usage (routing.go)
 }
 
 // coreTools are always sent with their full schema; everything else is
@@ -490,7 +495,13 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 		texts = append([]string{e.planReminder(session)}, queued...)
 	}
 	prompt = withReminderTexts(texts, prompt) // reminders.go (hook context arrives here too)
-	e.markImages(session, prompt, h.Images)
+	prompt = e.beginMainMail(session, prompt) // messages from its sub-agents (mailbox.go)
+	defer func() {
+		if err != nil {
+			e.endMainMail(ctx, session, h, false)
+		}
+	}()
+	e.markImages(session, prompt, h.Images) // the text as it is sent; a file only a message names is not in h.Images
 	e.ctel.beginTurn(session)
 	e.lastCtx.Delete(session) // known again only when this turn's provider reports it
 	e.turnUse.Delete(session)
@@ -500,10 +511,10 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	}
 	if p, err := e.ProviderFor(session); over != nil && len(over.Exec) > 0 {
 		e.noteImages(session, *over, typed, h.Images, h.OnNotice)
-		return e.runExec(ctx, session, prompt, *over, h), nil
+		return e.watchMainMail(ctx, session, h, e.runExec(ctx, session, prompt, *over, h)), nil
 	} else if over == nil && err == nil && len(p.Exec) > 0 {
 		e.noteImages(session, p, typed, h.Images, h.OnNotice)
-		return e.runExec(ctx, session, prompt, p, h), nil
+		return e.watchMainMail(ctx, session, h, e.runExec(ctx, session, prompt, p, h)), nil
 	}
 	var sc *sessClient
 	if over != nil {
@@ -576,7 +587,11 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	sc.stuck.reset()
 	sc.mu.Unlock()
 	if sc.acp != nil { // an ACP agent keeps its own history
-		return sc.c.StreamWithID(ctx, prompt, tk, session)
+		ch, err := sc.c.StreamWithID(ctx, prompt, tk, session)
+		if err != nil {
+			return nil, err
+		}
+		return e.watchMainMail(ctx, session, h, ch), nil
 	}
 	before, _ := e.store.Get(session)
 	ch, err := sc.c.StreamWithID(ctx, prompt, tk, session)
@@ -588,8 +603,12 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	out := make(chan tn.StreamEvent)
 	go func() {
 		defer close(out)
+		ok := false
+		defer func() { e.endMainMail(ctx, session, h, ok) }()
+		defer ti.over.Store(true)
 		defer e.refused.Delete(session)
 		for ev := range ch {
+			ok = ok || ev.Type == "done"
 			if ev.Type == "error" && ev.Err != nil {
 				ev.Err = e.repairAfterReject(session, sc.p, before, ev.Err)
 			}
@@ -803,6 +822,9 @@ func (sc *sessClient) sharedHooks(e *Toolnexus) *tn.Hooks {
 					e.noteBadModel(sc.p.Ref)
 					return nil, errStuck
 				}
+			}
+			if inj := roundMail(ctx, e.mail(sc.session), mailMain, ev, e.maxTurnsFor(sc.session)); inj != nil {
+				return inj, nil // a final round goes on with it, so the checks below run at the real end
 			}
 			if ev.Final && e.todos.open(sc.session) {
 				sc.mu.Lock()

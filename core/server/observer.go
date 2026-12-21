@@ -145,10 +145,13 @@ func (e *Toolnexus) observerReportTool(obs *armedObserver) tn.Tool {
 				te.mu.Lock()
 				st := te.meta.Status
 				te.mu.Unlock()
-				if st != ThreadStatusRunning && st != ThreadStatusWaitingApproval {
+				if !st.busy() {
 					return tn.ToolResult{IsError: true, Output: fmt.Sprintf("observed target %s is no longer running (status=%s)", obs.observedID, st)}, nil
 				}
-				te.queueMeta(note)
+				from := mailSender{"observer", "observer " + obs.name}
+				if _, err := e.mail(obs.session).post(te.id(), from, false, note, ""); err != nil {
+					return tn.ToolResult{IsError: true, Output: err.Error()}, nil
+				}
 				return tn.ToolResult{Output: "reported to observed thread"}, nil
 			default: // ObserverTargetCoordinator
 				if obs.notifyFn != nil {

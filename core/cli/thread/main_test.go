@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,8 @@ func TestCLIThreadHeadlessAgainstTestKaryad(t *testing.T) {
 	t.Setenv("HOME", home)
 	dir := t.TempDir()
 
+	hold := make(chan struct{})
+	letGo := sync.OnceFunc(func() { close(hold) })
 	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		var req struct {
@@ -33,6 +36,9 @@ func TestCLIThreadHeadlessAgainstTestKaryad(t *testing.T) {
 		last := ""
 		if len(req.Messages) > 0 {
 			last, _ = req.Messages[len(req.Messages)-1]["content"].(string)
+		}
+		if last == "hold" { // a turn that is still working
+			<-hold
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		c1, _ := json.Marshal(map[string]any{
@@ -46,6 +52,7 @@ func TestCLIThreadHeadlessAgainstTestKaryad(t *testing.T) {
 		_, _ = w.Write([]byte("data: " + string(c1) + "\n\ndata: " + string(c2) + "\n\ndata: [DONE]\n\n"))
 	}))
 	defer llm.Close()
+	defer letGo() // runs before llm.Close, which waits for the call
 
 	ln, err := server.Listen()
 	if err != nil {
@@ -118,5 +125,28 @@ func TestCLIThreadHeadlessAgainstTestKaryad(t *testing.T) {
 	code, _, errb = runCLI("read", "no-such-thread")
 	if code == 0 || !strings.Contains(strings.ToLower(errb), "thread") {
 		t.Fatalf("expected clear error for unknown thread: code=%d err=%q", code, errb)
+	}
+
+	// 6. A working thread takes a message, says so, and reads it as the
+	// command line's, not the user's.
+	if code, out, errb = runCLI("spawn", "--name", "busy", "hold"); code != 0 {
+		t.Fatalf("spawn: code=%d out=%q err=%q", code, out, errb)
+	}
+	code, out, errb = runCLI("send", "busy", "use", "port", "8123")
+	if code != 0 || !strings.HasPrefix(out, "Queued for thread") {
+		t.Fatalf("send to a working thread: code=%d out=%q err=%q", code, out, errb)
+	}
+	if _, out, _ = runCLI("list"); !strings.Contains(out, "waiting=1") {
+		t.Fatalf("list: %q", out)
+	}
+	letGo()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		_, out, _ = runCLI("read", "--json", "busy")
+		if strings.Contains(out, "from the command line") && strings.Contains(out, "use port 8123") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the thread did not read it: %s", out)
+		}
 	}
 }

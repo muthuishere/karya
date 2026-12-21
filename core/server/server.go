@@ -500,6 +500,9 @@ func (s *Server) submit(c *conn, f wire.Frame) {
 		s.reject(c, f, err.Error())
 		return
 	}
+	if e, ok := s.engineReady().(*Toolnexus); ok {
+		e.mail(id).userSpoke("") // the agents' message limits start over (mailbox.go)
+	}
 	ss := s.sessionFor(id)
 	c.mu.Lock()
 	c.sessions[id] = struct{}{}

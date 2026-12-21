@@ -48,6 +48,7 @@ type turnInfo struct {
 	// live is the messages of the turn's newest model call: the transcript
 	// in flight, which the store holds only once the turn ends (advisor.go).
 	live atomic.Pointer[[]any]
+	over atomic.Bool // the turn has ended: what is saved is newer than live
 	// depth is the current thread spawn nesting depth (0 = coordinator).
 	depth int
 	// inFork is true when executing inside a style=fork child thread.
@@ -57,6 +58,13 @@ type turnInfo struct {
 	// typed is true when a person wrote the thread prompt this runs, not a
 	// model or another agent: only then its images are attached as named.
 	typed bool
+	// from is who a message sent in this turn is from: the main agent when
+	// empty (mailbox.go). thread is the thread the turn runs in, if any.
+	from   mailSender
+	thread *threadEntry
+	// bgHost is where a background sub-agent's messages go; h.Host stays
+	// empty for it, so it gets no host tools.
+	bgHost *Host
 }
 
 // taskTool builds the sub-agent tool. The child gets the given tools (never
@@ -73,7 +81,7 @@ func (e *Toolnexus) taskTool(childTools []tn.Tool) tn.Tool {
 	ctxTool := e.sessionContextTool() // every sub-agent can read the conversation that started it (sessioncontext.go)
 	for _, ty := range types {
 		limits[ty.Name] = e.childMaxTurns(ty)
-		a := agents.New("task", agents.Spec{Does: ty.Does, Tools: append(append([]tn.Tool(nil), ty.Tools...), ctxTool), Soul: ty.Soul + sessionContextSoul,
+		a := agents.New("task", agents.Spec{Does: ty.Does, Tools: append(append([]tn.Tool(nil), ty.Tools...), ctxTool, e.messageParentTool()), Soul: ty.Soul + sessionContextSoul + messageParentSoul,
 			Budget: &agents.Budget{MaxTurns: limits[ty.Name] + childReportCalls}}) // the report comes after the limit (subagent_limit.go)
 		built[ty.Name] = a.AsToolWith(e.optionsFor(ty))
 		names = append(names, ty.Name)
@@ -130,9 +138,15 @@ func (e *Toolnexus) taskTool(childTools []tn.Tool) tn.Tool {
 			}
 		}
 		run.Ctx = context.WithValue(run.Ctx, childRunKey{}, limited)
+		if ti != nil {
+			e.openTask(ti.session, callID, name, a["prompt"].(string)) // messages can reach it (mailbox.go)
+		}
 		res, err := bt.Execute(a, &run)
 		if err == nil {
 			res = limited.finish(res)
+		}
+		if ti != nil {
+			res.Output += e.closeTask(ti.session, callID)
 		}
 		dur := time.Since(start)
 		var inTok, outTok, toolUses int
@@ -210,12 +224,12 @@ func (e *Toolnexus) childOptionsAs(agentType string, tc *tn.ToolContext) agents.
 		}
 	}
 	o.WaitFor = ti.h.WaitFor
+	child := e.taskChild(ti, parent)
 	o.Hooks = &tn.Hooks{
 		BeforeTool: func(ctx context.Context, ev tn.BeforeToolEvent) (*tn.ToolOverride, error) {
 			report(ChildEvent{Kind: "tool_call", ID: ev.ID, Tool: ev.Name, Args: ev.Args})
-			if ev.Name == sessionContextName { // read-only, and only this turn knows the conversation
-				r := e.sessionContextFor(ti, ev.Args)
-				return &tn.ToolOverride{Result: &r}, nil
+			if r := e.childCall(ctx, ti, child, ev); r != nil { // read-only, and only this turn can answer
+				return &tn.ToolOverride{Result: r}, nil
 			}
 			if ti.gate != nil {
 				return ti.gate(withAgentIdentity(ctx, parent, agentType), ev)
@@ -246,6 +260,7 @@ func (e *Toolnexus) childOptionsAs(agentType string, tc *tn.ToolContext) agents.
 			}
 			return ov, err
 		},
+		AfterRound: e.taskRound(ti.session, parent), // messages sent to it while it works
 	}
 	return o
 }
@@ -284,7 +299,7 @@ func backgroundable(t tn.Tool, e *Toolnexus) tn.Tool {
 		}
 		h := ti.h.Host
 		id := fmt.Sprintf("bg-%d", bgSeq.Add(1))
-		child := &turnInfo{p: ti.p, h: TurnHooks{Mode: ti.h.Mode}, session: ti.session}
+		child := &turnInfo{p: ti.p, h: TurnHooks{Mode: ti.h.Mode}, session: ti.session, bgHost: h}
 		if ti.h.Mode != ModeBypass {
 			child.gate = func(_ context.Context, ev tn.BeforeToolEvent) (*tn.ToolOverride, error) {
 				if needsAsk(ev.Hints) {
@@ -339,7 +354,7 @@ func backgroundable(t tn.Tool, e *Toolnexus) tn.Tool {
 				log.Printf("karyad: session %s: background task %s done but could not report: %v", h.Session, id, err)
 			}
 		}()
-		return tn.ToolResult{Output: fmt.Sprintf("Started background task %s. Its report will arrive as a new message in this session; carry on with other work.", id)}, nil
+		return tn.ToolResult{Output: fmt.Sprintf("Started background task %s. Its report will arrive as a new message in this session; carry on with other work. thread_send thread=%q reaches it while it works.", id, id)}, nil
 	}
 	return t
 }

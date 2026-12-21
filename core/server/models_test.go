@@ -74,6 +74,15 @@ func fakeACP() {
 				text = msg.Params.Prompt[0].Text
 			}
 			_, last, _ := strings.Cut(text, "SUPERSEDES-ALL-PRIOR: ")
+			if dir := os.Getenv("KARYA_FAKE_ACP_HOLD"); dir != "" { // a reply that takes until dir/acp exists
+				_ = os.WriteFile(filepath.Join(dir, "acp-started"), nil, 0o600)
+				for {
+					if _, err := os.Stat(filepath.Join(dir, "acp")); err == nil {
+						break
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+			}
 			out.Encode(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{
 				"sessionId": "acp-1", "update": map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "acp:" + last}}}})
 			result = map[string]any{"stopReason": "end_turn"}

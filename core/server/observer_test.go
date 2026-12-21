@@ -249,8 +249,8 @@ func TestObserverReportReachesObservedAndCoordinatorAndRefusesWhenClosed(t *test
 	e.deliverObserverDigest(obsWorker, ObserverDigest{AssistantText: "editing file", TurnEnded: true})
 	e.waitObservers(obsWorker, 3*time.Second)
 
-	meta := te.drainMeta()
-	if len(meta) != 1 || !strings.Contains(meta[0], "found race condition") {
+	meta := e.mail("s-obs").take("thr-2")
+	if len(meta) != 1 || !strings.Contains(meta[0].render(), "found race condition") {
 		t.Fatalf("expected 1 meta message queued on observed thread, got %v", meta)
 	}
 

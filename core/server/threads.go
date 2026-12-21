@@ -36,6 +36,7 @@ const (
 	ThreadStatusRunning         ThreadStatus = "running"
 	ThreadStatusIdle            ThreadStatus = "idle"
 	ThreadStatusWaitingApproval ThreadStatus = "waiting_approval"
+	ThreadStatusInputNeeded     ThreadStatus = "input_needed" // waits for the answer to its message_parent question
 	ThreadStatusArchived        ThreadStatus = "archived"
 	ThreadStatusError           ThreadStatus = "error"
 	ThreadStatusIncomplete      ThreadStatus = "incomplete"
@@ -50,6 +51,11 @@ const (
 	defaultMaxSpawnDepth  = 3
 	defaultAutoBgDelay    = 30 * time.Second
 )
+
+// busy reports whether a turn is running, waiting or not.
+func (s ThreadStatus) busy() bool {
+	return s == ThreadStatusRunning || s == ThreadStatusWaitingApproval || s == ThreadStatusInputNeeded
+}
 
 // ThreadLimits caps live concurrency and spawn nesting depth per session.
 type ThreadLimits struct {
@@ -94,6 +100,7 @@ type ThreadMeta struct {
 	ObserverCount int          `json:"observer_count,omitempty"`
 	LastReply     string       `json:"last_reply,omitempty"`
 	LastError     string       `json:"last_error,omitempty"`
+	Question      string       `json:"question,omitempty"` // what it asks while input_needed
 }
 
 type threadManifest struct {
@@ -174,7 +181,7 @@ func (e *Toolnexus) liveThreadCount(session string) int {
 			te.mu.Lock()
 			stVal := te.meta.Status
 			te.mu.Unlock()
-			if stVal == ThreadStatusRunning || stVal == ThreadStatusWaitingApproval {
+			if stVal.busy() {
 				n++
 			}
 		}
@@ -239,33 +246,27 @@ type sessionThreads struct {
 }
 
 type threadEntry struct {
-	mu        sync.Mutex
-	meta      ThreadMeta
-	cancel    context.CancelFunc
-	done      chan struct{}
-	client    *tn.Client
-	acp       *tn.ACPClient
-	harness   tn.Harness
-	toolkit   *tn.Toolkit
-	provider  Provider
-	curHooks  *tn.Hooks
-	ask       func(tn.Request) (tn.Answer, error)
-	mode      string
-	metaQueue []string // observer reports queued for this thread's next turn
+	mu       sync.Mutex
+	meta     ThreadMeta
+	cancel   context.CancelFunc
+	done     chan struct{}
+	client   *tn.Client
+	acp      *tn.ACPClient
+	harness  tn.Harness
+	toolkit  *tn.Toolkit
+	provider Provider
+	curHooks *tn.Hooks
+	ask      func(tn.Request) (tn.Answer, error)
+	mode     string
+	claimed  bool        // a turn is being set up; it is not running yet
+	fg       bool        // the caller waits for the running turn
+	fgAsk    chan string // takes a question to that caller, which then stops waiting (mailbox.go)
 }
 
-func (te *threadEntry) queueMeta(msg string) {
+func (te *threadEntry) id() string {
 	te.mu.Lock()
-	te.metaQueue = append(te.metaQueue, msg)
-	te.mu.Unlock()
-}
-
-func (te *threadEntry) drainMeta() []string {
-	te.mu.Lock()
-	out := te.metaQueue
-	te.metaQueue = nil
-	te.mu.Unlock()
-	return out
+	defer te.mu.Unlock()
+	return te.meta.ID
 }
 
 func (e *Toolnexus) threadMgr() *threadManager {
@@ -309,9 +310,10 @@ func (e *Toolnexus) sessionThreadsFor(session string) *sessionThreads {
 						if meta.Session == "" {
 							meta.Session = session
 						}
-						if meta.Status == ThreadStatusRunning || meta.Status == ThreadStatusWaitingApproval {
+						if meta.Status.busy() {
 							meta.Status = ThreadStatusIdle
 						}
+						meta.Question = ""
 						if st.byID[meta.ID] == nil {
 							st.order = append(st.order, meta.ID)
 							st.byID[meta.ID] = &threadEntry{meta: meta}
@@ -524,6 +526,12 @@ func (te *threadEntry) sharedHooks(e *Toolnexus) *tn.Hooks {
 			}
 			return nil
 		},
+		AfterRound: func(ctx context.Context, ev tn.AfterRoundEvent) (*tn.RoundInjection, error) {
+			if f := get().AfterRound; f != nil {
+				return f(ctx, ev)
+			}
+			return nil, nil
+		},
 		AfterTool: func(ctx context.Context, ev tn.AfterToolEvent) (*tn.ToolOverride, error) {
 			te.mu.Lock()
 			p := te.provider
@@ -596,6 +604,12 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 			} else {
 				tk.Register(ty.Tools...)
 			}
+			// A fork on the coordinator's own toolkit gets neither: its tools
+			// must stay the coordinator's for the prompt cache. It has the
+			// conversation already, and thread_send thread="main".
+			ctxTool, parentTool := e.sessionContextTool(), e.messageParentTool()
+			ctxTool.Source, parentTool.Source = tn.SourceCustom, tn.SourceCustom // freehand's tn-tool leaves builtins out
+			tk.Register(ctxTool, parentTool)
 			te.toolkit = tk
 		}
 	}
@@ -611,6 +625,12 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 	hooks := te.sharedHooks(e)
 	storeKey := threadStoreKey(te.meta.Session, te.meta.ID)
 	sysPrompt := ty.Soul
+	if len(p.ACP) == 0 { // an ACP agent has its own tools and cannot call these
+		sysPrompt += sessionContextSoul + messageParentSoul
+	}
+	if te.meta.Harness == HarnessFreehand {
+		sysPrompt += " Call session_context and message_parent through tn-tool."
+	}
 	if te.meta.Style == ThreadStyleFork {
 		sysPrompt = e.sessionPrompt(te.meta.Session, p).System
 	}
@@ -714,7 +734,7 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 	return nil
 }
 
-func (e *Toolnexus) threadTurnHooks(te *threadEntry, ti *turnInfo, bg bool, callID string) (*tn.Hooks, func(tn.Request) (tn.Answer, error), TurnHooks) {
+func (e *Toolnexus) threadTurnHooks(te *threadEntry, ti *turnInfo, bg bool, callID string, child childAgent) (*tn.Hooks, func(tn.Request) (tn.Answer, error), TurnHooks) {
 	mode := ""
 	if ti != nil {
 		mode = ti.h.Mode
@@ -770,6 +790,9 @@ func (e *Toolnexus) threadTurnHooks(te *threadEntry, ti *turnInfo, bg bool, call
 	hk := &tn.Hooks{
 		BeforeTool: func(ctx context.Context, ev tn.BeforeToolEvent) (*tn.ToolOverride, error) {
 			report(ChildEvent{Kind: "tool_call", ID: ev.ID, Tool: ev.Name, Args: ev.Args})
+			if r := e.childCall(ctx, ti, child, ev); r != nil {
+				return &tn.ToolOverride{Result: r}, nil
+			}
 			if gate != nil {
 				return gate(ctx, ev)
 			}
@@ -791,6 +814,9 @@ func (e *Toolnexus) threadTurnHooks(te *threadEntry, ti *turnInfo, bg bool, call
 				return e.postTool(ctx, ti.session, te.provider, ti.h, ev, map[string]any{"agent_id": tid, "agent_type": agentName, "thread_id": tid})
 			}
 			return nil, nil
+		},
+		AfterRound: func(ctx context.Context, ev tn.AfterRoundEvent) (*tn.RoundInjection, error) {
+			return roundMail(ctx, e.mail(child.session), tid, ev, e.maxTurns), nil
 		},
 	}
 
@@ -814,6 +840,7 @@ type threadTurnOutcome struct {
 	Output       string
 	Err          error
 	Usage        threadTurnUsage
+	More         bool // messages left unread may start another turn
 }
 
 func runThreadVerify(dir, cmdStr string) (string, string) {
@@ -889,6 +916,10 @@ func firstLineSummary(s string, maxLen int) string {
 // completion (or auto-backgrounds after threadAutoBgDelay when a notifier is
 // available). For background=true it starts the turn in a goroutine and returns
 // immediately, emitting exactly one completion notification per terminal state.
+//
+// The turn starts with the thread's unread messages, then prompt; with
+// neither, nothing runs. A turn that is already running, or being set up,
+// refuses it with errThreadBusy.
 func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, prompt string, ti *turnInfo, bg bool, callID string) (string, error) {
 	te.mu.Lock()
 	if te.meta.Status == ThreadStatusArchived {
@@ -896,11 +927,19 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		te.mu.Unlock()
 		return "", fmt.Errorf("thread %s is archived", id)
 	}
-	if te.meta.Status == ThreadStatusRunning || te.meta.Status == ThreadStatusWaitingApproval {
-		id := te.meta.ID
+	if te.claimed || te.meta.Status.busy() {
 		te.mu.Unlock()
-		return "", fmt.Errorf("thread %s is already running; wait or call thread_interrupt first", id)
+		return "", errThreadBusy
 	}
+	te.claimed = true
+	claimed := true // until the turn runs: from then its status says so
+	defer func() {
+		if claimed {
+			te.mu.Lock()
+			te.claimed = false
+			te.mu.Unlock()
+		}
+	}()
 	session := te.meta.Session
 	agentName := te.meta.Agent
 	modelRef := te.meta.Model
@@ -982,6 +1021,8 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		p:       p,
 		depth:   te.meta.Depth,
 		inFork:  style == ThreadStyleFork || (ti != nil && ti.inFork),
+		from:    mailSender{te.meta.ID, fmt.Sprintf("thread %s (%s)", te.meta.ID, te.meta.Name)},
+		thread:  te,
 	}
 	if ti != nil {
 		childTI.h = ti.h
@@ -1003,9 +1044,20 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		}
 	}
 
-	// Prepend any queued observer meta reports onto the next turn prompt.
-	if metas := te.drainMeta(); len(metas) > 0 {
-		prompt = strings.Join(metas, "\n\n") + "\n\n" + prompt
+	// The turn starts with what waits in the thread's mailbox (mailbox.go).
+	mail := e.mail(session)
+	history := e.savedText(threadStoreKey(session, te.meta.ID))
+	if ms := mail.takeNew(te.meta.ID, history); len(ms) > 0 {
+		prompt = strings.TrimSpace(renderMail(ms) + "\n\n" + prompt)
+	}
+	if prompt == "" {
+		cancel()
+		return "", nil
+	}
+	child := childAgent{from: childTI.from, session: session, mode: mode, host: host, thread: te}
+	var asked chan string // a foreground turn's question, for the caller
+	if mayAutoBg {
+		asked = make(chan string, 1)
 	}
 
 	// Auto-arm observers declared on the agent definition (max 4, no chaining).
@@ -1036,7 +1088,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 	var digest ObserverDigest
 	digest.UserMessage = prompt
 
-	hk, waitFor, childTH := e.threadTurnHooks(te, ti, bg, callID)
+	hk, waitFor, childTH := e.threadTurnHooks(te, ti, bg, callID, child)
 	origAfterLLM := hk.AfterLLM
 	usageKey := threadStoreKey(session, te.meta.ID)
 	e.turnUse.Delete(usageKey)
@@ -1098,6 +1150,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 	}
 
 	te.mu.Lock()
+	claimed, te.claimed = false, false
 	te.meta.Status = ThreadStatusRunning
 	te.meta.ObserverCount = len(obs)
 	te.meta.LastError = ""
@@ -1108,6 +1161,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 	te.curHooks = hk
 	te.ask = waitFor
 	te.mode = mode
+	te.fg, te.fgAsk = !bg, asked
 	tid := te.meta.ID
 	tname := te.meta.Name
 	client := te.client
@@ -1195,6 +1249,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 			// a dangling tool_call without a tool_result on the next turn.
 			_ = e.store.Save(storeKey, before)
 		}
+		mail.settle(tid, runErr == nil && !cancelled && hit == "", history)
 
 		out := strings.TrimSpace(reply.String())
 		usageMu.Lock()
@@ -1211,6 +1266,8 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		te.done = nil
 		te.curHooks = nil
 		te.ask = nil
+		te.fg, te.fgAsk = false, nil
+		te.meta.Question = ""
 		te.meta.UpdatedAt = time.Now().UTC()
 		verifyCmd := strings.TrimSpace(te.meta.Verify)
 		verifyDir := e.root
@@ -1270,6 +1327,10 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		e.fireSubagentStop(context.Background(), session, p, turnH, tid, agentName, u.InputTokens, u.OutputTokens, u.ToolCalls, u.Duration)
 
 		res := threadTurnOutcome{Status: status, LimitHit: hit, VerifyStatus: verifyStatus, VerifyOutput: verifyOut, Output: out, Usage: u}
+		// Messages that came too late for this turn start the next one. After
+		// an interrupt or a failure they wait: starting again would undo the
+		// one and repeat the other.
+		res.More = !archived && !cancelled && (runErr == nil || hit != "")
 		if cancelled {
 			res.Err = context.Canceled
 		} else if runErr != nil && hit == "" {
@@ -1294,43 +1355,72 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		})
 	}
 
+	// next starts a turn for messages the finished one did not read. A send
+	// that starts one first takes them along, and this finds the thread busy.
+	next := func(res threadTurnOutcome) {
+		for res.More && mail.waiting(tid) > 0 {
+			if _, err := e.runThreadTurn(context.Background(), te, "", ti, true, callID); err != nil {
+				if !errors.Is(err, errThreadBusy) {
+					logf("%s: thread %s could not start a turn for its messages: %v", session, tid, err)
+				}
+				return
+			}
+		}
+	}
+
 	if bg {
 		go func() {
 			res := execTurn()
 			deliverNotification(res)
+			next(res)
 		}()
 		return "", nil
 	}
 
 	if mayAutoBg {
 		resCh := make(chan threadTurnOutcome, 1)
-		var autoBackgrounded atomic.Bool
+		var left atomic.Bool // set once, by whichever comes first: the turn's end or the caller leaving
 		go func() {
 			res := execTurn()
-			if autoBackgrounded.Load() {
+			if left.CompareAndSwap(false, true) {
+				resCh <- res
+			} else {
 				deliverNotification(res)
-				return
 			}
-			resCh <- res
+			next(res)
 		}()
+		question := func(q string) (string, error) {
+			return fmt.Sprintf("Thread %s (%s) asks:\n%s\n\nIt is waiting and now runs in the background. Answer with thread_send thread=%q; its completion notification arrives automatically.", tid, tname, q, tid), nil
+		}
 		timer := time.NewTimer(autoBgDelay)
 		defer timer.Stop()
 		select {
 		case res := <-resCh:
 			return formatForegroundOutcome(res)
+		case q := <-asked:
+			if !left.CompareAndSwap(false, true) {
+				return formatForegroundOutcome(<-resCh)
+			}
+			return question(q)
 		case <-timer.C:
-			autoBackgrounded.Store(true)
-			// In case execTurn finished right as timer fired, drain and notify once.
+			if !left.CompareAndSwap(false, true) {
+				return formatForegroundOutcome(<-resCh)
+			}
+			te.mu.Lock()
+			te.fg, te.fgAsk = false, nil // from here a question goes to the main agent's mailbox
+			te.mu.Unlock()
 			select {
-			case res := <-resCh:
-				deliverNotification(res)
+			case q := <-asked:
+				return question(q)
 			default:
 			}
 			return fmt.Sprintf("Thread %s (%s) moved to background after %v. A single completion notification will arrive automatically; do not poll.", tid, tname, autoBgDelay), nil
 		}
 	}
 
-	return formatForegroundOutcome(execTurn())
+	res := execTurn()
+	go next(res)
+	return formatForegroundOutcome(res)
 }
 
 func formatForegroundOutcome(res threadTurnOutcome) (string, error) {
@@ -1579,14 +1669,15 @@ func (e *Toolnexus) threadSpawnTool(agentNames []string) tn.Tool {
 func (e *Toolnexus) threadSendTool() tn.Tool {
 	return tn.Tool{
 		Name:        "thread_send",
-		Description: "Send a follow-up prompt to an existing idle thread, retaining its full prior conversation history.",
+		Description: "Send a message to a thread or a running task sub-agent, keeping its conversation. Idle: it starts a turn on it. Working: it reads the message before its next model call, without being interrupted. Waiting on a question: this is the answer.",
 		InputSchema: tn.JSONSchema{
 			"type":     "object",
 			"required": []string{"thread", "prompt"},
 			"properties": map[string]any{
-				"thread":     map[string]any{"type": "string", "description": "Thread id or name."},
-				"prompt":     map[string]any{"type": "string", "description": "Follow-up prompt to send to the thread."},
-				"background": map[string]any{"type": "boolean", "description": "Run the turn in the background and return immediately (default true; pass false for foreground)."},
+				"thread":     map[string]any{"type": "string", "description": "Thread id or name, a background task's id (bg-N), or, from a forked thread, main."},
+				"prompt":     map[string]any{"type": "string", "description": "The message."},
+				"background": map[string]any{"type": "boolean", "description": "Idle thread: run the turn in the background and return immediately (default true; pass false for foreground)."},
+				"wait":       map[string]any{"type": "boolean", "description": "With thread=main: wait for the answer."},
 			},
 		},
 		Hints: &tn.ToolHints{ReadOnly: true},
@@ -1601,23 +1692,125 @@ func (e *Toolnexus) threadSendTool() tn.Tool {
 				return tn.ToolResult{IsError: true, Output: "thread_send requires prompt"}, nil
 			}
 			ti, session, ctx, callID := turnContextInfo(tc)
+			if strings.TrimSpace(ref) == mailMain {
+				if ti == nil || ti.thread == nil {
+					return tn.ToolResult{IsError: true, Output: "main is this session's own agent: only a thread can message it"}, nil
+				}
+				wait, _ := args["wait"].(bool)
+				c := childAgent{from: ti.from, session: session, mode: ti.h.Mode, host: ti.h.Host, thread: ti.thread}
+				return e.messageParent(ctx, c, prompt, wait, 0), nil
+			}
 			te, err := e.findThread(session, ref)
 			if err != nil {
-				return tn.ToolResult{IsError: true, Output: err.Error()}, nil
+				if t := e.task(session, ref); t != nil {
+					return e.sendToTask(t, ti, prompt), nil
+				}
+				return tn.ToolResult{IsError: true, Output: err.Error() + ", and no running sub-agent has that id"}, nil
 			}
-			out, err := e.runThreadTurn(ctx, te, prompt, ti, bg, callID)
-			te.mu.Lock()
-			meta := te.meta
-			te.mu.Unlock()
-			if err != nil {
-				return tn.ToolResult{IsError: true, Output: fmt.Sprintf("thread %s (%s): %v", meta.ID, meta.Name, err)}, nil
-			}
-			if bg {
-				return tn.ToolResult{Output: fmt.Sprintf("Sent follow-up to thread %s (%s) in background.", meta.ID, meta.Name)}, nil
-			}
-			return tn.ToolResult{Output: fmt.Sprintf("[thread %s (%s) model=%s harness=%s]\n%s", meta.ID, meta.Name, meta.Model, meta.Harness, out)}, nil
+			return e.sendToThread(ctx, te, prompt, ti, bg, callID), nil
 		},
 	}
+}
+
+// errThreadBusy is runThreadTurn's answer when a turn is running: the
+// caller leaves a message instead.
+var errThreadBusy = errors.New("the thread is already running")
+
+// Send outcomes, in ToolResult.Metadata["delivery"] and ThreadOpResponse.
+const (
+	deliveryStarted  = "delivered" // it started a turn
+	deliveryQueued   = "queued"    // read before the next model call, or by the next turn
+	deliveryAnswered = "answered"  // it was the answer to an open question
+)
+
+func sentTo(delivery, format string, a ...any) tn.ToolResult {
+	return tn.ToolResult{Output: fmt.Sprintf(format, a...), Metadata: map[string]any{"delivery": delivery}}
+}
+
+// senderOf is who a message sent in the turn ti is from.
+func senderOf(ti *turnInfo) mailSender {
+	if ti == nil {
+		return mailSender{}
+	}
+	return ti.from
+}
+
+// sendToThread delivers text to a thread, whatever it is doing.
+func (e *Toolnexus) sendToThread(ctx context.Context, te *threadEntry, text string, ti *turnInfo, bg bool, callID string) tn.ToolResult {
+	from := senderOf(ti)
+	fail := func(m ThreadMeta, err error) tn.ToolResult {
+		return tn.ToolResult{IsError: true, Output: fmt.Sprintf("thread %s (%s): %v", m.ID, m.Name, err)}
+	}
+	counted := false
+	for {
+		te.mu.Lock()
+		meta, p := te.meta, te.provider
+		mail := e.mail(meta.Session)
+		if from.ID == mailFromUser.ID {
+			mail.userSpoke(meta.ID)
+		}
+		if from.ID != meta.ID && mail.answer(meta.ID, from, text) {
+			te.mu.Unlock()
+			return sentTo(deliveryAnswered, "Answered the question of thread %s (%s); it goes on.", meta.ID, meta.Name)
+		}
+		// Decided under te.mu, which the turn's end takes too: a message is
+		// either in the mailbox before the turn looks for unread ones, or
+		// finds the thread idle.
+		if te.claimed || meta.Status.busy() {
+			about := meta.ID
+			if counted {
+				about = ""
+			}
+			_, err := mail.post(meta.ID, from, false, text, about)
+			te.mu.Unlock()
+			if err != nil {
+				return fail(meta, err)
+			}
+			when := "it reads it before its next model call, without being interrupted"
+			switch {
+			case len(p.Exec) > 0:
+				when = "it runs as one outside command that cannot take messages, so this starts its next turn"
+			case len(p.ACP) > 0:
+				when = "its agent (ACP) runs its own loop, so it reads this when its current reply ends"
+			case meta.Status == ThreadStatusWaitingApproval:
+				when = "it is waiting for the user's approval, which a message does not give, and reads this after that"
+			}
+			return sentTo(deliveryQueued, "Queued for thread %s (%s): %s.", meta.ID, meta.Name, when)
+		}
+		te.mu.Unlock()
+
+		if from.agent() && !counted {
+			if err := mail.count(meta.ID); err != nil {
+				return fail(meta, err)
+			}
+			counted = true
+		}
+		out, err := e.runThreadTurn(ctx, te, text, ti, bg, callID)
+		switch {
+		case errors.Is(err, errThreadBusy):
+			continue // it started in between
+		case err != nil:
+			return fail(meta, err)
+		case bg:
+			return sentTo(deliveryStarted, "Delivered to thread %s (%s): it started a turn in the background.", meta.ID, meta.Name)
+		}
+		return sentTo(deliveryStarted, "[thread %s (%s) model=%s harness=%s]\n%s", meta.ID, meta.Name, meta.Model, meta.Harness, out)
+	}
+}
+
+// sendToTask delivers text to a running task sub-agent.
+func (e *Toolnexus) sendToTask(t *liveTask, ti *turnInfo, text string) tn.ToolResult {
+	from, mail := senderOf(ti), e.mail(t.session)
+	if from.ID == mailFromUser.ID {
+		mail.userSpoke(t.id)
+	}
+	if mail.answer(t.id, from, text) {
+		return sentTo(deliveryAnswered, "Answered the question of sub-agent %s; it goes on.", t.id)
+	}
+	if _, err := mail.post(t.id, from, false, text, t.id); err != nil {
+		return tn.ToolResult{IsError: true, Output: fmt.Sprintf("sub-agent %s: %v", t.id, err)}
+	}
+	return sentTo(deliveryQueued, "Queued for sub-agent %s: it reads it before its next model call. If it finishes first, its report includes the unread message.", t.id)
 }
 
 func boolArgDefault(args map[string]any, key string, def bool) bool {
@@ -1656,6 +1849,7 @@ func (e *Toolnexus) threadListTool() tn.Tool {
 
 func (e *Toolnexus) formatThreadList(session string, includeArchived bool) string {
 	metas := e.Threads(session)
+	mail := e.mail(session)
 	var rows []string
 	for _, m := range metas {
 		if !includeArchived && m.Status == ThreadStatusArchived {
@@ -1666,7 +1860,16 @@ func (e *Toolnexus) formatThreadList(session string, includeArchived bool) strin
 		if !m.UpdatedAt.IsZero() {
 			line += "  updated=" + m.UpdatedAt.Format(time.RFC3339)
 		}
+		if n := mail.waiting(m.ID); n > 0 {
+			line += fmt.Sprintf("  waiting=%d", n)
+		}
+		if m.Question != "" {
+			line += fmt.Sprintf("  question=%q", m.Question)
+		}
 		rows = append(rows, line)
+	}
+	for _, t := range e.liveTasks(session) {
+		rows = append(rows, t.row(mail.question(t.id) != "", mail.waiting(t.id)))
 	}
 	if len(rows) == 0 {
 		return "no threads"
@@ -1773,7 +1976,11 @@ func (e *Toolnexus) threadInterruptTool() tn.Tool {
 				case <-time.After(3 * time.Second):
 				}
 			}
-			return tn.ToolResult{Output: fmt.Sprintf("Interrupted thread %s (%s); history preserved.", meta.ID, meta.Name)}, nil
+			note := ""
+			if n := e.mail(meta.Session).waiting(meta.ID); n > 0 {
+				note = fmt.Sprintf(" %d unread message(s) wait for its next turn; thread_send starts it.", n)
+			}
+			return tn.ToolResult{Output: fmt.Sprintf("Interrupted thread %s (%s); history preserved.%s", meta.ID, meta.Name, note)}, nil
 		},
 	}
 }
@@ -1822,6 +2029,9 @@ func (e *Toolnexus) threadArchiveTool() tn.Tool {
 			te.mu.Unlock()
 
 			wtNote := ""
+			if n := len(e.mail(meta.Session).drop(meta.ID)); n > 0 {
+				wtNote = fmt.Sprintf(" Dropped %d unread message(s).", n)
+			}
 			if meta.Worktree != "" {
 				w := &worktree.Worktree{
 					Name:   meta.Name,
@@ -1834,12 +2044,12 @@ func (e *Toolnexus) threadArchiveTool() tn.Tool {
 				ch, cerr := w.Check(context.Background())
 				if cerr == nil && !ch.Lost() {
 					if rerr := w.Remove(context.Background(), false); rerr == nil {
-						wtNote = fmt.Sprintf(" Removed unchanged worktree %s (branch %s).", meta.Worktree, meta.Branch)
+						wtNote += fmt.Sprintf(" Removed unchanged worktree %s (branch %s).", meta.Worktree, meta.Branch)
 					} else {
-						wtNote = fmt.Sprintf(" Kept worktree %s (branch %s): %v.", meta.Worktree, meta.Branch, rerr)
+						wtNote += fmt.Sprintf(" Kept worktree %s (branch %s): %v.", meta.Worktree, meta.Branch, rerr)
 					}
 				} else {
-					wtNote = fmt.Sprintf(" Kept dirty/ahead worktree at %s (branch %s).", meta.Worktree, meta.Branch)
+					wtNote += fmt.Sprintf(" Kept dirty/ahead worktree at %s (branch %s).", meta.Worktree, meta.Branch)
 				}
 			}
 			e.saveThreadManifest(session)

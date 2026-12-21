@@ -52,13 +52,20 @@ func (e *Toolnexus) sessionContextTool() tn.Tool {
 const noSessionContext = "There is no earlier conversation to read: the task prompt is all there is."
 
 // sessionContextFor answers a session_context call for the turn ti: the
-// turn in flight when there is one, else what is saved.
+// turn in flight, or what is saved once it has ended (a background thread
+// outlives the turn that started it).
 func (e *Toolnexus) sessionContextFor(ti *turnInfo, args map[string]any) tn.ToolResult {
 	var msgs []any
-	if live := ti.live.Load(); live != nil {
+	live := ti.live.Load()
+	if live != nil {
 		msgs = *live
-	} else if e.store != nil && ti.session != "" {
-		msgs, _ = e.store.Get(ti.session)
+	}
+	// Not while it runs: a turn that compacted itself has fewer messages than
+	// the older ones still saved.
+	if (live == nil || ti.over.Load()) && e.store != nil && ti.session != "" {
+		if saved, err := e.store.Get(ti.session); err == nil && len(saved) > 0 {
+			msgs = saved
+		}
 	}
 	if len(msgs) == 0 {
 		return tn.ToolResult{Output: noSessionContext}

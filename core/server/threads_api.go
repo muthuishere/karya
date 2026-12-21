@@ -33,6 +33,10 @@ type ThreadOpRequest struct {
 	// Typed: a person wrote the prompt (terminal, `karya thread`), so images
 	// it names are attached. Not set for `karya mcp` and HTTP callers.
 	Typed bool `json:"typed,omitempty"`
+	// From says who sends a message: "user" (typed in the terminal UI) or
+	// "cli" (karya thread). Anything else is a program outside the session.
+	// It labels the message and never grants anything.
+	From string `json:"from,omitempty"`
 }
 
 // ThreadOpResponse is the JSON response returned by ExecThreadOp.
@@ -43,6 +47,10 @@ type ThreadOpResponse struct {
 	Thread  *ThreadMeta  `json:"thread,omitempty"`
 	Threads []ThreadMeta `json:"threads,omitempty"`
 	Entries []any        `json:"entries,omitempty"`
+	// Delivery answers a send: "delivered" (it started a turn), "queued"
+	// (read before the next model call) or "answered" (it was the answer to
+	// the agent's open question).
+	Delivery string `json:"delivery,omitempty"`
 }
 
 // ThreadToolSpecs returns the canonical tool definitions (name, description,
@@ -102,10 +110,18 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 	}
 
 	p, _ := e.ProviderFor(session)
+	from := mailFromOutside
+	switch req.From {
+	case mailFromUser.ID:
+		from = mailFromUser
+	case mailFromCLI.ID:
+		from = mailFromCLI
+	}
 	ti := &turnInfo{
 		session: session,
 		p:       p,
 		typed:   req.Typed,
+		from:    from,
 		h: TurnHooks{
 			Mode: req.Mode,
 			Host: &Host{S: srv, Session: session, Mode: req.Mode},
@@ -133,6 +149,11 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 	case "list", "thread_list":
 		includeArchived := boolArgDefault(args, "include_archived", true)
 		list := e.listThreadMetas(session, includeArchived)
+		for _, t := range e.liveTasks(session) {
+			if t.background() { // a foreground one is on screen under its task call
+				list = append(list, t.meta(e.mail(session)))
+			}
+		}
 		tool = e.threadListTool()
 		res, err := tool.Execute(args, tc)
 		if err != nil {
@@ -142,6 +163,10 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 	case "read", "thread_read":
 		ref, _ := args["thread"].(string)
 		te, ferr := e.findThread(session, ref)
+		if t := e.task(session, ref); ferr != nil && t != nil {
+			m := t.meta(e.mail(session))
+			return ThreadOpResponse{OK: true, Output: t.row(m.Question != "", e.mail(session).waiting(t.id)) + "\nIts report arrives in the session when it finishes.", Thread: &m}
+		}
 		tool = e.threadReadTool()
 		res, err := tool.Execute(args, tc)
 		if err != nil {
@@ -179,6 +204,7 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 	}
 
 	var meta *ThreadMeta
+	delivery, _ := res.Metadata["delivery"].(string)
 	switch op {
 	case "spawn", "thread_spawn":
 		// Return the newest thread's metadata and emit thread_created.
@@ -201,7 +227,7 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 			e.emitThreadLifecycle(session, m.ID, kind, string(m.Status), m.Name)
 		}
 	}
-	return ThreadOpResponse{OK: true, Output: res.Output, Thread: meta}
+	return ThreadOpResponse{OK: true, Output: res.Output, Thread: meta, Delivery: delivery}
 }
 
 func (e *Toolnexus) listThreadMetas(session string, includeArchived bool) []ThreadMeta {
