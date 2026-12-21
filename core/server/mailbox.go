@@ -643,7 +643,12 @@ func (e *Toolnexus) tellMain(c childAgent, question bool, text string) (string, 
 	}
 	r := e.mail(c.session)
 	r.mu.Lock()
+	had := len(r.msgs)
 	m, err := r.postLocked(mailMain, c.from, question, text, c.from.ID)
+	if err == nil && len(r.msgs) == had && m.state == mailWaiting && !r.mainOpen {
+		err = r.countLocked(c.from.ID) // it waits already, but starts a turn again
+		r.save()
+	}
 	if err != nil {
 		r.mu.Unlock()
 		return "", err
@@ -880,6 +885,9 @@ func (e *Toolnexus) liveTasks(session string) (out []*liveTask) {
 	return out
 }
 
+// shown is its id as text for a model: an id comes from the provider.
+func (t *liveTask) shown() string { return cleanLabel(t.id, "") }
+
 // meta shows a background task among the threads.
 func (t *liveTask) meta(r *mailroom) ThreadMeta {
 	m := ThreadMeta{ID: t.id, Name: "background task", Session: t.session, Agent: t.agent, Status: ThreadStatusRunning,
@@ -895,7 +903,7 @@ func (t *liveTask) row(asks bool, waiting int) string {
 	if asks {
 		status = ThreadStatusInputNeeded
 	}
-	line := fmt.Sprintf("%s  task sub-agent  status=%s  agent=%s  task=%q", t.id, status, t.agent, clip(t.prompt, 80))
+	line := fmt.Sprintf("%s  task sub-agent  status=%s  agent=%s  task=%q", t.shown(), status, t.agent, clip(t.prompt, 80))
 	if waiting > 0 {
 		line += fmt.Sprintf("  waiting=%d", waiting)
 	}

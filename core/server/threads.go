@@ -1817,12 +1817,12 @@ func (e *Toolnexus) sendToTask(t *liveTask, ti *turnInfo, text string) tn.ToolRe
 		mail.userSpoke(t.addr)
 	}
 	if mail.answer(t.addr, from, text) {
-		return sentTo(deliveryAnswered, "Answered the question of sub-agent %s; it goes on.", t.id)
+		return sentTo(deliveryAnswered, "Answered the question of sub-agent %s; it goes on.", t.shown())
 	}
 	if err := mail.postTask(t, from, text); err != nil {
-		return tn.ToolResult{IsError: true, Output: fmt.Sprintf("sub-agent %s: %v", t.id, err)}
+		return tn.ToolResult{IsError: true, Output: fmt.Sprintf("sub-agent %s: %v", t.shown(), err)}
 	}
-	return sentTo(deliveryQueued, "Queued for sub-agent %s: it reads it before its next model call. If it finishes first, its report includes the unread message.", t.id)
+	return sentTo(deliveryQueued, "Queued for sub-agent %s: it reads it before its next model call. If it finishes first, its report includes the unread message.", t.shown())
 }
 
 func boolArgDefault(args map[string]any, key string, def bool) bool {
