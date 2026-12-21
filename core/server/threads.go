@@ -942,6 +942,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		images = e.namedImages(session, prompt)
 	}
 	e.markImages(storeKey, prompt, images)
+	images = e.markedImages(storeKey, prompt) // what inlineImages goes by
 	if ti != nil && ti.h.OnNotice != nil {
 		te.mu.Lock()
 		name := te.meta.Name

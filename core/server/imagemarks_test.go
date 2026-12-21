@@ -122,6 +122,8 @@ func TestModelThreadPromptNeedsNamedImage(t *testing.T) {
 	}
 	op("d", "spawn", "look at "+bank)
 	refused("another thread")
+	op("e", "spawn", "yes, "+bank)
+	refused("the words the user typed to another thread")
 }
 
 // History read back later: a prompt sent while images were refused gets its

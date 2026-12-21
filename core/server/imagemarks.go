@@ -26,7 +26,8 @@ import (
 // imageMarks are one session's marks, its threads' included.
 type imageMarks struct {
 	V int `json:"v"`
-	// Prompts: hash of a prompt as sent -> the files it may carry.
+	// Prompts: hash of the session or thread and its prompt as sent -> the
+	// files it may carry.
 	Prompts map[string][]string `json:"prompts"`
 	// Named: the files a person named in the session itself. A thread prompt
 	// the model wrote may carry these.
@@ -38,13 +39,12 @@ type markStore struct {
 	m  map[string]*imageMarks // by main session
 }
 
-func markKey(text string) string {
-	h := sha256.Sum256([]byte(text))
+func markKey(key, text string) string {
+	h := sha256.Sum256([]byte(key + "\x00" + text))
 	return hex.EncodeToString(h[:])
 }
 
-// mainSession is the session a store key belongs to: a thread's is its
-// parent, whose marks also cover the history a forked thread copied.
+// mainSession is the session a store key belongs to: a thread's is its parent.
 func mainSession(key string) string {
 	s, _, _ := strings.Cut(key, "::thread::")
 	return s
@@ -81,7 +81,7 @@ func (e *Toolnexus) markImages(key, prompt string, files []string) {
 	session := mainSession(key)
 	e.marks.mu.Lock()
 	defer e.marks.mu.Unlock()
-	m, k := e.marksLocked(session), markKey(prompt)
+	m, k := e.marksLocked(session), markKey(key, prompt)
 	n := len(m.Named)
 	if key == session {
 		for _, f := range files {
@@ -113,10 +113,17 @@ func (e *Toolnexus) markImages(key, prompt string, files []string) {
 }
 
 // markedImages are the files the message text, stored under key, may carry.
+// A thread also reads its session's marks, for the history a fork copied;
+// never another thread's.
 func (e *Toolnexus) markedImages(key, text string) []string {
 	e.marks.mu.Lock()
 	defer e.marks.mu.Unlock()
-	return e.marksLocked(mainSession(key)).Prompts[markKey(text)]
+	session := mainSession(key)
+	m := e.marksLocked(session)
+	if f := m.Prompts[markKey(key, text)]; len(f) > 0 {
+		return f
+	}
+	return m.Prompts[markKey(session, text)]
 }
 
 // namedImages keeps the files of prompt a person already named in session.
