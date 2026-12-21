@@ -1,6 +1,6 @@
 {
   "name": "@muthuishere/karya",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Karya — Go CLI coding agent runtime",
   "license": "MIT",
   "author": "Muthukumaran Navaneethakrishnan (https://github.com/muthuishere)",
