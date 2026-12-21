@@ -43,6 +43,8 @@ It is a runtime first and a terminal UI second.
 
 Each folder gets its own background server, `karya serve`. Any client starts it automatically. It runs as a separate process.
 
+![Two folders, each with its own karya serve. In the first, the terminal is closed and the turn keeps going. Both servers use the model you pick.](pick-the-harness/diagrams/01-server-sketch.png)
+
 The terminal is just a client. Close it and the turn keeps going. Open it again and the session is there.
 
 **The server outlives the client.**
@@ -52,6 +54,8 @@ This is the design, not a feature added later. The terminal UI, `karya -p` and `
 ## The harness is a setting
 
 Three harnesses ship.
+
+![What the model sees in each harness. standard: 8 core tools, the rest with tool_search. freehand: bash, the rest with tn-tool. codemode: REPL and Poll, the rest with a script.](pick-the-harness/diagrams/02-harnesses-sketch.png)
 
 **standard** is the default. Karya's full tool loop: tiered tool loading, prompt caching, skills, MCP servers, sub-agents, memory, Plan Mode. Eight core tools (`bash`, `read`, `edit`, `write`, `grep`, `glob`, `skill`, `skill_search`) always go in full. The rest load in tiers, and the model finds them with `tool_search`.
 

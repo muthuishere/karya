@@ -211,6 +211,11 @@ html[data-theme="dark"] .astro-code, html[data-theme="dark"] .astro-code span { 
 .doc-list a.card h3 { color: var(--text); }
 .post-meta { color: var(--faint); font-size: 0.9rem; }
 
+/* Hand-drawn diagrams (*-sketch.png): black on white. Blending drops the paper;
+   dark mode inverts the ink. */
+.prose img[src*="-sketch"] { display: block; width: 100%; max-width: 560px; height: auto; margin: 1.8em auto 2em; mix-blend-mode: multiply; }
+html[data-theme="dark"] .prose img[src*="-sketch"] { filter: invert(1); mix-blend-mode: screen; }
+
 /* Footer */
 .site-footer { border-top: 1px solid var(--border); padding: 48px 0 56px; background: var(--bg-2); font-size: 0.92rem; }
 .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 28px; }
