@@ -256,6 +256,10 @@ func checkProviders(dir string) Check {
 	}
 
 	// The same choice the server makes (core/cli/serve configure).
+	if os.Getenv("KARYA_BACKEND_URL") != "" {
+		c.Detail = "set by KARYA_BACKEND_URL (not fetched)"
+		return c
+	}
 	if base := os.Getenv("KARYA_BASE_URL"); base != "" {
 		if os.Getenv("KARYA_MODEL") == "" {
 			return fail("KARYA_BASE_URL is set but KARYA_MODEL is not", "set KARYA_MODEL, or unset KARYA_BASE_URL")

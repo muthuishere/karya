@@ -35,7 +35,7 @@ func setup(t *testing.T) (dir string, d deps) {
 	t.Helper()
 	home := t.TempDir()
 	for k, v := range map[string]string{"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": filepath.Join(home, ".config"),
-		"KARYA_NO_SEC": "1", "KARYA_MODEL": "", "KARYA_BASE_URL": "", "KARYA_API_KEY": "", "KARYA_API_KEY_ENV": "",
+		"KARYA_NO_SEC": "1", "KARYA_MODEL": "", "KARYA_BASE_URL": "", "KARYA_BACKEND_URL": "", "KARYA_API_KEY": "", "KARYA_API_KEY_ENV": "",
 		"KARYA_TRUST_PROJECT_MCP": "", "KARYA_RUNTIME_DIR": t.TempDir(), "MY_KEY": "sentinel-key-value"} {
 		t.Setenv(k, v)
 	}
@@ -265,6 +265,14 @@ func TestProviders(t *testing.T) {
 			has(t, "detail", got.Detail, c.says)
 		})
 	}
+	t.Run("backend", func(t *testing.T) { // the server gets its provider from it; doctor does not fetch it
+		dir, _ := setup(t)
+		write(t, filepath.Join(os.Getenv("HOME"), ".karya", "karya.json"), `{"model":"nope/m1"}`)
+		t.Setenv("KARYA_BACKEND_URL", "https://user:sentinel@x.test/c")
+		if got := checkProviders(dir); got.Status != OK || !strings.Contains(got.Detail, "KARYA_BACKEND_URL") || strings.Contains(got.Detail, "sentinel") {
+			t.Errorf("got %+v", got)
+		}
+	})
 	t.Run("environment provider", func(t *testing.T) {
 		dir, _ := setup(t)
 		t.Setenv("KARYA_BASE_URL", "http://user:sentinel@x/v1")
