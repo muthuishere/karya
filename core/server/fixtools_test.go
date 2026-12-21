@@ -41,6 +41,13 @@ func TestEditsKeepLineEnds(t *testing.T) {
 			map[string]any{"patchText": "*** Begin Patch\n*** Update File: f.txt\n@@\n one\n-two\n*** End Patch\n"}},
 		{"patch appends", "apply_patch", "one\r\n", "one\r\ntwo\r\nthree",
 			map[string]any{"patchText": "*** Begin Patch\n*** Update File: f.txt\n@@\n+two\n+three\n*** End Patch\n"}},
+		{"patch the last line, no line end", "apply_patch", "one\r\ntwo", "one\r\n2", map[string]any{"patchText": "*** Begin Patch\n*** Update File: f.txt\n@@\n-two\n+2\n*** End Patch"}},
+		{"patch to the last line, no line end", "apply_patch", "one\r\ntwo", "one\r\n2\r\n3", map[string]any{"patchText": "*** Begin Patch\n*** Update File: f.txt\n@@\n one\n-two\n+2\n+3\n*** End Patch"}},
+		{"patch above the last line, no line end", "apply_patch", "one\r\ntwo", "1\r\ntwo", map[string]any{"patchText": "*** Begin Patch\n*** Update File: f.txt\n@@\n-one\n+1\n two\n*** End Patch"}},
+		{"patch removes the last line, no line end", "apply_patch", "one\r\ntwo\r\nthree", "one\r\ntwo", map[string]any{"patchText": "*** Begin Patch\n*** Update File: f.txt\n@@\n two\n-three\n*** End Patch"}},
+		{"patch two hunks", "apply_patch", "one\r\ntwo\r\nthree", "1\r\ntwo\r\n3", map[string]any{"patchText": "*** Begin Patch\n*** Update File: f.txt\n@@\n-one\n+1\n@@\n-three\n+3\n*** End Patch"}},
+		{"edit the last line, no line end", "edit", "one\r\ntwo", "one\r\n2", map[string]any{"path": "f.txt", "oldString": "two", "newString": "2"}},
+		{"edit to the last line, no line end", "edit", "one\r\ntwo", "1\r\n2", map[string]any{"path": "f.txt", "oldString": "one\ntwo", "newString": "1\n2"}},
 		{"patch CRLF text", "apply_patch", "one\r\ntwo\r\nthree\r\n", "one\r\n2\r\n2b\r\nthree\r\n",
 			map[string]any{"patchText": toCRLF(patch)}},
 	} {
@@ -64,5 +71,28 @@ func TestEditsKeepLineEnds(t *testing.T) {
 				t.Errorf("the caller's arguments changed: %q", c.args)
 			}
 		})
+	}
+}
+
+// Only the text for a CRLF file is changed: a new file gets the line ends the
+// model wrote, whatever else the patch holds.
+func TestPatchKeepsNewFiles(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "f.txt"), []byte("one\r\ntwo\r\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "lf.txt"), []byte("a\nb\n"), 0o644)
+	patch := "*** Begin Patch\r\n*** Add File: new.bat\r\n+@echo off\r\n+echo hi\r\n+\n" +
+		"*** Update File: f.txt\r\n@@\r\n-one\r\n-two\r\n+1\r\n+2\r\n" +
+		"*** Update File: lf.txt\n@@\n-a\n+A\n" +
+		"*** Add File: new.sh\n+#!/bin/sh\n+echo hi\n+\n*** End Patch\r\n"
+	res, err := builtin(t, root, "apply_patch").Execute(map[string]any{"patchText": patch}, nil)
+	if err != nil || res.IsError {
+		t.Fatalf("%v %s", err, res.Output)
+	}
+	for name, want := range map[string]string{
+		"new.bat": "@echo off\r\necho hi\r\n", "new.sh": "#!/bin/sh\necho hi\n", "f.txt": "1\r\n2\r\n", "lf.txt": "A\nb\n",
+	} {
+		if b, _ := os.ReadFile(filepath.Join(root, name)); string(b) != want {
+			t.Errorf("%s %q, want %q", name, b, want)
+		}
 	}
 }

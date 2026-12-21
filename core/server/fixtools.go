@@ -78,39 +78,51 @@ func toCRLF(s string) string {
 }
 
 // crlfPatch gives the lines of each Update section whose file has CRLF line
-// ends the "\r" they have in the file.
+// ends the "\r" they have in the file. Everything else stays as written.
+//
+// The last line of a hunk gets none: it may be the last of the file, with no
+// line end, and where it has one, that "\r" stays in the file. A context line
+// can be last in the text to find and not in the text to put there, or the
+// other way round, so each hunk is written as all its old lines, then all its
+// new ones.
 func crlfPatch(patch, root string) string {
-	lines := strings.Split(strings.ReplaceAll(patch, "\r\n", "\n"), "\n")
-	crlf := false
-	old := 0 // lines of the current hunk that must be in the file
-	last := -1
-	endHunk := func() { // an append: its last line gets no line end, so no "\r" either
-		if crlf && last >= 0 && old == 0 {
-			lines[last] = strings.TrimSuffix(lines[last], "\r")
+	var out, before, after []string
+	block := func(sign string, lines []string) {
+		for i, l := range lines {
+			if i < len(lines)-1 {
+				l += "\r"
+			}
+			out = append(out, sign+l)
 		}
-		old, last = 0, -1
 	}
-	for i, l := range lines {
-		if strings.HasPrefix(l, "*** ") {
+	endHunk := func() {
+		block("-", before)
+		block("+", after)
+		before, after = nil, nil
+	}
+	crlf := false
+	for _, raw := range strings.Split(patch, "\n") {
+		l := strings.TrimSuffix(raw, "\r")
+		m := patchFileRe.FindStringSubmatch(l)
+		switch {
+		case m != nil || strings.TrimSpace(l) == "*** End Patch":
 			endHunk()
-			crlf = false
-			if p, ok := strings.CutPrefix(l, "*** Update File: "); ok {
-				crlf = isCRLF(searchDir(root, map[string]any{"path": strings.TrimSpace(p)}))
-			}
-			continue
-		}
-		if strings.HasPrefix(l, "@@") {
+			crlf = m != nil && strings.HasPrefix(l, "*** Update") && isCRLF(searchDir(root, map[string]any{"path": strings.TrimSpace(m[1])}))
+			out = append(out, raw)
+		case !crlf:
+			out = append(out, raw)
+		case strings.HasPrefix(l, "@@"):
 			endHunk()
-			continue
-		}
-		if crlf {
-			lines[i] += "\r"
-			last = i
-			if !strings.HasPrefix(l, "+") {
-				old++
-			}
+			out = append(out, raw)
+		case strings.HasPrefix(l, "-"):
+			before = append(before, l[1:])
+		case strings.HasPrefix(l, "+"):
+			after = append(after, l[1:])
+		default:
+			l = strings.TrimPrefix(l, " ")
+			before, after = append(before, l), append(after, l)
 		}
 	}
 	endHunk()
-	return strings.Join(lines, "\n")
+	return strings.Join(out, "\n")
 }
