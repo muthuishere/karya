@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	tn "github.com/muthuishere/toolnexus/golang"
-	"github.com/muthuishere/toolnexus/golang/agents"
 )
 
 // Where an automatic compaction cuts the history. The toolnexus compactor cuts
@@ -38,7 +37,7 @@ func planFold(msgs []any, keepTail int) (f foldPlan, ok bool) {
 	// model message that fits, and the newest of each.
 	prompt, step, newest, newestSize, last, size := -1, -1, -1, 0, -1, 0
 	for i := len(msgs) - 1; i >= head; i-- {
-		size += agents.EstimateTokens(msgs[i : i+1])
+		size += estimateTokens(msgs[i : i+1])
 		switch {
 		case isUserPrompt(msgs[i]):
 			if last < 0 {
@@ -90,15 +89,15 @@ func planFold(msgs []any, keepTail int) (f foldPlan, ok bool) {
 func foldHistory(ev tn.BeforeLLMEvent, before, keepTail, minFree int, summarize func([]any) (string, error)) (*tn.LLMOverride, *Compaction, error) {
 	msgs := ev.Messages
 	minFree = max(minFree, 1)
-	size := agents.EstimateTokens(msgs)
+	size := estimateTokens(msgs)
 	scale := 1.0
 	if all := size + estimateTools(ev.Tools); all > 0 && before > 0 {
 		scale = max(1, float64(before)/float64(all)) // an estimate alone (no report yet) leaves the tools out
 	}
 	real := func(est int) int { return int(float64(est) * scale) }
 	body := msgs[len(leadingSystem(msgs)):]
-	f, ok := planFold(msgs, min(int(float64(keepTail)/scale), agents.EstimateTokens(body)/2))
-	if !ok || real(agents.EstimateTokens(f.older)-agents.EstimateTokens(f.prompt)) < minFree {
+	f, ok := planFold(msgs, min(int(float64(keepTail)/scale), estimateTokens(body)/2))
+	if !ok || real(estimateTokens(f.older)-estimateTokens(f.prompt)) < minFree {
 		return nil, nil, errLittleToFree
 	}
 	summary, err := summarize(f.older)
@@ -114,7 +113,7 @@ func foldHistory(ev tn.BeforeLLMEvent, before, keepTail, minFree int, summarize 
 	out = append(out, f.prompt...)
 	out = append(out, map[string]any{"role": "system", "content": text + summary})
 	out = append(out, f.tail...)
-	freed := real(size - agents.EstimateTokens(out))
+	freed := real(size - estimateTokens(out))
 	if freed < minFree {
 		return nil, nil, fmt.Errorf("%w: the summary would free about %d tokens", errLittleToFree, max(freed, 0))
 	}
@@ -122,7 +121,7 @@ func foldHistory(ev tn.BeforeLLMEvent, before, keepTail, minFree int, summarize 
 }
 
 // estimateTools is the size of a request's tool definitions, by the same rule
-// as agents.EstimateTokens: four characters to a token.
+// as estimateTokens: four characters to a token.
 func estimateTools(tools any) int {
 	b, err := json.Marshal(tools)
 	if err != nil || string(b) == "null" {

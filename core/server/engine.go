@@ -1048,7 +1048,7 @@ func compactAt(p Provider) int {
 
 // hooks combines compaction and the permission gate for one turn.
 func (e *Toolnexus) hooks(ctx context.Context, session string, p Provider, h TurnHooks) *tn.Hooks {
-	hk := e.compactHooks(ctx, session, p, h.OnCompact)
+	hk := e.compactHooks(ctx, session, p, h.compacted)
 	if hk == nil {
 		// No compaction here (ACP/exec providers, compaction off), but the
 		// empty-text scrub and prompt images still apply to what is sent.

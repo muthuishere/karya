@@ -13,6 +13,7 @@ import (
 type CompactResult struct {
 	MessagesBefore, MessagesAfter int
 	TokensBefore, TokensAfter     int
+	Images                        int // Compaction.Images
 }
 
 // errNothingToCompact is Compact's answer for a history with nothing older
@@ -46,7 +47,8 @@ func (e *Toolnexus) Compact(ctx context.Context, session, instructions string) (
 		Summarize: func(older []any) (string, error) {
 			return e.summarizeTriggered(ctx, session, p, "manual", instructions, older)
 		},
-		OnCompact: func(_ context.Context, ci agents.CompactInfo) { done = &ci },
+		OnCompact:   func(_ context.Context, ci agents.CompactInfo) { done = &ci },
+		CountTokens: estimateTokens,
 	})(ctx, tn.BeforeLLMEvent{Messages: hist})
 	if err != nil {
 		return CompactResult{}, fmt.Errorf("compact: summary failed, history unchanged: %w", err)
@@ -67,7 +69,8 @@ func (e *Toolnexus) Compact(ctx context.Context, session, instructions string) (
 	}
 	e.cmu.Unlock()
 	e.postCompactTriggered(ctx, session, p, "manual", Compaction{TokensBefore: done.TokensBefore, TokensAfter: done.TokensAfter, Summary: done.Summary})
-	return CompactResult{MessagesBefore: len(hist), MessagesAfter: len(ov.Messages), TokensBefore: done.TokensBefore, TokensAfter: done.TokensAfter}, nil
+	return CompactResult{MessagesBefore: len(hist), MessagesAfter: len(ov.Messages), TokensBefore: done.TokensBefore, TokensAfter: done.TokensAfter,
+		Images: e.promptImages(session, hist) - e.promptImages(session, ov.Messages)}, nil
 }
 
 // queryCompact is /compact [what to keep]: summarize the session's history now.
@@ -91,6 +94,10 @@ func queryCompact(s *Server, ctx context.Context, session, arg string) (string, 
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("compacted: %d messages → %d, about %d tokens → %d. The session log keeps every message.",
-		res.MessagesBefore, res.MessagesAfter, res.TokensBefore, res.TokensAfter), nil
+	out := fmt.Sprintf("compacted: %d messages → %d, about %d tokens → %d. The session log keeps every message.",
+		res.MessagesBefore, res.MessagesAfter, res.TokensBefore, res.TokensAfter)
+	if s := (Compaction{Images: res.Images}).imageNote(); s != "" {
+		out += " " + s
+	}
+	return out, nil
 }

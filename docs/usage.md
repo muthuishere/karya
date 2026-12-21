@@ -137,6 +137,7 @@ Karya compacts by itself when the context is nearly full. It keeps the newest wo
 - It answers in one line: `compacted: 14 messages → 4, about 9200 tokens → 1100.` Token counts are estimates.
 - It refuses while a turn is running, on a session with no messages, when a summary would not be smaller ("nothing to compact"), and for ACP or exec models (the agent owns its history). A failed summary leaves the history unchanged.
 - A summary may use the model's whole output limit (`maxOutput`). One that is still cut off there, or comes back empty, counts as failed and is never saved, by `/handover` neither. When that happens during a turn, the turn goes on with the full context, and Karya tries again only after the context has grown by a twentieth of the window.
+- An image from an earlier prompt that goes into the summary is no longer seen by the model, and a note says so; paste it again if you still need it. The newest prompt keeps its images, also when a long turn is compacted.
 - Nothing is deleted from disk: the session log keeps every message. `PreCompact` and `PostCompact` hooks fire with `trigger: "manual"` and your text as `custom_instructions`.
 - From a script: `karya ctl send "/compact"` to a running terminal.
 

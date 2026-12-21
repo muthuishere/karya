@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"sync"
@@ -18,6 +19,58 @@ import (
 type Compaction struct {
 	TokensBefore, TokensAfter int
 	Summary                   string
+	Images                    int // of earlier prompts, folded into the summary: the model does not see them anymore
+}
+
+// imageNote is what the user is told about c's Images; "" = nothing.
+func (c Compaction) imageNote() string {
+	switch c.Images {
+	case 0:
+		return ""
+	case 1:
+		return "1 image from an earlier prompt is now only text in the summary, so the model does not see it anymore. Paste it again if it is still needed."
+	}
+	return fmt.Sprintf("%d images from earlier prompts are now only text in the summary, so the model does not see them anymore. Paste them again if they are still needed.", c.Images)
+}
+
+// compacted reports c to the user, with what it did to their images.
+func (h TurnHooks) compacted(c Compaction) {
+	if h.OnCompact != nil {
+		h.OnCompact(c)
+	}
+	if s := c.imageNote(); s != "" && h.OnNotice != nil {
+		h.OnNotice(s)
+	}
+}
+
+// promptImages counts the images msgs' prompts carry, or get when the request
+// is built (inlineImages).
+func (e *Toolnexus) promptImages(session string, msgs []any) (n int) {
+	for _, m := range msgs {
+		if !isUserPrompt(m) {
+			continue
+		}
+		mm, _ := asMap(m)
+		if text, ok := loneText(mm["content"]); ok && !e.noInline(session) {
+			n += len(e.markedImages(session, text))
+		}
+		_, had := replaceBinary([]any{m}, imageTypes, "")
+		n += had
+	}
+	return n
+}
+
+var imageTypes = map[string]bool{"image": true, "image_url": true}
+
+// imageTokens is about what a provider counts for an image. It goes by the
+// picture's size, not by the bytes.
+const imageTokens = 1600
+
+// estimateTokens is agents.EstimateTokens, which goes by the length of the
+// JSON, without an image's data: one screenshot would look like a full context.
+func estimateTokens(msgs []any) int {
+	light, n := replaceBinary(msgs, imageTypes, "")
+	return agents.EstimateTokens(light) + n*imageTokens
 }
 
 // Compaction defaults until S8 measures real growth. Both are configurable
@@ -68,9 +121,9 @@ func (a *sessionAnchors) set(id string, v anchor) {
 // estimates everything.
 func countTokens(an anchor, msgs []any) int {
 	if an.tokens > 0 && an.n > 0 && an.n <= len(msgs) {
-		return an.tokens + agents.EstimateTokens(msgs[an.n:])
+		return an.tokens + estimateTokens(msgs[an.n:])
 	}
-	return agents.EstimateTokens(msgs)
+	return estimateTokens(msgs)
 }
 
 // usageTotal reads prompt+completion tokens from a raw provider payload
@@ -128,6 +181,7 @@ func (e *Toolnexus) compactHooks(ctx context.Context, session string, p Provider
 					e.compactLater(session, tokens, p)
 				} else {
 					ov = fold
+					done.Images = e.promptImages(session, ev.Messages) - e.promptImages(session, fold.Messages)
 					e.compactLater(session, done.TokensAfter, p) // counts while the context is still over the limit
 					e.anchors.set(session, anchor{})             // the prefix it described is gone
 					if onCompact != nil {
@@ -219,8 +273,9 @@ func (e *Toolnexus) compactOverflow(ctx context.Context, session string, sc *ses
 		return nil, nil
 	}
 	e.anchors.set(session, anchor{})
-	if ti, ok := ctx.Value(turnKey{}).(*turnInfo); ok && ti.h.OnCompact != nil {
-		ti.h.OnCompact(*done)
+	done.Images = e.promptImages(session, ev.Messages) - e.promptImages(session, ov.Messages)
+	if ti, ok := ctx.Value(turnKey{}).(*turnInfo); ok {
+		ti.h.compacted(*done)
 	}
 	e.postCompact(ctx, session, p, *done)
 	return e.guardHistory(session, p.Style, ev, systemToUser(p.Style, ev, ov)), nil
@@ -236,6 +291,7 @@ func (e *Toolnexus) summarize(ctx context.Context, session string, p Provider, o
 // is cut off there or empty: the end of a summary is what remains to be done,
 // and a history replaced by half of one cannot be got back by the model.
 func (e *Toolnexus) summarizeWith(ctx context.Context, session string, p Provider, system string, older []any) (string, error) {
+	older, _ = replaceBinary(older, binaryTypes, "[an attachment, not shown here]") // its data as text would fill the context
 	b, err := json.Marshal(older)
 	if err != nil {
 		return "", err

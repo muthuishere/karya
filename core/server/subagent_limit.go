@@ -135,7 +135,7 @@ func (r *childRun) next(turn int, msgs []any) (string, error) {
 		switch {
 		case r.limit > 0 && turn >= r.limit:
 			r.why = fmt.Sprintf("its limit of %d rounds", r.limit)
-		case r.full > 0 && max(r.seen, agents.EstimateTokens(msgs)) >= r.full:
+		case r.full > 0 && max(r.seen, estimateTokens(msgs)) >= r.full:
 			r.why = "a nearly full context"
 		default:
 			return "", nil

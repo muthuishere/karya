@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 
 	tn "github.com/muthuishere/toolnexus/golang"
@@ -109,7 +110,10 @@ func sameJSON(a, b []any) bool {
 // stripBinary replaces every attachment in the messages' content and parts
 // with a text note. Tool inputs and other fields are left alone. The input is
 // not changed; the count is how many attachments went.
-func stripBinary(msgs []any) ([]any, int) {
+func stripBinary(msgs []any) ([]any, int) { return replaceBinary(msgs, binaryTypes, removedNote) }
+
+// replaceBinary is stripBinary for the given block types, with its own note.
+func replaceBinary(msgs []any, types map[string]bool, note string) ([]any, int) {
 	n := 0
 	var walk func(v any) any
 	walk = func(v any) any {
@@ -118,13 +122,22 @@ func stripBinary(msgs []any) ([]any, int) {
 			out := make([]any, len(t))
 			for i, e := range t {
 				if m, ok := e.(map[string]any); ok {
-					if ty, _ := m["type"].(string); binaryTypes[ty] {
+					if ty, _ := m["type"].(string); types[ty] {
 						n++
-						out[i] = map[string]any{"type": "text", "text": removedNote}
+						out[i] = map[string]any{"type": "text", "text": note}
 						continue
 					}
 				}
 				out[i] = walk(e)
+			}
+			return out
+		case []tn.ContentPart: // a tool result of this turn, not yet saved
+			out := slices.Clone(t)
+			for i, p := range out {
+				if types[p.Type] {
+					n++
+					out[i] = tn.Text(note)
+				}
 			}
 			return out
 		case map[string]any:

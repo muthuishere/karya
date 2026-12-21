@@ -638,6 +638,9 @@ func (e *Toolnexus) childTransport(p Provider, session, role string) http.RoundT
 	if ad.Name() != adapterImplicit && ad.Name() != adapterNone {
 		t.mark = func(b map[string]any) { ad.Apply(b, plan) }
 	}
+	if role == roleThread { // its turn repairs its history and logs why (repair.go)
+		t.refused = func(wire string, r *http.Request) { e.noteRefusal(session, wire, r) }
+	}
 	return t
 }
 

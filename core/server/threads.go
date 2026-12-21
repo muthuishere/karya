@@ -1187,6 +1187,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		if budget.MaxWallSeconds > 0 && errors.Is(turnCtx.Err(), context.DeadlineExceeded) {
 			limitHit.CompareAndSwap(nil, "max_wall_time")
 		}
+		e.refused.Delete(storeKey)
 		hit, _ := limitHit.Load().(string)
 		cancelled := turnCtx.Err() != nil && hit == ""
 		if cancelled && e.store != nil && acp == nil && len(p.Exec) == 0 {
