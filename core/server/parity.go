@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -27,6 +28,9 @@ type subagentType struct {
 	// ("" = the turn's model). Effort is an optional thinking/effort level.
 	Model  string
 	Effort string
+	// MaxTurns is how many rounds it may work before it must report (0 = the
+	// default, see childMaxTurns).
+	MaxTurns int
 	// Observer fields (Phase 3.5): auto-armed read-only background watchers.
 	Observers        []string // up to maxObservers (4) observer agent names
 	ObserverMessage  string   // extra local guidance appended to every digest
@@ -68,6 +72,7 @@ func agentDirs(root string) []string {
 //	description: Reviews a diff for bugs   (what the main agent sees)
 //	tools: read, grep, glob                (optional; default all)
 //	model: myprovider/strong-model        (optional; default the turn's model)
+//	max_turns: 20                         (optional; rounds before it must report)
 //	---
 //	instructions (the sub-agent's system prompt)
 func subagentTypes(all []tn.Tool, dirs []string) []subagentType {
@@ -129,6 +134,10 @@ func parseAgentFile(path string, all []tn.Tool) (subagentType, bool) {
 					ty.Model = v
 				case "effort", "thinking":
 					ty.Effort = v
+				case "max_turns", "maxTurns":
+					if n, err := strconv.Atoi(v); err == nil && n > 0 {
+						ty.MaxTurns = n
+					}
 				case "observer":
 					seen := map[string]bool{}
 					for _, n := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' || r == '[' || r == ']' }) {

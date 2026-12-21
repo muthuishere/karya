@@ -189,6 +189,8 @@ A sub-agent is not cut off from the conversation that started it. Every sub-agen
 | `from: 12, count: 5` | those messages in full |
 
 So the main agent writes a short brief, and the sub-agent pulls the decisions, file names or errors it needs instead of having them pasted in or guessing. The tool is read-only, and the main agent does not have it. The `advisor` type still gets the transcript in its prompt as before.
+
+A sub-agent may work for as many rounds (model calls) as the main agent: 50, or `KARYA_MAX_TURNS`. Set `KARYA_SUBAGENT_MAX_TURNS` to give every type another limit, or `max_turns: 20` in an agent's file for that type. At its limit, or when its context is nearly full, a sub-agent gets no more tools and is asked for a final report of what it has. The main agent gets that report with a line saying the work was stopped, or, from a model that never writes one, what the sub-agent said along the way.
 ## Extensions
 
 An extension is a folder: `~/.karya/extensions/<name>/` (yours) or `<folder>/.karya/extensions/<name>/` (the project's). There is nothing to install: copy or clone a folder there. It may hold any of:

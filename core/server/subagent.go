@@ -64,11 +64,14 @@ type turnInfo struct {
 func (e *Toolnexus) taskTool(childTools []tn.Tool) tn.Tool {
 	types := subagentTypes(childTools, agentDirs(e.root))
 	built := map[string]tn.Tool{}
+	limits := map[string]int{}
 	names := make([]string, 0, len(types))
 	var menu strings.Builder
 	ctxTool := e.sessionContextTool() // every sub-agent can read the conversation that started it (sessioncontext.go)
 	for _, ty := range types {
-		a := agents.New("task", agents.Spec{Does: ty.Does, Tools: append(append([]tn.Tool(nil), ty.Tools...), ctxTool), Soul: ty.Soul + sessionContextSoul})
+		limits[ty.Name] = e.childMaxTurns(ty)
+		a := agents.New("task", agents.Spec{Does: ty.Does, Tools: append(append([]tn.Tool(nil), ty.Tools...), ctxTool), Soul: ty.Soul + sessionContextSoul,
+			Budget: &agents.Budget{MaxTurns: limits[ty.Name] + childReportCalls}}) // the report comes after the limit (subagent_limit.go)
 		built[ty.Name] = a.AsToolWith(e.optionsFor(ty))
 		names = append(names, ty.Name)
 		fmt.Fprintf(&menu, "\n- %s: %s", ty.Name, ty.Does)
@@ -115,7 +118,19 @@ func (e *Toolnexus) taskTool(childTools []tn.Tool) tn.Tool {
 			startProv, startSess, startHooks = ti.p, ti.session, ti.h
 		}
 		e.fireSubagentStart(context.Background(), startSess, startProv, startHooks, callID, name)
-		res, err := bt.Execute(a, tc)
+		limited := &childRun{limit: limits[name]}
+		run := tn.ToolContext{Ctx: context.Background()}
+		if tc != nil {
+			run = *tc
+			if run.Ctx == nil {
+				run.Ctx = context.Background()
+			}
+		}
+		run.Ctx = context.WithValue(run.Ctx, childRunKey{}, limited)
+		res, err := bt.Execute(a, &run)
+		if err == nil {
+			res = limited.finish(res)
+		}
 		dur := time.Since(start)
 		var inTok, outTok, toolUses int
 		if tc != nil {

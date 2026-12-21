@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -38,19 +39,16 @@ Reply briefly and concretely: your recommendation first, then the risks or mista
 // when it has one that resolves to an API provider.
 func (e *Toolnexus) optionsFor(ty subagentType) func(*tn.ToolContext) agents.Options {
 	if ty.Model == "" {
-		return func(tc *tn.ToolContext) agents.Options { return e.childOptionsAs(ty.Name, tc) }
+		return func(tc *tn.ToolContext) agents.Options {
+			return limitChild(e.childOptionsAs(ty.Name, tc), tc, e.turnProvider(tc))
+		}
 	}
 	return func(tc *tn.ToolContext) agents.Options {
 		o := e.childOptionsAs(ty.Name, tc)
-		reg := e.Registry()
-		if reg == nil {
-			log.Printf("karyad: %s sub-agent: model %s needs a provider config; using the turn's model", ty.Name, ty.Model)
-			return o
-		}
-		p, err := e.fromRef(reg, ty.Model)
-		if err != nil || p.kind() != providers.KindHTTP {
-			log.Printf("karyad: %s sub-agent: model %s unusable (%v); using the turn's model", ty.Name, ty.Model, err)
-			return o
+		p, err := e.childProvider(ty)
+		if err != nil {
+			log.Printf("karyad: %s sub-agent: %v; using the turn's model", ty.Name, err)
+			return limitChild(o, tc, e.turnProvider(tc))
 		}
 		o.LLM = &agents.LLMOptions{BaseURL: p.BaseURL, Style: p.Style, Model: p.Model, APIKey: p.apiKey()}
 		session := ""
@@ -60,8 +58,34 @@ func (e *Toolnexus) optionsFor(ty subagentType) func(*tn.ToolContext) agents.Opt
 			}
 		}
 		o.Transport = e.childTransport(p, session)
-		return o
+		return limitChild(o, tc, p)
 	}
+}
+
+// childProvider is the API provider of ty's own model.
+func (e *Toolnexus) childProvider(ty subagentType) (Provider, error) {
+	reg := e.Registry()
+	if reg == nil {
+		return Provider{}, fmt.Errorf("model %s needs a provider config", ty.Model)
+	}
+	p, err := e.fromRef(reg, ty.Model)
+	if err == nil && p.kind() != providers.KindHTTP {
+		err = errors.New("not an API model")
+	}
+	if err != nil {
+		return Provider{}, fmt.Errorf("model %s unusable (%w)", ty.Model, err)
+	}
+	return p, nil
+}
+
+// turnProvider is the provider of the turn a tool call belongs to.
+func (e *Toolnexus) turnProvider(tc *tn.ToolContext) Provider {
+	if tc != nil && tc.Ctx != nil {
+		if ti, _ := tc.Ctx.Value(turnKey{}).(*turnInfo); ti != nil {
+			return ti.p
+		}
+	}
+	return e.provider
 }
 
 // advisorPrompt puts the session transcript in front of the question.

@@ -13,7 +13,7 @@ import (
 	tn "github.com/muthuishere/toolnexus/golang"
 )
 
-// llmReply is one scripted model answer: text, or one tool call.
+// llmReply is one scripted model answer: text, one tool call, or both.
 type llmReply struct {
 	text string
 	tool string
@@ -192,10 +192,13 @@ func invalidRequest(style tn.ClientStyle, body map[string]any) string {
 
 func serveAnthropic(w http.ResponseWriter, stream bool, id string, rp llmReply) {
 	stop := "end_turn"
-	block := map[string]any{"type": "text", "text": rp.text}
+	var blocks []any
+	if rp.text != "" || rp.tool == "" {
+		blocks = append(blocks, map[string]any{"type": "text", "text": rp.text})
+	}
 	if rp.tool != "" {
 		stop = "tool_use"
-		block = map[string]any{"type": "tool_use", "id": id, "name": rp.tool, "input": rp.args}
+		blocks = append(blocks, map[string]any{"type": "tool_use", "id": id, "name": rp.tool, "input": rp.args})
 	}
 	if rp.cut {
 		stop = "max_tokens"
@@ -203,7 +206,7 @@ func serveAnthropic(w http.ResponseWriter, stream bool, id string, rp llmReply) 
 	usage := map[string]any{"input_tokens": rp.in, "output_tokens": rp.out, "cache_read_input_tokens": rp.read, "cache_creation_input_tokens": rp.write}
 	if !stream {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, js(map[string]any{"id": "m", "type": "message", "role": "assistant", "content": []any{block}, "stop_reason": stop, "usage": usage}))
+		fmt.Fprint(w, js(map[string]any{"id": "m", "type": "message", "role": "assistant", "content": blocks, "stop_reason": stop, "usage": usage}))
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -215,14 +218,17 @@ func serveAnthropic(w http.ResponseWriter, stream bool, id string, rp llmReply) 
 	// repeats them next to the final output count.
 	start := map[string]any{"input_tokens": rp.in, "output_tokens": 1, "cache_read_input_tokens": rp.read, "cache_creation_input_tokens": rp.write}
 	ev("message_start", map[string]any{"message": map[string]any{"id": "m", "type": "message", "role": "assistant", "content": []any{}, "usage": start}})
-	if rp.tool != "" {
-		ev("content_block_start", map[string]any{"index": 0, "content_block": map[string]any{"type": "tool_use", "id": id, "name": rp.tool, "input": map[string]any{}}})
-		ev("content_block_delta", map[string]any{"index": 0, "delta": map[string]any{"type": "input_json_delta", "partial_json": js(rp.args)}})
-	} else {
-		ev("content_block_start", map[string]any{"index": 0, "content_block": map[string]any{"type": "text", "text": ""}})
-		ev("content_block_delta", map[string]any{"index": 0, "delta": map[string]any{"type": "text_delta", "text": rp.text}})
+	for i, x := range blocks {
+		b := x.(map[string]any)
+		if b["type"] == "text" {
+			ev("content_block_start", map[string]any{"index": i, "content_block": map[string]any{"type": "text", "text": ""}})
+			ev("content_block_delta", map[string]any{"index": i, "delta": map[string]any{"type": "text_delta", "text": b["text"]}})
+		} else {
+			ev("content_block_start", map[string]any{"index": i, "content_block": map[string]any{"type": "tool_use", "id": id, "name": rp.tool, "input": map[string]any{}}})
+			ev("content_block_delta", map[string]any{"index": i, "delta": map[string]any{"type": "input_json_delta", "partial_json": js(rp.args)}})
+		}
+		ev("content_block_stop", map[string]any{"index": i})
 	}
-	ev("content_block_stop", map[string]any{"index": 0})
 	ev("message_delta", map[string]any{"delta": map[string]any{"stop_reason": stop}, "usage": usage})
 	ev("message_stop", map[string]any{})
 }
@@ -232,7 +238,7 @@ func serveOpenAI(w http.ResponseWriter, stream bool, id string, rp llmReply) {
 	msg := map[string]any{"role": "assistant", "content": rp.text}
 	if rp.tool != "" {
 		stop = "tool_calls"
-		msg = map[string]any{"role": "assistant", "content": nil, "tool_calls": []any{map[string]any{"index": 0, "id": id, "type": "function",
+		msg = map[string]any{"role": "assistant", "content": rp.text, "tool_calls": []any{map[string]any{"index": 0, "id": id, "type": "function",
 			"function": map[string]any{"name": rp.tool, "arguments": js(rp.args)}}}}
 	}
 	if rp.cut {
