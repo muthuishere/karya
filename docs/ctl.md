@@ -14,15 +14,25 @@ did, and menus, pickers and prompts react as they do to a person.
 - Each interactive UI opens a unix socket `~/.karya/run/ui-<pid>.sock`
   (directory 0700, socket 0600) and writes `ui-<pid>.json` beside it:
   pid, folder, session id, session name, start time. Both are removed on
-  exit. An entry whose socket does not answer is skipped, and deleted once
-  its process is gone.
+  exit. The entry is written once the UI's event loop runs, so a UI that is
+  listed answers. It follows the session's name and id as they change. An
+  entry whose socket does not answer is skipped, and deleted once its process
+  is gone; neither slows the other commands down.
+- Only the owner can connect. On Unix the folder's mode says so. On Windows
+  `~/.karya/run` gets a protected access list with one entry, your account:
+  files there do not inherit access from the folders above.
+- A socket path can have about 100 bytes. With a longer home folder the socket
+  goes to a private folder of its own (`/tmp/karya-<uid>-<hash>`,
+  `%ProgramData%\karya-<hash>` on Windows); the `.json` entry says where.
 - There is no TCP listener. `KARYA_CTL=off` starts the UI without a socket.
 - Windows uses the same AF_UNIX socket (Windows 10 1803 and later), not a
   named pipe.
 - Protocol: newline-delimited JSON. Request
   `{"cmd":"type","arg":"hello"}`, response `{"ok":true,"data":...}` or
   `{"ok":false,"error":"..."}`. Commands: `type send key menu select
-  answer read status session commands queue`.
+  answer read status session commands queue wait`. A connection can carry any
+  number of requests. `wait` has `"wait_ms"`, the longest it may take, and
+  answers `{"met":true}` as soon as the condition holds, or `{"met":false}`.
 
 ## Choosing the UI
 
@@ -36,7 +46,7 @@ command. Put `--` before text that starts with `-`.
 
 | command | does |
 |---|---|
-| `list [--json]` | running UIs: pid, folder, session name and id, state, model |
+| `list [--json]` | running UIs: pid, folder, session name and id, state, model. A UI that does not answer within half a second is listed with the state `?` |
 | `status [--json]` | state (idle, working, asking, error), activity (streaming, thinking, or the running tool), running tools and sub-agents, queued prompts, turn elapsed time, token and context usage (with `usage.parts`, the estimated split of the context by cause: system prompt, each rules file, tools, each MCP server, messages), model, mode, session name and id, and project MCP servers held back until `/mcp trust` (`mcp_untrusted`) |
 | `commands [--json]` | the slash commands this UI accepts, with their arguments |
 | `type TEXT` | types into the input box, one key per character |
@@ -88,6 +98,38 @@ Not reported: a `compacting` state, code mode on or off, and background
 jobs. The server sends the UI no signal for any of them (only a
 "context compacted" note afterwards), and this build has no `/codemode`
 command.
+
+## Windows
+
+Everything above works the same on Windows. Measured on Windows 11 (26300,
+ARM64): a command takes 35 to 65 ms, nearly all of it the start of
+`karya.exe`. A waiting `karya ctl wait` returns about 4 ms after the UI
+changes.
+
+`list --json` prints the folder as JSON, so its backslashes are doubled: parse
+it, do not search it for a path.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$dir = (New-Item -ItemType Directory (Join-Path $env:TEMP "karya-e2e-$PID")).FullName
+Set-Location $dir
+
+# a UI in a window of its own
+Start-Process karya -ArgumentList '-n', 'e2e' -WorkingDirectory $dir
+while (-not ((karya ctl list --json | ConvertFrom-Json) | Where-Object folder -eq $dir)) { Start-Sleep -Milliseconds 200 }
+
+karya ctl send "write hello.txt with the word hi"
+karya ctl wait asking --timeout 60s
+if ($LASTEXITCODE -eq 0) {
+  karya ctl menu
+  karya ctl approve
+}
+karya ctl wait idle --timeout 120s
+(karya ctl read --json | Out-String | ConvertFrom-Json).last_assistant
+if (-not (Test-Path hello.txt)) { throw 'hello.txt was not written' }
+
+karya ctl --session e2e key ctrl+c
+```
 
 ## Example: a bash e2e script
 
