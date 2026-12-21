@@ -43,7 +43,7 @@ In PowerShell:
 irm https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -OutFile install.cmd; .\install.cmd
 ```
 
-Downloads the latest release for your machine (`arm64` from the release after v0.1.8, `amd64` until then), verifies SHA-256, installs to `%LOCALAPPDATA%\karya\bin\karya.exe`, and adds it to your user `PATH`.
+Downloads the latest release for your machine (`arm64` or `amd64`), verifies SHA-256, installs to `%LOCALAPPDATA%\karya\bin\karya.exe`, and adds it to your user `PATH`.
 
 ### npm
 

@@ -348,7 +348,7 @@ After granting, quit that app completely, start it again, and stop the folder's 
 
 ## Installing
 
-Prebuilt binaries for macOS (`arm64`, `amd64`), Linux (`amd64`, `arm64`), and Windows (`amd64`, and `arm64` from the release after v0.1.8) are published on [GitHub Releases](https://github.com/muthuishere/karya/releases). macOS release binaries are ad-hoc codesigned (`io.github.muthuishere.karya`), not notarized.
+Prebuilt binaries for macOS (`arm64`, `amd64`), Linux (`amd64`, `arm64`), and Windows (`amd64`, `arm64`) are published on [GitHub Releases](https://github.com/muthuishere/karya/releases). macOS release binaries are ad-hoc codesigned (`io.github.muthuishere.karya`), not notarized.
 
 ### Windows
 

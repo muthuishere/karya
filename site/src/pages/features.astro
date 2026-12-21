@@ -73,7 +73,7 @@ karya ctl read --lines 40`;
     <div class="container">
       <div class="eyebrow">Features</div>
       <h1>Everything in the box</h1>
-      <p class="lead">Each item below exists in v0.1.8 and links to where it is documented. For the harnesses, see <a href={u('/harnesses/')}>Harnesses</a>.</p>
+      <p class="lead">Each item below exists in v0.1.9 and links to where it is documented. For the harnesses, see <a href={u('/harnesses/')}>Harnesses</a>.</p>
     </div>
   </div>
   <div class="container page">
@@ -148,7 +148,7 @@ karya ctl read --lines 40`;
       </ul>
 
       <h2 id="usage">Usage ledger and configurable pricing</h2>
-      <p>Every finished model call of the main agent appends a line to <code>~/.karya/usage/YYYY-MM.jsonl</code> (mode 0600) with token counts and metadata only, never prompts, responses or keys. <code>/usage [today|week|month|all] [folder|all]</code> turns it into tokens, cache, cost, turns, tools and models. Calls made by sub-agents, threads and compaction are not recorded yet (<a href="https://github.com/muthuishere/karya/issues/5">issue 5</a>).</p>
+      <p>Every model call whose provider reports usage appends a line to <code>~/.karya/usage/YYYY-MM.jsonl</code> (mode 0600) with token counts and metadata only, never prompts, responses or keys. <code>/usage [today|week|month|all] [folder|all]</code> turns it into tokens, cache, cost, turns, tools and models. Sub-agents, threads and compaction are included and shown by role. ACP and exec agents make their own model calls, which Karya does not see.</p>
       <Cmd lang="json" title="~/.karya/prices.json (USD per 1M tokens, merged over shipped defaults)" code={snip4} />
       <p>Lookups go from exact <code>provider/model</code> to wildcards. Unknown models report <code>unknown</code>, never an estimated <code>$0</code>; local or subscription models marked <code>na</code> report <code>na</code>.</p>
 
@@ -180,7 +180,8 @@ karya ctl read --lines 40`;
       <h2 id="subagents">Sub-agents and threads</h2>
       <ul>
         <li>On the <code>standard</code> harness the model hands work to a sub-agent with <code>task</code>: <code>general</code>, <code>explore</code>, <code>advisor</code>, or a type you define in <code>~/.karya/agents/&lt;name&gt;.md</code> or <code>&lt;folder&gt;/.karya/agents/&lt;name&gt;.md</code>.</li>
-        <li>A sub-agent starts with a clean context and returns only its report. It has one extra read-only tool, <code>session_context</code>, to pull the parent's decisions, file names or errors on demand instead of having them pasted in.</li>
+        <li>A sub-agent starts with a clean context and returns only its report. It has one extra read-only tool, <code>session_context</code>, to pull the parent's decisions, file names or errors on demand instead of having them pasted in. Threads have it too.</li>
+        <li><b>Messages while it works:</b> write to a working thread or sub-agent in its view, with <code>/tell &lt;agent&gt; &lt;message&gt;</code>, or with <code>karya thread send</code>. It reads the message before its next model call, without being interrupted. Threads and background sub-agents can also write to their parent, or ask it a question and wait for the answer.</li>
         <li><b>Threads</b> are persistent child sessions: <code>/threads</code> in the UI, or <code>karya thread list|spawn|send|read|watch|stop|archive</code> headlessly. A thread can run its own harness, <code>standard</code> or <code>freehand</code>.</li>
         <li><code>KARYA_SUBAGENTS=off</code> turns sub-agents off.</li>
       </ul>
