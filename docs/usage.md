@@ -162,7 +162,8 @@ Karya says what each session is doing, so a tab, a dashboard or a script does no
 
 Where to read it:
 
-- `karya -p --output-format stream-json` prints `{"kind":"state","state":"working"}` lines among the others; `idle` comes just before the final `done`.
+- `karya -p --output-format stream-json` prints `{"kind":"state","state":"working"}` lines among the others; `idle` comes just before the final `done`, unless another turn is already waiting (a finished thread's report starts one).
+  Threads the turn starts have lines too, such as `{"kind":"thread_status","thread_id":"thr-…","status":"running","text":"<name>"}`: `running` when a thread's turn starts, `input_needed` when it asks the main agent something, `running` again once it is answered, and `idle`, `incomplete` or `error` when its turn ends. Only `done` ends your prompt; a thread still working then has no more lines. Skip any `kind` your script does not know.
 - `karya ctl status` shows the terminal's state (`--json` for scripts).
 - Hooks: `UserPromptSubmit` (working), `Notification` (input needed; its input has `notification_type: "input_needed"` and the question in `message`) and `Stop` (idle). A `Notification` hook that plays a sound or posts a message is the way to be called back to a waiting session.
 - Over the wire protocol: the `state` event, `attached.state`, and the `state` query (`core/wire/PROTOCOL.md`).
@@ -234,7 +235,7 @@ The send says which one happened: `Queued`, `Delivered` or `Answered`.
 
 **Questions.** A thread that asks shows as `input_needed` with its question in `thread_list` and the terminal. It waits 100 seconds by default (`timeout_s`, at most 600), then goes on without an answer; a later answer reaches it as a message. If the main agent was waiting for that thread, the question becomes the result of its call and the thread goes on in the background. A foreground `task` cannot ask the main agent, which is waiting for its report; the tool says so. You can still write to that sub-agent.
 
-**What a message is not.** Each one is labelled with its sender, which Karya sets: neither its text nor a thread's name can change it. (Thread names are kept to 40 characters without brackets for this reason.) A message from an agent, the command line or a program never counts as your approval, and no message answers a permission prompt or changes a thread's permission mode.
+**What a message is not.** Each one is labelled with its sender, which Karya sets: its text cannot change it. A thread is named by its id there, not by its name, which a model chose; `thread_list` and `ctrl+a` show which id has which name. (Names are kept to 40 characters without brackets.) A message from an agent, the command line or a program never counts as your approval, and no message answers a permission prompt or changes a thread's permission mode.
 
 **Limits.** An agent's mailbox takes 8 unread messages from agents (32 in all), 32 KB each. Agents can send one agent 20 messages until you write again, so two agents cannot keep each other busy.
 
