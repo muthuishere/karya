@@ -93,6 +93,35 @@ func TestOpenThreadShowsItsAnswerWhenTheTurnEnds(t *testing.T) {
 	}
 }
 
+// What the user was told about their last message stays when the thread is
+// read again, before the answer; it goes with their next message.
+func TestNotesStayWhenTheOpenThreadIsReadAgain(t *testing.T) {
+	m, _ := newM(t, Config{}, 120, 40)
+	m.Update(InMsg{wire.ThreadEvent{Kind: wire.KindThreadCreated, ThreadID: "thr-1", Status: "idle", Text: "builder"}})
+	m.openThread(m.threads[0])
+	reread := func(entries ...map[string]any) string {
+		t.Helper()
+		sendResult(t, m, uiThreadOpResp{OK: true, Thread: &uiThread{ID: "thr-1", Name: "builder", Status: "idle"}, Entries: entries})
+		return ansi.Strip(m.ViewString())
+	}
+	user, reply := map[string]any{"role": "user", "content": "see @a.png"}, map[string]any{"role": "assistant", "content": "I-SEE-NOTHING"}
+	m.sendToFocusedThread("see @a.png")
+	m.Update(InMsg{wire.Notice{Text: "a.png LEFT-OUT"}})
+	sendResult(t, m, uiThreadOpResp{OK: true, Delivery: "queued", Output: "QUEUED-FOR builder"})
+	v := reread(user, reply)
+	note, said, answer := strings.Index(v, "LEFT-OUT"), strings.Index(v, "QUEUED-FOR"), strings.Index(v, "I-SEE-NOTHING")
+	if note < 0 || said < note || answer < said {
+		t.Fatalf("notes gone or in the wrong place (%d %d %d):\n%s", note, said, answer, v)
+	}
+	if v = reread(user, reply); strings.Count(v, "LEFT-OUT") != 1 {
+		t.Fatalf("read again:\n%s", v)
+	}
+	m.sendToFocusedThread("next")
+	if v = reread(user, reply, map[string]any{"role": "user", "content": "next"}); strings.Contains(v, "LEFT-OUT") {
+		t.Fatalf("an old note stays for ever:\n%s", v)
+	}
+}
+
 // /tell reaches any agent, and m in a running sub-agent's view starts one.
 func TestTellARunningSubAgent(t *testing.T) {
 	m, r := newM(t, Config{}, 120, 30)

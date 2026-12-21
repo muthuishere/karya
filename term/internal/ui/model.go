@@ -120,6 +120,7 @@ type Model struct {
 	threads       []uiThread  // persistent child threads in this session
 	focusThread   *uiThread   // focused persistent thread (nil = coordinator)
 	focusThreadTr *transcript // rendered transcript for the focused persistent thread
+	threadNotes   []string    // notes in it about the user's last message; its history does not have them
 	threadQuiet   int         // quiet thread_op queries in flight
 	tellPending   int         // messages to agents whose outcome has not come back
 	choice        int         // highlighted option in the ask popup
@@ -480,6 +481,7 @@ func (m *Model) handleIn(in wire.In) {
 		m.tr.addNote(v.Text)
 		if m.focusThreadTr != nil { // it covers the main transcript
 			m.focusThreadTr.addNote(v.Text)
+			m.threadNotes = append(m.threadNotes, v.Text)
 		}
 		if from, to, ok := fallbackNotice(v.Text); ok { // "<from> failed (<cause>): switching to <to>"
 			if m.fellFrom == "" {

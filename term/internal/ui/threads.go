@@ -137,6 +137,9 @@ func (m *Model) handleThreadOpResult(out string) {
 	if resp.Delivery != "" { // the answer to a send: say what became of the message
 		m.tellPending = max(0, m.tellPending-1)
 		m.tellTr().addNote(firstLine(resp.Output))
+		if m.focusThreadTr != nil {
+			m.threadNotes = append(m.threadNotes, firstLine(resp.Output))
+		}
 	}
 	if resp.Threads != nil {
 		m.threads = resp.Threads
@@ -180,6 +183,7 @@ func (m *Model) openThread(t uiThread) {
 	cp := t
 	m.focus = nil
 	m.focusThread = &cp
+	m.threadNotes = nil
 	m.focusThreadTr = newTranscript(max(20, m.w-2*margin))
 	if cp.LastReply != "" {
 		m.focusThreadTr.addNote("last reply:")
@@ -206,7 +210,13 @@ func (m *Model) closeThreadFocus() {
 
 func (m *Model) rebuildFocusThreadTranscript(entries []map[string]any) {
 	tr := newTranscript(max(20, m.w-2*margin))
-	for _, entry := range entries {
+	notes := func() {
+		for _, n := range m.threadNotes {
+			tr.addNote(n)
+		}
+	}
+	answered := false
+	for i, entry := range entries {
 		role, _ := entry["role"].(string)
 		content := entryText(entry["content"])
 		if strings.TrimSpace(content) == "" {
@@ -216,11 +226,17 @@ func (m *Model) rebuildFocusThreadTranscript(entries []map[string]any) {
 		case "user":
 			tr.addUser(content)
 		case "assistant":
+			if answered = i == len(entries)-1; answered {
+				notes()
+			}
 			tr.appendText(content)
 			tr.flush()
 		default:
 			tr.addNote(role + ": " + content)
 		}
+	}
+	if !answered {
+		notes()
 	}
 	m.focusThreadTr = tr
 }
@@ -251,6 +267,7 @@ func (m *Model) sendToFocusedThread(text string) {
 	if m.focusThreadTr != nil {
 		m.focusThreadTr.addUser(text)
 	}
+	m.threadNotes = nil
 	m.tell(m.focusThread.ID, text)
 	m.comp.Reset()
 }
