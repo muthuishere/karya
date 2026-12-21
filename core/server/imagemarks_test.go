@@ -1,9 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +123,11 @@ func TestModelThreadPromptNeedsNamedImage(t *testing.T) {
 	if !r.OK || newestCount(images()) != 1 {
 		t.Fatalf("typed to a thread: %+v images %v", r, images())
 	}
+	// The same words from the model, in that very thread: only the user's message has the image.
+	op("a", "send", "yes, "+bank)
+	if newestCount(images()) != 1 || len(notes) != 1 || !strings.Contains(notes[0], "bank.png: not sent as an image") {
+		t.Fatalf("the user's words sent again by the model: images %v notes %q", images(), notes)
+	}
 	op("d", "spawn", "look at "+bank)
 	refused("another thread")
 	op("e", "spawn", "yes, "+bank)
@@ -141,7 +149,7 @@ func TestSavedPromptImagesNeedTheirMark(t *testing.T) {
 		}
 	}
 	eng.Close()
-	if err := os.Remove(promptSnapshotPath(eng.root, "old.images")); err != nil {
+	if err := os.Remove(imageMarksPath(eng.root, "old")); err != nil {
 		t.Fatal(err)
 	}
 	eng = open()
@@ -154,10 +162,181 @@ func TestSavedPromptImagesNeedTheirMark(t *testing.T) {
 		t.Fatalf("%d images attached to a prompt with no mark", n)
 	}
 	// A damaged file reads as no marks, and new ones still work.
-	os.WriteFile(promptSnapshotPath(eng.root, "torn.images"), []byte("{\"v\":1,\"pro"), 0o600)
+	os.WriteFile(imageMarksPath(eng.root, "torn"), []byte("{\"v\":1,\"pro"), 0o600)
 	streamTurn(t, eng, "torn", "see "+shot, PromptImages(shot))
 	if n := newestCount(images()); n != 1 {
 		t.Fatalf("%d images after a damaged mark file", n)
+	}
+}
+
+// withImage tells, for each message of session's history that says prompt,
+// whether a request carries it with an image.
+func withImage(t *testing.T, e *Toolnexus, session, prompt string) (out []bool) {
+	t.Helper()
+	hist, err := e.store.Get(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ov, _ := e.inlineImages(session, false, tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: hist}, nil); ov != nil {
+		hist = ov.Messages
+	}
+	for _, m := range hist {
+		if mm, _ := m.(map[string]any); mm["role"] == "user" && promptText(mm) == prompt {
+			blocks, _ := mm["content"].([]any)
+			out = append(out, len(blocks) > 1)
+		}
+	}
+	return out
+}
+
+// The same words, once from the user and once from someone else (a watch, an
+// agent, the model): only the user's message gets the image, whichever came
+// first, also when it can be attached only later and after a restart.
+func TestSameTextFromSomeoneElse(t *testing.T) {
+	shot := writeImg(t, filepath.Join(t.TempDir(), "shot.png"), imgBytes(t, "png", 3, 3))
+	text := "see " + shot
+	for _, userFirst := range []bool{true, false} {
+		for _, refused := range []bool{true, false} {
+			for _, restart := range []bool{true, false} {
+				open, images := imageEngines(t, nil)
+				eng := open()
+				if refused { // the images wait until a model that takes them is picked
+					eng.inlineOff.Store("s", struct{}{})
+				}
+				for _, user := range []bool{userFirst, !userFirst} {
+					var files []string
+					if user {
+						files = PromptImages(shot)
+					}
+					notes := streamTurn(t, eng, "s", text, files)
+					if said := strings.Contains(strings.Join(notes, " "), "you did not name it"); said == user {
+						t.Fatalf("user %v: notes %q", user, notes)
+					}
+				}
+				if restart {
+					eng.Close()
+					eng = open()
+				}
+				eng.inlineOff.Delete("s")
+				streamTurn(t, eng, "s", "go on", nil)
+				if got := withImage(t, eng, "s", text); newestCount(images()) != 1 || len(got) != 2 || got[0] != userFirst || got[1] == userFirst {
+					t.Errorf("user first %v, refused %v, restart %v: images %v, by message %v", userFirst, refused, restart, images(), got)
+				}
+			}
+		}
+	}
+}
+
+// After /rewind the words are free again: sent by someone else, they get
+// nothing. A prompt the rewind kept still gets its image.
+func TestRewindEndsAnImageMark(t *testing.T) {
+	shot := writeImg(t, filepath.Join(t.TempDir(), "shot.png"), imgBytes(t, "png", 3, 3))
+	text := "see " + shot
+	eng, images := imageEngine(t, nil)
+	streamTurn(t, eng, "gone", text, PromptImages(shot))
+	if _, err := eng.Rewind("gone", 1); err != nil {
+		t.Fatal(err)
+	}
+	if notes := streamTurn(t, eng, "gone", text, nil); newestCount(images()) != 0 || len(notes) != 1 {
+		t.Fatalf("images %v notes %q", images(), notes)
+	}
+	eng.inlineOff.Store("kept", struct{}{})
+	streamTurn(t, eng, "kept", text, PromptImages(shot))
+	streamTurn(t, eng, "kept", text, nil)
+	if _, err := eng.Rewind("kept", 1); err != nil {
+		t.Fatal(err)
+	}
+	eng.inlineOff.Delete("kept")
+	streamTurn(t, eng, "kept", "go on", nil)
+	if got := withImage(t, eng, "kept", text); newestCount(images()) != 1 || len(got) != 1 || !got[0] {
+		t.Fatalf("the user's prompt lost its image: %v", got)
+	}
+}
+
+// A prompt sent to a CLI gets its image when an API model is picked later,
+// and the CLI's next turn still has it in its history.
+func TestCLIPromptKeepsItsMark(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs sh")
+	}
+	dir := t.TempDir()
+	shot := writeImg(t, filepath.Join(dir, "shot.png"), imgBytes(t, "png", 3, 3))
+	text, saw := "see "+shot, filepath.Join(dir, "saw.json")
+	eng, images := imageEngine(t, nil)
+	run := func(p Provider, files []string) {
+		t.Helper()
+		eng.markImages("s", text, files)
+		for ev := range eng.runExec(context.Background(), "s", text, p, TurnHooks{Mode: ModeBypass}) {
+			if ev.Type == "error" {
+				t.Fatal(ev.Err)
+			}
+		}
+	}
+	run(Provider{Exec: []string{"sh", "-c", "cat >/dev/null; echo hi"}, ExecText: true}, PromptImages(shot))
+	run(Provider{Exec: []string{"sh", "-c", `read -r l; printf '%s' "$l" >'` + saw + `'; echo '{"type":"done"}'`}}, nil)
+	var in execTurn
+	if b, err := os.ReadFile(saw); err != nil || json.Unmarshal(b, &in) != nil || len(in.History) != 2 || in.History[0].Content != text {
+		t.Fatalf("the CLI's history: %+v %v", in.History, err)
+	}
+	streamTurn(t, eng, "s", "go on", nil)
+	if got := withImage(t, eng, "s", text); newestCount(images()) != 1 || len(got) != 2 || !got[0] || got[1] {
+		t.Fatalf("images %v, by message %v", images(), got)
+	}
+}
+
+// Repairing a history keeps a plain string plain: as a text block it would
+// read as a prompt that may carry images. A fork made during the turn copies
+// the prompt with its mark.
+func TestOnlyTheUsersPromptIsStamped(t *testing.T) {
+	shot := writeImg(t, filepath.Join(t.TempDir(), "shot.png"), imgBytes(t, "png", 3, 3))
+	text := "see " + shot
+	eng, _ := imageEngine(t, nil)
+	named(eng, "s", text)
+	eng.markImages("s", text, nil) // now someone else sends it
+	ov := eng.guardHistory("s", tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: []any{
+		map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "tool_use_id": "gone", "content": "x"}}},
+		map[string]any{"role": "user", "content": text},
+	}}, nil)
+	if ov == nil || len(ov.Messages) != 1 {
+		t.Fatalf("not repaired: %+v", ov)
+	}
+	if _, n := eng.inlineImages("s", false, tn.StyleAnthropic, tn.BeforeLLMEvent{}, ov); n != 0 {
+		t.Fatalf("%d images attached to a repaired plain prompt", n)
+	}
+
+	named(eng, "s", text)
+	live := []any{map[string]any{"role": "user", "content": text}, map[string]any{"role": "assistant", "content": "ok"}}
+	ti := &turnInfo{session: "s"}
+	ti.live.Store(&live)
+	key := threadStoreKey("s", "t1")
+	eng.copyForkHistory("s", key, ti)
+	hist, err := eng.store.Get(key)
+	if _, n := eng.inlineImages(key, false, tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: hist}, nil); err != nil || n != 1 {
+		t.Fatalf("a fork got %d images of the user's prompt (%v)", n, err)
+	}
+}
+
+// Sessions "s1" and "s1.images": neither one's marks are the other's pinned
+// prompt.
+func TestImageMarksDoNotClashWithASession(t *testing.T) {
+	shot := writeImg(t, filepath.Join(t.TempDir(), "shot.png"), imgBytes(t, "png", 3, 3))
+	eng, _ := imageEngine(t, nil)
+	streamTurn(t, eng, "s1.images", "hello", nil)
+	pinned, err := os.ReadFile(promptSnapshotPath(eng.root, "s1.images"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"s1", "images"} {
+		streamTurn(t, eng, s, "see "+shot, PromptImages(shot))
+		if _, err := os.Stat(imageMarksPath(eng.root, s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if b, err := os.ReadFile(promptSnapshotPath(eng.root, "s1.images")); err != nil || !bytes.Equal(b, pinned) {
+		t.Fatalf("another session's marks changed the pinned prompt: %v", err)
+	}
+	if imageMarksPath(eng.root, "../evil") != "" || imageMarksPath(eng.root, "") != "" {
+		t.Fatal("marks saved outside the folder")
 	}
 }
 

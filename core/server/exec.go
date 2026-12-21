@@ -146,7 +146,11 @@ func (e *Toolnexus) runExec(ctx context.Context, session, prompt string, p Provi
 		for _, m := range hist {
 			mm, _ := m.(map[string]any)
 			role, _ := mm["role"].(string)
-			if c, ok := mm["content"].(string); ok && (role == "user" || role == "assistant") && c != "" {
+			c, _ := mm["content"].(string)
+			if role == "user" { // text blocks too: a prompt that names images
+				c = promptText(mm)
+			}
+			if (role == "user" || role == "assistant") && c != "" {
 				in.History = append(in.History, execMsg{Role: role, Content: c})
 			}
 		}
@@ -239,7 +243,7 @@ func (e *Toolnexus) runExec(ctx context.Context, session, prompt string, p Provi
 			fail(fmt.Errorf("%s: adapter exited without done (%v)", p.label(), werr))
 			return
 		}
-		msgs := append(hist, map[string]any{"role": "user", "content": prompt}, map[string]any{"role": "assistant", "content": text.String()})
+		msgs := append(hist, map[string]any{"role": "user", "content": e.promptContent(session, prompt)}, map[string]any{"role": "assistant", "content": text.String()})
 		if state != in.State {
 			e.setExecState(session, p.Ref, state)
 		}
@@ -369,7 +373,7 @@ func (e *Toolnexus) runExecText(ctx context.Context, session, prompt string, p P
 			fail(fmt.Errorf("%s: %s", p.label(), msg))
 			return
 		}
-		msgs := append(hist, map[string]any{"role": "user", "content": prompt}, map[string]any{"role": "assistant", "content": text.String()})
+		msgs := append(hist, map[string]any{"role": "user", "content": e.promptContent(session, prompt)}, map[string]any{"role": "assistant", "content": text.String()})
 		if err := e.store.Save(session, msgs); err != nil {
 			fail(err)
 			return

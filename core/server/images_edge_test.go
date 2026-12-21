@@ -321,7 +321,7 @@ func TestInlineImagesBudgetAcrossPrompts(t *testing.T) {
 	n := maxInlineImages + 5
 	for i := 0; i < n; i++ {
 		p := writeImg(t, filepath.Join(dir, fmt.Sprintf("i%02d.png", i)), imgBytes(t, "png", 3, 3))
-		msgs = append(msgs, map[string]any{"role": "user", "content": "img " + p})
+		msgs = append(msgs, sent("img "+p))
 		named(e, "s", "img "+p)
 		msgs = append(msgs, map[string]any{"role": "assistant", "content": "ok"})
 	}
@@ -330,14 +330,14 @@ func TestInlineImagesBudgetAcrossPrompts(t *testing.T) {
 		t.Fatalf("added %d, want %d", added, maxInlineImages)
 	}
 	// The newest prompts carry images; the oldest keep only their path.
-	if _, isStr := ov.Messages[0].(map[string]any)["content"].(string); !isStr {
+	if _, isText := loneText(ov.Messages[0].(map[string]any)["content"]); !isText {
 		t.Error("the oldest prompt got an image past the budget")
 	}
-	if _, isStr := ov.Messages[2*(n-1)].(map[string]any)["content"].(string); isStr {
+	if _, isText := loneText(ov.Messages[2*(n-1)].(map[string]any)["content"]); isText {
 		t.Error("the newest prompt has no image")
 	}
 	for i, m := range msgs {
-		if _, isStr := m.(map[string]any)["content"].(string); !isStr {
+		if _, isStr := m.(map[string]any)["content"].(string); !isStr && len(m.(map[string]any)["content"].([]any)) != 1 {
 			t.Fatalf("stored message %d changed", i)
 		}
 	}
@@ -346,10 +346,10 @@ func TestInlineImagesBudgetAcrossPrompts(t *testing.T) {
 func TestInlineImagesSkipsNonUserAndKeepsOverride(t *testing.T) {
 	p := writeImg(t, filepath.Join(t.TempDir(), "o.png"), imgBytes(t, "png", 3, 3))
 	e := &Toolnexus{}
-	named(e, "s", p, "I saw "+p)
+	named(e, "s", "I saw "+p, p)
 	msgs := []any{
 		map[string]any{"role": "assistant", "content": "I saw " + p},
-		map[string]any{"role": "user", "content": []any{map[string]any{"type": "text", "text": p}}}, // already blocks
+		map[string]any{"role": "user", "content": []any{map[string]any{"type": "text", "text": p}, map[string]any{"type": "text", "text": "x"}}}, // already blocks
 		"not a map",
 		map[string]any{"role": "system", "content": p},
 	}
@@ -374,7 +374,7 @@ func TestInlineForSkipsACPAndExec(t *testing.T) {
 		t.Fatal("an image nobody named was attached")
 	}
 	named(e, "s", p)
-	if ov := e.inlineFor("s", Provider{ACP: []string{"agent"}}, ev, nil); ov != nil {
+	if ov := e.inlineFor("s", Provider{ACP: []string{"agent"}}, ev, nil); ov == nil || ov.Send != nil || strings.Contains(fmt.Sprint(ov.Messages), "image_url") {
 		t.Fatal("ACP agent got inlined images")
 	}
 	if ov := e.inlineFor("s", Provider{Exec: []string{"cli"}}, ev, nil); ov != nil {

@@ -200,6 +200,7 @@ func (e *Toolnexus) copyForkHistory(session, dstKey string, ti *turnInfo) {
 			src = append([]any(nil), saved...)
 		}
 	}
+	src, _ = e.stampImages(session, src) // the live copy is from before this turn's request was built
 	// Trim any trailing assistant message carrying an in-flight tool_call
 	// (such as this thread_spawn call) so the forked transcript is API-valid.
 	for len(src) > 0 {
@@ -942,7 +943,6 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		images = e.namedImages(session, prompt)
 	}
 	e.markImages(storeKey, prompt, images)
-	images = e.markedImages(storeKey, prompt) // what inlineImages goes by
 	if ti != nil && ti.h.OnNotice != nil {
 		te.mu.Lock()
 		name := te.meta.Name

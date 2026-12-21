@@ -224,6 +224,7 @@ func fixToolPairing(msgs []any) ([]any, []string) {
 			var results, others []any
 			sawOther, interleaved := false, false
 			var first map[string]any
+			var text any // the last plain string
 			for _, i := range rn.idx {
 				mm, ok := msgs[i].(map[string]any)
 				if !ok {
@@ -235,6 +236,7 @@ func fixToolPairing(msgs []any) ([]any, []string) {
 				}
 				switch c := mm["content"].(type) {
 				case string:
+					text = c
 					others = append(others, map[string]any{"type": "text", "text": c})
 					sawOther = true
 				case []any:
@@ -286,6 +288,9 @@ func fixToolPairing(msgs []any) ([]any, []string) {
 				cp[k] = v
 			}
 			cp["content"] = content
+			if len(content) == 1 && text != nil { // stays a string: a lone text block marks a prompt that may carry images (imagemarks.go)
+				cp["content"] = text
+			}
 			out = append(out, cp)
 		default:
 			for _, i := range rn.idx {

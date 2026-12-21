@@ -491,7 +491,6 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	}
 	prompt = withReminderTexts(texts, prompt) // reminders.go (hook context arrives here too)
 	e.markImages(session, prompt, h.Images)
-	h.Images = e.markedImages(session, prompt) // what inlineImages goes by, so the notes agree with it
 	e.ctel.beginTurn(session)
 	e.lastCtx.Delete(session) // known again only when this turn's provider reports it
 	e.turnUse.Delete(session)

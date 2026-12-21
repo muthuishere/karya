@@ -200,8 +200,8 @@ func firstLastQuestion(msgs []any) (string, string) {
 		if !ok || mm["role"] != "user" {
 			continue
 		}
-		c, ok := mm["content"].(string)
-		if !ok || strings.TrimSpace(c) == "" {
+		c := promptText(mm)
+		if strings.TrimSpace(c) == "" {
 			continue
 		}
 		if first == "" {

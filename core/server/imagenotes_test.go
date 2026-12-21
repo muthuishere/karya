@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -76,20 +77,20 @@ func TestNoteImagesSaysWhatIsNotSent(t *testing.T) {
 // only: the stored history keeps the path.
 func TestInlineACPSendsNewestImageOnce(t *testing.T) {
 	p := writeImg(t, filepath.Join(t.TempDir(), "q.png"), imgBytes(t, "png", 3, 3))
-	old := map[string]any{"role": "user", "content": "old " + p}
+	old := sent("old " + p)
 	msgs := []any{old, map[string]any{"role": "assistant", "content": "ok"}, map[string]any{"role": "user", "content": "new " + p}}
 	e := &Toolnexus{}
 	pr := Provider{Ref: "a/m", ACP: []string{"agent"}}
 	named(e, "s", "old "+p, "new "+p)
-	if ov := e.inlineFor("s", pr, tn.BeforeLLMEvent{Messages: msgs}, nil); ov != nil {
+	if ov := e.inlineFor("s", pr, tn.BeforeLLMEvent{Messages: msgs}, nil); ov == nil || ov.Send != nil || strings.Contains(fmt.Sprint(ov.Messages), "image_url") {
 		t.Fatal("an agent that never said it takes images got one")
 	}
 	e.acpImages.Store("a/m", true)
 	ov := e.inlineFor("s", pr, tn.BeforeLLMEvent{Messages: msgs}, nil)
-	if ov == nil || ov.Messages != nil || len(ov.Send) != 3 {
+	if ov == nil || strings.Contains(fmt.Sprint(ov.Messages), "image_url") || len(ov.Send) != 3 {
 		t.Fatalf("override %+v", ov)
 	}
-	if _, isText := ov.Send[0].(map[string]any)["content"].(string); !isText {
+	if _, isText := loneText(ov.Send[0].(map[string]any)["content"]); !isText {
 		t.Error("an old image was sent again")
 	}
 	blocks, _ := ov.Send[2].(map[string]any)["content"].([]any)
@@ -127,7 +128,12 @@ func TestSetModelTriesImagesAgain(t *testing.T) {
 	}
 }
 
-// named marks prompts as typed by the user in session.
+// sent is a prompt of an earlier turn that may carry images, as history has it.
+func sent(prompt string) map[string]any {
+	return map[string]any{"role": "user", "content": []any{map[string]any{"type": "text", "text": prompt}}}
+}
+
+// named marks prompts as typed by the user in session, the last one now.
 func named(e *Toolnexus, session string, prompts ...string) {
 	for _, p := range prompts {
 		e.markImages(session, p, PromptImages(p))

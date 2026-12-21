@@ -361,6 +361,9 @@ func (e *Toolnexus) inlineImages(session string, noNew bool, style tn.ClientStyl
 		msgs = ov.Messages
 	}
 	var out []any
+	if s, ok := e.stampImages(session, msgs); ok {
+		msgs, out = s, slices.Clone(s)
+	}
 	budget, added := maxInlineImages, 0
 	for i := len(msgs) - 1; i >= 0; i-- {
 		m, ok := msgs[i].(map[string]any)
@@ -379,13 +382,12 @@ func (e *Toolnexus) inlineImages(session string, noNew bool, style tn.ClientStyl
 				cp["content"] = norm
 				out[i] = cp
 			}
-			continue
 		}
 		if noNew || budget == 0 || m["role"] != "user" {
 			continue
 		}
-		text, isText := m["content"].(string)
-		if !isText {
+		text, ok := loneText(m["content"])
+		if !ok { // a plain string is not known to be the user's
 			continue
 		}
 		allowed := e.markedImages(session, text)
@@ -458,6 +460,13 @@ func (e *Toolnexus) inlineACP(session string, p Provider, ev tn.BeforeLLMEvent, 
 	msgs := ev.Messages
 	if ov != nil && ov.Messages != nil {
 		msgs = ov.Messages
+	}
+	if s, ok := e.stampImages(session, msgs); ok { // for an API model picked later
+		c := tn.LLMOverride{}
+		if ov != nil {
+			c = *ov
+		}
+		c.Messages, msgs, ov = s, s, &c
 	}
 	last := len(msgs) - 1
 	if last < 0 || !e.acpTakesImages(p) {
