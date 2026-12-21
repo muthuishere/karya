@@ -191,6 +191,7 @@ type Toolnexus struct {
 	hk      *hooks.Dispatcher // the user's lifecycle hooks (hookfire.go); nil = none
 	hst     hookState
 	lastCtx sync.Map // session -> int: the newest request's context, as reported (callusage.go)
+	refused sync.Map // session -> refusal: the request its provider last refused, until the turn's repair (refusal.go)
 	turnUse sync.Map // session -> *turnUsage: this turn's per-call usage, summed (callusage.go)
 	// session -> int: automatic compaction waits until the context is this
 	// large, after an attempt that came to nothing (compact.go)
@@ -579,6 +580,7 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	out := make(chan tn.StreamEvent)
 	go func() {
 		defer close(out)
+		defer e.refused.Delete(session)
 		for ev := range ch {
 			if ev.Type == "error" && ev.Err != nil {
 				ev.Err = e.repairAfterReject(session, sc.p, before, ev.Err)

@@ -124,7 +124,7 @@ func (e *Toolnexus) compactHooks(ctx context.Context, session string, p Provider
 					if ctx.Err() != nil {
 						return nil, err // cancelled: let the turn end
 					}
-					log.Printf("karyad: session %s: no compaction, keeping full context (%d tokens): %v", session, tokens, err)
+					log.Printf("karyad: session %s: no compaction, keeping full context (%d tokens): %v", session, tokens, logSafe(p, err))
 					e.compactLater(session, tokens, p)
 				} else {
 					ov = fold
@@ -211,7 +211,7 @@ func (e *Toolnexus) compactOverflow(ctx context.Context, session string, sc *ses
 		ov, done, err = foldHistory(ev, tokens, 0, 1, summarize)
 	}
 	if err != nil {
-		log.Printf("karyad: session %s: overflow compaction failed: %v", session, err)
+		log.Printf("karyad: session %s: overflow compaction failed: %v", session, logSafe(p, err))
 		return nil, nil
 	}
 	if err := e.store.Save(session, ev.Messages); err != nil { // keep the full history, as proactive compaction does

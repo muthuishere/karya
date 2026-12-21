@@ -59,7 +59,7 @@ Up to v0.1.8, running Karya's own tests added fake calls to it. `karya usage cle
 
 ## The server's log
 
-Each folder's server writes `.karya/karyad.log`. A start begins with the Karya version. Lines about a session carry its id, so `grep <id> .karya/karyad.log` gives its history. A request the provider refuses is logged with the provider's own reason, cut to 300 characters and without the key. Skills that were skipped or have too long a description are one line per start.
+Each folder's server writes `.karya/karyad.log`. A start begins with the Karya version. Lines about a session carry its id, so `grep <id> .karya/karyad.log` gives its history. A request the provider refuses is logged with the model that refused it, the status, the error's type and code, and the field it is about (`messages.2.content.0`). A provider's message can quote your prompt, so the log keeps only its ordinary error words, with `[…]` for the rest, and leaves the whole message out when it can't tell what is quoted. The full message is in the UI. Skills that were skipped or have too long a description are one line per start.
 
 ## Resume across agents
 

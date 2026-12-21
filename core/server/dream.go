@@ -177,7 +177,7 @@ func (s *Server) idleDream(ctx context.Context, e *Toolnexus) (string, bool) {
 	st.MarkTried(time.Now())
 	msg, err := e.Dream(ctx, st.Name)
 	if err != nil {
-		return "dream failed: " + err.Error(), true
+		return "dream failed: " + logSafe(Provider{}, err).Error(), true
 	}
 	return msg, true
 }

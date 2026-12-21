@@ -609,7 +609,7 @@ func (r hookRuntime) Prompt(ctx context.Context, session, model, system, prompt 
 	})
 	res, err := c.Run(ctx, prompt, nil)
 	if err != nil {
-		return "", err
+		return "", logSafe(p, err) // a failed hook is logged
 	}
 	return res.Text, nil
 }
@@ -642,10 +642,10 @@ func (r hookRuntime) Agent(ctx context.Context, session, model, prompt string) (
 	})
 	res, err := t.Execute(map[string]any{"prompt": prompt}, &tn.ToolContext{Ctx: ctx})
 	if err != nil {
-		return "", err
+		return "", logSafe(p, err)
 	}
 	if res.IsError {
-		return "", fmt.Errorf("hook agent: %s", clip(res.Output, 200))
+		return "", logSafe(p, fmt.Errorf("hook agent: %s", clip(res.Output, 200)))
 	}
 	return res.Output, nil
 }

@@ -396,6 +396,8 @@ type cacheRT struct {
 	// named. It is the client's, not the stream's: a command that names a model
 	// has its own client on the session's stream.
 	book func(wire string, u map[string]any)
+	// refused is told of a request the provider refused for its content; nil = nobody.
+	refused func(wire string, r *http.Request)
 }
 
 func (t *cacheRT) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -422,6 +424,9 @@ func (t *cacheRT) RoundTrip(r *http.Request) (*http.Response, error) {
 		wire = wireModel(r)
 	}
 	resp, err := base.RoundTrip(r)
+	if err == nil && resp != nil && t.refused != nil && contentRefused(resp.StatusCode) {
+		t.refused(wire, r)
+	}
 	if err != nil || resp == nil || resp.StatusCode != http.StatusOK || resp.Body == nil || t.stream == nil {
 		return resp, err
 	}
@@ -619,7 +624,8 @@ func (e *Toolnexus) sessionCache(session string, p Provider, sp *sessPrompt) (*C
 		cs.observe(body)
 		return body
 	}
-	return plan, transform, &http.Client{Transport: &cacheRT{stream: cs, book: e.booker(session, roleMain, p)}}
+	return plan, transform, &http.Client{Transport: &cacheRT{stream: cs, book: e.booker(session, roleMain, p),
+		refused: func(wire string, r *http.Request) { e.noteRefusal(session, wire, r) }}}
 }
 
 // childTransport is the transport of an agent that works for a session (role:

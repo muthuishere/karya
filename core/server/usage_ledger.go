@@ -160,6 +160,19 @@ func splitProviderModel(ref string) (provider, model string) {
 	return "", ref
 }
 
+// called is the provider and model of a call on p whose request named the model
+// wire ("" = p's own): a fallback model may have taken over.
+func (p Provider) called(wire string) (provider, model string) {
+	switch {
+	case wire == "":
+		return splitProviderModel(p.label())
+	case p.Ref == "": // no provider config: the model's own name may carry one
+		return splitProviderModel(wire)
+	}
+	provider, _ = splitProviderModel(p.Ref)
+	return provider, wire
+}
+
 // recordCallUsage appends one finished model call on p to the usage ledger.
 // wire is the model the request named ("" = p's).
 func (e *Toolnexus) recordCallUsage(session, role string, p Provider, wire string, rec *CacheRecord) {
@@ -167,12 +180,7 @@ func (e *Toolnexus) recordCallUsage(session, role string, p Provider, wire strin
 	if uncachedIn < 0 {
 		uncachedIn = 0
 	}
-	prov, mod := splitProviderModel(p.label())
-	if wire != "" {
-		if mod = wire; p.Ref == "" { // no provider config: the model's own name may carry one
-			prov, mod = splitProviderModel(wire)
-		}
-	}
+	prov, mod := p.called(wire)
 	_ = appendUsageLedger(UsageLedgerEntry{
 		At:         time.Now().UTC(),
 		Session:    session,

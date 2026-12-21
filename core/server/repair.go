@@ -6,11 +6,8 @@ import (
 	"fmt"
 	"log"
 	"strings"
-	"unicode"
 
 	tn "github.com/muthuishere/toolnexus/golang"
-
-	"github.com/muthuishere/karya/core/keys"
 )
 
 // A provider that rejects a request (HTTP 400 and kin) rejects the data in
@@ -26,6 +23,11 @@ const removedNote = "[attachment removed: the provider rejected a request that c
 // the stored form (toolnexus parts) and in both wire dialects.
 var binaryTypes = map[string]bool{"image": true, "document": true, "image_url": true, "file": true, "input_audio": true, "audio": true}
 
+// contentRefused: status says that the provider refuses the request's content.
+func contentRefused(status int) bool {
+	return status == 400 || status == 413 || status == 415 || status == 422
+}
+
 // rejected reports whether err is the provider refusing the request's content
 // (as opposed to auth, rate limits, outages, or a context overflow, which
 // compaction handles).
@@ -34,9 +36,7 @@ func rejected(err error) (*tn.ProviderError, bool) {
 	if !errors.As(err, &pe) {
 		return nil, false
 	}
-	switch pe.Status {
-	case 400, 413, 415, 422:
-	default:
+	if !contentRefused(pe.Status) {
 		return nil, false
 	}
 	if tn.IsContextOverflow(pe.Status, pe.Body) {
@@ -157,50 +157,6 @@ func dropEmptyText(msgs []any) ([]any, bool) {
 	return ov.Messages, true
 }
 
-// rejectReason is a provider's error body as one short line for the log: its
-// message when it has one, with the provider's key and headers taken out. It is
-// cut because it can quote the prompt.
-func rejectReason(p Provider, body string) string {
-	secrets := map[string]string{"PROVIDER_KEY": p.apiKey()}
-	for name, v := range p.Headers {
-		if len(v) >= 8 {
-			secrets["HEADER_"+name] = v
-		}
-	}
-	redacted := func(s string) string { return string(keys.Redact([]byte(s), secrets)) }
-	s := redacted(body) // before anything is cut: half a key would not be found
-	var j struct {
-		Message string          `json:"message"`
-		Error   json.RawMessage `json:"error"`
-	}
-	if json.Unmarshal([]byte(s), &j) == nil {
-		var in struct {
-			Message string `json:"message"`
-		}
-		var text string
-		switch {
-		case json.Unmarshal(j.Error, &in) == nil && in.Message != "":
-			s = in.Message
-		case json.Unmarshal(j.Error, &text) == nil && text != "":
-			s = text
-		case j.Message != "":
-			s = j.Message
-		}
-		s = redacted(s) // a key that JSON had escaped
-	}
-	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
-	if s == "" {
-		return "no reason given"
-	}
-	if r := []rune(s); len(r) > maxReason {
-		s = string(r[:maxReason]) + "…"
-	}
-	return s
-}
-
-// maxReason is how much of a provider's error text the log keeps.
-const maxReason = 300
-
 // repairAfterReject cleans session's stored history after err, when err is
 // the provider rejecting what was sent. It returns err, extended to say what
 // was removed so the user knows to send again. p is the provider that refused.
@@ -219,11 +175,19 @@ func (e *Toolnexus) repairAfterReject(session string, p Provider, before []any, 
 		body += " (image)" // repairHistory: strip every attachment
 	}
 	done := "nothing was removed from this session's history"
+	var sent refusal // the request as the provider got it, from the model that refused it
+	if v, ok := e.refused.LoadAndDelete(session); ok {
+		sent = v.(refusal)
+	}
 	defer func() {
 		if inlined {
 			done += "; not attaching images from now on"
 		}
-		log.Printf("karyad: session %s: %s rejected the request (%d: %s); %s", session, p.label(), pe.Status, rejectReason(p, pe.Body), done)
+		name, model := p.called(sent.model)
+		if name != "" {
+			model = name + "/" + model
+		}
+		log.Printf("karyad: session %s: %s rejected the request (%s); %s", session, model, refusalReason(p, pe.Status, pe.Body, sent.body), done)
 	}()
 	msgs, gerr := e.store.Get(session)
 	if gerr != nil {

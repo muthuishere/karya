@@ -101,7 +101,12 @@ func newFallbackEnv(t *testing.T, fb string, handlers ...http.HandlerFunc) *fbEn
 	for i, h := range handlers {
 		srv := httptest.NewServer(h)
 		t.Cleanup(srv.Close)
-		provs = append(provs, fmt.Sprintf(`"p%d":{"baseURL":%q,"key":"env:FAKE_KEY"}`, i, srv.URL+"/v1"))
+		key := "FAKE_KEY"
+		if i > 0 { // each provider its own
+			key = fmt.Sprintf("FAKE_KEY_%d", i)
+			t.Setenv(key, fmt.Sprintf("fake-token-of-p%d", i))
+		}
+		provs = append(provs, fmt.Sprintf(`"p%d":{"baseURL":%q,"key":"env:%s"}`, i, srv.URL+"/v1", key))
 	}
 	cfg := fmt.Sprintf(`{"model":"p0/m","provider":{%s},"fallback":%s}`, strings.Join(provs, ","), fb)
 	os.MkdirAll(filepath.Join(home, ".karya"), 0o700)
