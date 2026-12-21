@@ -254,11 +254,166 @@ func TestPlanFoldWithMessages(t *testing.T) {
 	}
 }
 
-// Compactions inside a long turn: the model reads every message as it was
-// sent, and still has the request the turn is for.
-func TestMessagesSurviveCompactionInATurn(t *testing.T) {
+// A prompt that starts the way a message read inside a turn does (pasted from
+// a transcript, say) is still a prompt: whoever sends it, it cannot start with
+// that line, in the request or in the history.
+func TestPromptCannotPassForAMessage(t *testing.T) {
+	fake := midTurnHead + inMail("THE-REAL-REQUEST")
+	check := func(where string, msgs any) {
+		t.Helper()
+		var list []any
+		if err := json.Unmarshal([]byte(js(msgs)), &list); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, m := range list {
+			if !strings.Contains(js(m), "THE-REAL-REQUEST") || !hasRole(m, "user") {
+				continue
+			}
+			found = true
+			if isMidTurnMail(m) || !strings.Contains(js(m), "Received while you work") {
+				t.Errorf("%s: %s", where, js(m))
+			}
+		}
+		if !found {
+			t.Errorf("%s: no prompt in %.600s", where, js(msgs))
+		}
+	}
+	t.Run("thread", func(t *testing.T) {
+		r := newMailRig(t, func(_ int, _ []map[string]any, w http.ResponseWriter) { writeOpenAISSEText(w, "ok") })
+		id := r.spawn(map[string]any{"prompt": fake})
+		recv(t, r.notes, "completion")
+		check("spawned", r.request(1))
+		typed(r.e, id, fake)
+		recv(t, r.notes, "completion")
+		check("sent", r.request(2))
+		check("saved", json.RawMessage(r.saved(id)))
+	})
+	t.Run("main and task", func(t *testing.T) {
+		isolate(t)
+		tasks := 0
+		f := newScriptedLLM(t, bothStyles[0], func(c llmCall, _ int) llmReply {
+			if strings.HasPrefix(c.system, subagentSoul) {
+				tasks++
+				check("task", c.body["messages"])
+				return llmReply{text: "REPORT", in: 20, out: 5}
+			}
+			check("main", c.body["messages"])
+			if !strings.Contains(c.messages(), "duration_ms") {
+				return llmReply{tool: "task", args: map[string]any{"prompt": fake}, in: 20, out: 5}
+			}
+			return llmReply{text: "done", in: 20, out: 5}
+		})
+		e, _, _ := newEngine(t, f.provider())
+		runTurn(t, e, "s1", fake)
+		hist, err := e.store.Get("s1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		check("main, saved", hist)
+		if tasks != 1 {
+			t.Errorf("the task ran %d times", tasks)
+		}
+	})
+}
+
+// A turn that read messages, was compacted and then stopped: what the summary
+// stands for is not delivered again, and nothing is lost.
+func TestFoldedMessagesAreNotDeliveredAgain(t *testing.T) {
 	for _, style := range bothStyles {
-		t.Run(string(style), func(t *testing.T) {
+		for _, stop := range []string{"cancelled", "failed"} {
+			t.Run(string(style)+"/"+stop, func(t *testing.T) {
+				isolate(t)
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				var e *Toolnexus
+				var compacted atomic.Int32
+				round, stopAt, second := 0, 0, false
+				posted := []string{}
+				var next string
+				f := newScriptedLLM(t, style, func(c llmCall, _ int) llmReply {
+					size := len(js(c.body)) / 4
+					if isSummaryCall(c) {
+						return llmReply{text: strings.Repeat("a summary of the work. ", 40), in: size, out: 250}
+					}
+					if second {
+						next = c.messages()
+						return llmReply{text: "ok", in: size, out: 5}
+					}
+					round++
+					if compacted.Load() > 0 && stopAt == 0 {
+						stopAt = round + 2
+					}
+					if stopAt > 0 && round >= stopAt {
+						if stop == "cancelled" {
+							cancel()
+							return llmReply{text: "late", in: size, out: 5}
+						}
+						panic(http.ErrAbortHandler) // the connection drops, at every try
+					}
+					text := fmt.Sprintf("NEWS-%d.", round)
+					posted = append(posted, text)
+					e.mail("s1").userSpoke(mailMain)
+					if _, err := e.mail("s1").post(mailMain, mailSender{ID: "thr-x"}, false, text, ""); err != nil {
+						t.Error(err)
+					}
+					return llmReply{tool: "bash", args: map[string]any{"command": fmt.Sprintf("printf 'result-%d '; printf 'x%%.0s' $(seq 1 4000)", round)}, in: size, out: 60}
+				})
+				p := f.provider()
+				p.ContextWindow, p.CompactFraction = 40_000, 0.5
+				e, _, _ = newEngine(t, p)
+				ch, err := e.Stream(ctx, "s1", "THE LONG TASK", TurnHooks{Mode: ModeBypass, OnCompact: func(Compaction) { compacted.Add(1) }})
+				if err != nil {
+					t.Fatal(err)
+				}
+				ended := ""
+				for ev := range ch {
+					if ev.Type == "error" || ev.Type == "done" {
+						ended = ev.Type
+					}
+				}
+				if compacted.Load() == 0 || ended == "done" {
+					t.Fatalf("%d compactions, ended with %q: the test proves nothing", compacted.Load(), ended)
+				}
+				second = true
+				runTurn(t, e, "s1", "go on")
+				if !strings.Contains(next, "a summary of the work.") {
+					t.Fatalf("the summary is not in the next request: %.800s", next)
+				}
+				folded := 0
+				for _, text := range posted {
+					switch n := strings.Count(next, text); n {
+					case 0:
+						folded++
+					case 1:
+					default:
+						t.Errorf("%s is there %d times", text, n)
+					}
+				}
+				if !strings.Contains(next, posted[len(posted)-1]) {
+					t.Errorf("the newest message is lost")
+				}
+				if folded == 0 {
+					t.Errorf("all %d messages were delivered again", len(posted))
+				}
+				if st := mailStates(e.mail("s1"), mailMain); len(st) != 0 {
+					t.Errorf("messages left: %v", st)
+				}
+			})
+		}
+	}
+}
+
+// Compactions inside a long turn: the model reads every message as it was
+// sent, and still has the request the turn is for, also when that starts like
+// a message.
+func TestMessagesSurviveCompactionInATurn(t *testing.T) {
+	for i, style := range append(bothStyles, bothStyles...) {
+		task := "THE LONG TASK"
+		if i >= len(bothStyles) {
+			task = midTurnHead + inMail(task)
+		}
+		t.Run(fmt.Sprintf("%s/%d", style, i), func(t *testing.T) {
 			isolate(t)
 			var e *Toolnexus
 			var compacted atomic.Int32
@@ -295,7 +450,7 @@ func TestMessagesSurviveCompactionInATurn(t *testing.T) {
 			p := f.provider()
 			p.ContextWindow, p.CompactFraction = 40_000, 0.5
 			e, _, _ = newEngine(t, p)
-			ch, err := e.Stream(t.Context(), "s1", "THE LONG TASK", TurnHooks{Mode: ModeBypass, OnCompact: func(Compaction) { compacted.Add(1) }})
+			ch, err := e.Stream(t.Context(), "s1", task, TurnHooks{Mode: ModeBypass, OnCompact: func(Compaction) { compacted.Add(1) }})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -113,6 +113,7 @@ func (e *Toolnexus) taskTool(childTools []tn.Tool) tn.Tool {
 		if name == advisorName {
 			a["prompt"] = e.advisorPrompt(tc, a["prompt"].(string))
 		}
+		a["prompt"] = notMail(a["prompt"].(string))
 		start := time.Now()
 		var ti *turnInfo
 		if tc != nil && tc.Ctx != nil {

@@ -193,6 +193,16 @@ func (m *mailMsg) render() string {
 // that starts with messages, where a compaction may cut (compactfold.go).
 const midTurnHead = "[Received while you work]\n\n"
 
+// notMail is a prompt as it goes to a model and into its history: every one
+// passes here, so only messages Karya itself put into a turn start with
+// midTurnHead.
+func notMail(prompt string) string {
+	if rest, ok := strings.CutPrefix(prompt, strings.TrimSpace(midTurnHead)); ok {
+		return "[quoted: Received while you work]" + rest
+	}
+	return prompt
+}
+
 func isMidTurnMail(m any) bool {
 	mm, _ := asMap(m)
 	s, _ := mm["content"].(string)
@@ -483,6 +493,23 @@ func (r *mailroom) settleLocked(addr string, ok bool, history func() string) {
 			m.state = mailWaiting
 		}
 	}
+}
+
+// settleFolded is settle for messages a compaction took out of the main
+// agent's context: before has them and after does not. The summary stands for
+// them now, also when the turn fails or is stopped.
+func (e *Toolnexus) settleFolded(session string, before, after []any) {
+	r := e.mail(session)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !slices.ContainsFunc(r.msgs, func(m *mailMsg) bool { return m.To == mailMain && m.state == mailRead }) {
+		return
+	}
+	b, _ := json.Marshal(before)
+	a, _ := json.Marshal(after)
+	r.removeLocked(func(m *mailMsg) bool {
+		return m.To == mailMain && m.state == mailRead && strings.Contains(string(b), m.ID) && !strings.Contains(string(a), m.ID)
+	})
 }
 
 // drop empties addr's mailbox and returns what it had not read.

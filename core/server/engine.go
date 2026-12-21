@@ -494,7 +494,7 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 		texts = append([]string{e.planReminder(session)}, queued...)
 	}
 	prompt = withReminderTexts(texts, prompt) // reminders.go (hook context arrives here too)
-	prompt = e.beginMainMail(session, prompt) // messages from its sub-agents (mailbox.go)
+	prompt = notMail(e.beginMainMail(session, prompt)) // messages from its sub-agents (mailbox.go)
 	defer func() {
 		if err != nil {
 			e.endMainMail(ctx, session, h, false)

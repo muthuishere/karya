@@ -1060,6 +1060,7 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 		cancel()
 		return "", nil
 	}
+	prompt = notMail(prompt)
 	e.markImages(storeKey, prompt, images) // the text as it is sent; a file only a message names is not in images
 	child := childAgent{from: childTI.from, session: session, mode: mode, host: host, thread: te}
 	var asked chan string // a foreground turn's question, for the caller

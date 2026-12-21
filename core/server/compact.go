@@ -181,6 +181,7 @@ func (e *Toolnexus) compactHooks(ctx context.Context, session string, p Provider
 					e.compactLater(session, tokens, p)
 				} else {
 					ov = fold
+					e.settleFolded(session, ev.Messages, fold.Messages)
 					done.Images = e.promptImages(session, ev.Messages) - e.promptImages(session, fold.Messages)
 					e.compactLater(session, done.TokensAfter, p) // counts while the context is still over the limit
 					e.anchors.set(session, anchor{})             // the prefix it described is gone
@@ -272,6 +273,7 @@ func (e *Toolnexus) compactOverflow(ctx context.Context, session string, sc *ses
 		log.Printf("karyad: session %s: overflow compaction skipped, history not saved: %v", session, err)
 		return nil, nil
 	}
+	e.settleFolded(session, ev.Messages, ov.Messages)
 	e.anchors.set(session, anchor{})
 	done.Images = e.promptImages(session, ev.Messages) - e.promptImages(session, ov.Messages)
 	if ti, ok := ctx.Value(turnKey{}).(*turnInfo); ok {
