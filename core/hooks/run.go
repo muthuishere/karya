@@ -530,6 +530,10 @@ func shellFor(shell string) (string, string) {
 // psCommand makes PowerShell end with the exit code of the command's last
 // program, as sh does. On its own it ends with 1 for any failure, so a hook
 // program that exits 2 to block a tool call did not block it.
+//
+// PowerShell does not say whether a program or a cmdlet failed last. When a
+// cmdlet fails after a program did, the program's code is used: a guard that
+// said 2 still blocks.
 func psCommand(c string) string {
 	return c + "\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }"
 }

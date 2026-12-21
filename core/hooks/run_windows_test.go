@@ -20,6 +20,8 @@ func TestHookExitCodesOnWindows(t *testing.T) {
 		{"exit 2", 2},
 		{"cmd /c exit 2; Write-Output later", 0}, // the last command counts, as in sh
 		{"Get-Item no-such-file-here", 1},
+		{"cmd /c exit 2; Get-Item no-such-file-here", 2}, // cannot be told from a program that failed last: it blocks
+		{"cmd /c exit 2; Get-Item no-such-file-here; exit 1", 1},
 		{"Write-Output \"two words\" # a comment", 0},
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
