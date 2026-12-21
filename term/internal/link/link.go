@@ -124,7 +124,7 @@ func (l *Link) Send(o wire.Out) error {
 	f := cw.Frame{Session: l.session, Turn: l.turn}
 	switch o := o.(type) {
 	case wire.Submit:
-		f.Kind, f.Prompt = cw.KindSubmit, o.Text
+		f.Kind, f.Prompt, f.Typed = cw.KindSubmit, o.Text, true
 		f.Turn = 0
 		switch {
 		case o.Mode != "":

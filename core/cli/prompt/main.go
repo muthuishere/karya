@@ -325,7 +325,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, intr <-ch
 			return exitErr
 		}
 	}
-	submitSeq, err := conn.Send(wire.Frame{Kind: wire.KindSubmit, Prompt: o.prompt, Continue: o.cont, Session: sess, Mode: mode})
+	submitSeq, err := conn.Send(wire.Frame{Kind: wire.KindSubmit, Prompt: o.prompt, Typed: true, Continue: o.cont, Session: sess, Mode: mode})
 	if err != nil {
 		fmt.Fprintf(stderr, "karya-p: send: %v\n", err)
 		return exitErr

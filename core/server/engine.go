@@ -38,6 +38,7 @@ type TurnHooks struct {
 	OnChild   func(ChildEvent)                    // a sub-agent's tool activity
 	Host      *Host                               // server-side tools (watches, messages); nil = unavailable
 	Command   *CommandTurn                        // a user command's allowed-tools and model; nil = none
+	Images    []string                            // image files a person named in the prompt, as resolved paths; no others are attached
 	OnNotice  func(string)                        // a one-line note for the user's transcript (a hook rewrote the prompt)
 }
 
@@ -188,6 +189,7 @@ type Toolnexus struct {
 	guardSeen sync.Map   // session+note -> struct{}: a history repair already logged (historyguard.go)
 	inlineNow sync.Map   // session -> int: images inlined into the request in flight
 	acpImages sync.Map   // provider ref -> bool: its ACP agent takes image blocks
+	marks     markStore  // which prompts may carry which images (imagemarks.go)
 
 	hk      *hooks.Dispatcher // the user's lifecycle hooks (hookfire.go); nil = none
 	hst     hookState
@@ -488,6 +490,7 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 		texts = append([]string{e.planReminder(session)}, queued...)
 	}
 	prompt = withReminderTexts(texts, prompt) // reminders.go (hook context arrives here too)
+	e.markImages(session, prompt, h.Images)
 	e.ctel.beginTurn(session)
 	e.lastCtx.Delete(session) // known again only when this turn's provider reports it
 	e.turnUse.Delete(session)
@@ -496,10 +499,10 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 		return nil, err
 	}
 	if p, err := e.ProviderFor(session); over != nil && len(over.Exec) > 0 {
-		e.noteImages(session, *over, typed, h.OnNotice)
+		e.noteImages(session, *over, typed, h.Images, h.OnNotice)
 		return e.runExec(ctx, session, prompt, *over, h), nil
 	} else if over == nil && err == nil && len(p.Exec) > 0 {
-		e.noteImages(session, p, typed, h.OnNotice)
+		e.noteImages(session, p, typed, h.Images, h.OnNotice)
 		return e.runExec(ctx, session, prompt, p, h), nil
 	}
 	var sc *sessClient
@@ -558,7 +561,7 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	if err != nil {
 		return nil, err
 	}
-	e.noteImages(session, sc.p, typed, h.OnNotice)
+	e.noteImages(session, sc.p, typed, h.Images, h.OnNotice)
 	tk := e.tk.Load()
 	if sc.code {
 		tk = e.cmToolkit(e.cmFor(session))

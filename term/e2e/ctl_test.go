@@ -34,6 +34,12 @@ func startTUI(t *testing.T, config, model, name string, extraEnv ...string) *tui
 
 // startTUIArgs is startTUI with extra karya flags (a leading space each).
 func startTUIArgs(t *testing.T, config, model, name, args string, extraEnv ...string) *tuiRun {
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	return startTUIIn(t, dir, config, model, name, args, extraEnv...)
+}
+
+// startTUIIn is startTUIArgs in the folder dir.
+func startTUIIn(t *testing.T, dir, config, model, name, args string, extraEnv ...string) *tuiRun {
 	if _, err := exec.LookPath("script"); err != nil {
 		t.Skip("script(1) is needed for a pseudo-terminal")
 	}
@@ -51,7 +57,6 @@ func startTUIArgs(t *testing.T, config, model, name, args string, extraEnv ...st
 			e.vars[i] = "HOME=" + home
 		}
 	}
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Cleanup(func() { e.stopServer(dir) })
 	inner := "stty rows 40 cols 120; exec " + e.bin + " -n " + name + args
 	var cmd *exec.Cmd

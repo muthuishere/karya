@@ -53,7 +53,7 @@ func TestNoteImagesSaysWhatIsNotSent(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var got []string
-			e.noteImages(c.session, c.p, c.prompt, func(s string) { got = append(got, s) })
+			e.noteImages(c.session, c.p, c.prompt, PromptImages(c.prompt), func(s string) { got = append(got, s) })
 			if len(got) != len(c.want) {
 				t.Fatalf("notes %q, want %d", got, len(c.want))
 			}
@@ -64,7 +64,12 @@ func TestNoteImagesSaysWhatIsNotSent(t *testing.T) {
 			}
 		})
 	}
-	e.noteImages("s", api, bad, nil) // nobody to tell: no crash
+	var got []string
+	e.noteImages("s", api, "see "+ok+" "+bad, PromptImages(ok), func(s string) { got = append(got, s) })
+	if len(got) != 1 || !strings.HasPrefix(got[0], "bad.png: not sent as an image, because you did not name it") {
+		t.Fatalf("a file the user did not name: %q", got)
+	}
+	e.noteImages("s", api, bad, nil, nil) // nobody to tell: no crash
 }
 
 // An ACP agent that takes images gets the newest prompt's, for that call
@@ -75,6 +80,7 @@ func TestInlineACPSendsNewestImageOnce(t *testing.T) {
 	msgs := []any{old, map[string]any{"role": "assistant", "content": "ok"}, map[string]any{"role": "user", "content": "new " + p}}
 	e := &Toolnexus{}
 	pr := Provider{Ref: "a/m", ACP: []string{"agent"}}
+	named(e, "s", "old "+p, "new "+p)
 	if ov := e.inlineFor("s", pr, tn.BeforeLLMEvent{Messages: msgs}, nil); ov != nil {
 		t.Fatal("an agent that never said it takes images got one")
 	}
@@ -121,9 +127,24 @@ func TestSetModelTriesImagesAgain(t *testing.T) {
 	}
 }
 
+// named marks prompts as typed by the user in session.
+func named(e *Toolnexus, session string, prompts ...string) {
+	for _, p := range prompts {
+		e.markImages(session, p, PromptImages(p))
+	}
+}
+
 // imageEngine is an engine on one fake OpenAI-style provider, provA; images
 // tells how many images each request so far carried.
 func imageEngine(t *testing.T, handler func(images int, w http.ResponseWriter)) (eng *Toolnexus, images func() []int) {
+	t.Helper()
+	open, images := imageEngines(t, handler)
+	return open(), images
+}
+
+// imageEngines is imageEngine for a test that restarts: each open is a new
+// engine on the same folder (root, or a new one) and history.
+func imageEngines(t *testing.T, handler func(images int, w http.ResponseWriter), in ...string) (open func() *Toolnexus, images func() []int) {
 	t.Helper()
 	t.Setenv("OPENAI_API_KEY", "fake-local-key")
 	t.Setenv("KARYA_WEB", "off")
@@ -145,25 +166,28 @@ func imageEngine(t *testing.T, handler func(images int, w http.ResponseWriter)) 
 		}
 		writeOpenAISSEText(w, "ok")
 	})
-	root := t.TempDir()
+	root := append(in, t.TempDir())[0]
 	st, err := transcript.Open(filepath.Join(root, ".karya", "sessions"), transcript.Options{Sync: transcript.SyncNone})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	eng, err = NewToolnexus(context.Background(), root, Provider{BaseURL: srv.URL, Style: tn.StyleOpenAI, Model: "alpha-model", KeyEnv: "OPENAI_API_KEY"},
-		loader.Load(loader.Paths{Root: root, Home: t.TempDir()}, nil), st)
-	if err != nil {
-		t.Fatal(err)
+	open = func() *Toolnexus {
+		eng, err := NewToolnexus(context.Background(), root, Provider{BaseURL: srv.URL, Style: tn.StyleOpenAI, Model: "alpha-model", KeyEnv: "OPENAI_API_KEY"},
+			loader.Load(loader.Paths{Root: root, Home: t.TempDir()}, nil), st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(eng.Close)
+		reg := &providers.Registry{Model: "provA/alpha-model", P: map[string]*providers.Provider{"provA": {
+			ID: "provA", Kind: providers.KindHTTP, Style: string(tn.StyleOpenAI), BaseURL: srv.URL, NoKey: true,
+			Default: "alpha-model", Models: map[string]providers.Model{"alpha-model": {}}}}}
+		if err := eng.UseRegistry(reg, "provA/alpha-model"); err != nil {
+			t.Fatal(err)
+		}
+		return eng
 	}
-	t.Cleanup(eng.Close)
-	reg := &providers.Registry{Model: "provA/alpha-model", P: map[string]*providers.Provider{"provA": {
-		ID: "provA", Kind: providers.KindHTTP, Style: string(tn.StyleOpenAI), BaseURL: srv.URL, NoKey: true,
-		Default: "alpha-model", Models: map[string]providers.Model{"alpha-model": {}}}}}
-	if err := eng.UseRegistry(reg, "provA/alpha-model"); err != nil {
-		t.Fatal(err)
-	}
-	return eng, func() []int {
+	return open, func() []int {
 		mu.Lock()
 		defer mu.Unlock()
 		var out []int
@@ -178,7 +202,7 @@ func imageEngine(t *testing.T, handler func(images int, w http.ResponseWriter)) 
 // refuses it does not make every later turn of the thread fail.
 func TestThreadPromptCarriesImage(t *testing.T) {
 	p := writeImg(t, filepath.Join(t.TempDir(), "q.png"), imgBytes(t, "png", 3, 3))
-	spawn := ThreadOpRequest{Op: "spawn", Mode: ModeBypass, Args: map[string]any{"prompt": `what is "` + p + `"`, "name": "eye", "background": false}}
+	spawn := ThreadOpRequest{Op: "spawn", Mode: ModeBypass, Typed: true, Args: map[string]any{"prompt": `what is "` + p + `"`, "name": "eye", "background": false}}
 
 	for _, h := range []string{HarnessStandard, HarnessFreehand} {
 		if h == HarnessFreehand && runtime.GOOS == "windows" {

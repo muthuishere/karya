@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -18,7 +19,7 @@ import (
 	tn "github.com/muthuishere/toolnexus/golang"
 )
 
-// Images named in a user prompt (a pasted screenshot is saved to a file and
+// Images a person names in a prompt (a pasted screenshot is saved to a file and
 // its path typed into the prompt) are sent to API providers as image blocks,
 // resized, at request time. The prompt keeps the path too, so an ACP agent
 // or a CLI can open the file itself; an ACP agent that takes images gets the
@@ -104,11 +105,23 @@ func promptImageFiles(text string) []imageFile {
 // noteImages tells the user, through notice, about every image prompt names
 // that the model will not get as an image, and why. Nothing is dropped in
 // silence: a pasted screenshot the model never saw looks like a bad answer.
-func (e *Toolnexus) noteImages(session string, p Provider, prompt string, notice func(string)) {
+// allowed are the files the prompt may carry (imagemarks.go).
+func (e *Toolnexus) noteImages(session string, p Provider, prompt string, allowed []string, notice func(string)) {
 	if notice == nil {
 		return
 	}
-	files := promptImageFiles(prompt)
+	var files []imageFile
+	var others []string
+	for _, f := range promptImageFiles(prompt) {
+		if slices.Contains(allowed, realPath(f.path)) {
+			files = append(files, f)
+		} else {
+			others = append(others, filepath.Base(f.path))
+		}
+	}
+	if len(others) > 0 {
+		notice(fmt.Sprintf("%s: not sent as an image, because you did not name it yourself in this session. The model gets the path only.", strings.Join(others, ", ")))
+	}
 	if len(files) == 0 {
 		return
 	}
@@ -336,17 +349,17 @@ func normalizeMessageImages(style tn.ClientStyle, blocks []any) ([]any, bool) {
 	return out, true
 }
 
-// inlineImages adds image blocks after the text of every user prompt that
-// names an image file, newest prompts first, up to maxInlineImages. It also
+// inlineImages adds image blocks after the text of every user prompt marked
+// as carrying images (imagemarks.go), newest prompts first, up to
+// maxInlineImages, unless noNew. It also
 // converts any existing image blocks in history to style's wire dialect (e.g.
 // after switching providers) and drops malformed image blocks. It returns the
 // override to send and how many images it added.
-func (e *Toolnexus) inlineImages(session string, style tn.ClientStyle, ev tn.BeforeLLMEvent, ov *tn.LLMOverride) (*tn.LLMOverride, int) {
+func (e *Toolnexus) inlineImages(session string, noNew bool, style tn.ClientStyle, ev tn.BeforeLLMEvent, ov *tn.LLMOverride) (*tn.LLMOverride, int) {
 	msgs := ev.Messages
 	if ov != nil && ov.Messages != nil {
 		msgs = ov.Messages
 	}
-	noNew := e.noInline(session)
 	var out []any
 	budget, added := maxInlineImages, 0
 	for i := len(msgs) - 1; i >= 0; i-- {
@@ -375,10 +388,17 @@ func (e *Toolnexus) inlineImages(session string, style tn.ClientStyle, ev tn.Bef
 		if !isText {
 			continue
 		}
+		allowed := e.markedImages(session, text)
+		if len(allowed) == 0 {
+			continue
+		}
 		var blocks []any
 		for _, p := range promptImagePaths(text) {
 			if budget == 0 {
 				break
+			}
+			if !slices.Contains(allowed, realPath(p)) {
+				continue
 			}
 			if part, ok := e.images.get(p); ok {
 				blocks = append(blocks, imageBlock(style, part))
@@ -421,6 +441,9 @@ func (e *Toolnexus) acpTakesImages(p Provider) bool {
 // that in an unexported field and has no accessor, so it is read by name; a
 // toolnexus that renames it reads as "text only", which the user is told.
 func (e *Toolnexus) learnACPImages(p Provider, acp *tn.ACPClient) {
+	if acp == nil {
+		return
+	}
 	f := reflect.ValueOf(acp).Elem().FieldByName("promptCaps")
 	if f.Kind() == reflect.Struct {
 		f = f.FieldByName("Image")
@@ -431,7 +454,7 @@ func (e *Toolnexus) learnACPImages(p Provider, acp *tn.ACPClient) {
 // inlineACP adds the newest prompt's images for an ACP agent. They are sent
 // for this call only (Send): the agent keeps its own transcript, so history
 // must not carry them again on every later turn.
-func (e *Toolnexus) inlineACP(p Provider, ev tn.BeforeLLMEvent, ov *tn.LLMOverride) *tn.LLMOverride {
+func (e *Toolnexus) inlineACP(session string, p Provider, ev tn.BeforeLLMEvent, ov *tn.LLMOverride) *tn.LLMOverride {
 	msgs := ev.Messages
 	if ov != nil && ov.Messages != nil {
 		msgs = ov.Messages
@@ -440,9 +463,9 @@ func (e *Toolnexus) inlineACP(p Provider, ev tn.BeforeLLMEvent, ov *tn.LLMOverri
 	if last < 0 || !e.acpTakesImages(p) {
 		return ov
 	}
-	// The in-process client speaks the OpenAI message shape. Its session
-	// name is empty: a refusal by an API model says nothing about the agent.
-	one, n := e.inlineImages("", tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: msgs[last:]}, nil)
+	// The in-process client speaks the OpenAI message shape. A refusal by an
+	// API model says nothing about the agent, so noInline is not asked.
+	one, n := e.inlineImages(session, false, tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: msgs[last:]}, nil)
 	if n == 0 {
 		return ov
 	}
@@ -467,9 +490,9 @@ func (e *Toolnexus) inlineAs(style tn.ClientStyle, session string, p Provider, e
 		return ov
 	}
 	if len(p.ACP) > 0 {
-		return e.inlineACP(p, ev, ov)
+		return e.inlineACP(session, p, ev, ov)
 	}
-	ov, n := e.inlineImages(session, style, ev, ov)
+	ov, n := e.inlineImages(session, e.noInline(session), style, ev, ov)
 	if e.inputCompressOn() {
 		msgs := ev.Messages
 		if ov != nil && ov.Messages != nil {

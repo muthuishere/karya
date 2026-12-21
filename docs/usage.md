@@ -111,17 +111,19 @@ The session stays on the fallback model; the status line shows `↪ <model>` and
 
 Type `@` at the start of a word in the input box and a menu lists the files of the session folder that match what follows (`@ma` finds `main.go`, `@srv/hand` finds `server/handler.go`): file names that start with it first, then names and paths that contain it, then paths with its letters in order. Case does not matter. Up and down choose, tab or enter inserts `@path ` in place of what was typed, esc closes the menu and keeps the text.
 
-The prompt is sent as typed: the model sees `@path` and reads the file with its own tools; the content is not pasted in. In a git repository the list is what git tracks plus untracked files that are not ignored; elsewhere the folder is walked, skipping `.git`, `node_modules` and dot-directories. The list is read each time the menu opens and stops at 5000 files. The menu follows the word at the end of the input.
+The prompt is sent as typed: the model sees `@path` and reads the file with its own tools; the content is not pasted in. An image is the exception: `@shot.png` is attached, as in [Paste an image](#paste-an-image), and the model sees its full path. In a git repository the list is what git tracks plus untracked files that are not ignored; elsewhere the folder is walked, skipping `.git`, `node_modules` and dot-directories. The list is read each time the menu opens and stops at 5000 files. The menu follows the word at the end of the input.
 ## Paste an image
 
 Paste an image, or drop an image file on the terminal, and the input box shows `[Image #1]` where the cursor was; type before and after it as usual. The model gets the image itself, scaled down if it is large, with the path of the file.
 
 - **ctrl+v** reads the clipboard: a copied image, a file copied in Finder, or text. While it reads, `[Pasting #1…]` holds the place and you can go on typing; Enter pressed meanwhile sends the prompt as soon as the paste has landed. Deleting the placeholder drops the paste.
 - **Your terminal's own paste** works when it hands over the image as a file path: plain, quoted, with backslash escapes, as `@/path/shot.png` (some multiplexers do this) or as a `file://` URL.
-- The same path forms in a `karya -p` prompt, a queued prompt or a thread attach the image too. They must be absolute or start with `~/`. PNG, JPEG, GIF and WebP, up to 30 MB each and 20 per request.
+- The same path forms in a `karya -p` prompt, a queued prompt or a thread attach the image too. They must be absolute or start with `~/`, or be an `@` mention relative to the session's folder (`@shot.png`, `@docs/my shot.png`). For a thread that is the thread's own folder: in a worktree, the worktree's copy. PNG, JPEG, GIF and WebP, up to 30 MB each and 20 per request.
 - An ACP agent that accepts images gets the image; one that does not, and a CLI (`exec`) provider, get the file path only.
 
-When an image is not sent, a note says so and why: the agent takes text only, the file is damaged or too big, or the model refused images earlier in the session. After a refusal Karya stops attaching images in that session until you pick a model with `/model`. A model that accepts an image and ignores it cannot be told apart from one that looked at it.
+Only images you name yourself are attached: in a prompt you type or paste, in a command's arguments, in `karya -p` and `karya thread`, or in your editor through `karya acp`. A path that comes from anywhere else stays a path: a reminder, a command file, a hook, a watch, another agent's message, `karya mcp` and the HTTP API. A thread prompt the model writes may attach an image only if you already named that file in the session. Karya saves which images each prompt may carry in `.karya/prompts/<session>.images.json`; a prompt from v0.1.8 or older has no such record, so a path in it is not attached later (images already in its history stay).
+
+When an image is not sent, a note says so and why: you did not name it, the mentioned file is not there, the agent takes text only, the file is damaged or too big, or the model refused images earlier in the session. After a refusal Karya stops attaching images in that session until you pick a model with `/model`. A model that accepts an image and ignores it cannot be told apart from one that looked at it.
 
 Up and down move the cursor through a prompt that wraps over several rows; from the first row up recalls older prompts, and down from the newest one brings back what you were typing.
 

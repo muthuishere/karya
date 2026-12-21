@@ -193,7 +193,7 @@ func run(args []string, stdout, stderr io.Writer, spawn client.SpawnFunc) int {
 		return watchThread(conn, session, rest[0], asJSON, stdout, stderr)
 	}
 
-	opReq := server.ThreadOpRequest{Op: sub, Mode: mode, Args: map[string]any{}}
+	opReq := server.ThreadOpRequest{Op: sub, Mode: mode, Typed: true, Args: map[string]any{}}
 	switch sub {
 	case "list":
 		opReq.Args["include_archived"] = includeArchived

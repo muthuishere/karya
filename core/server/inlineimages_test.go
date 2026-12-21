@@ -71,7 +71,8 @@ func TestInlineImagesAddsBlocksAndKeepsBytesStable(t *testing.T) {
 		map[string]any{"role": "user", "content": "and /no/such/file.png"},
 	}
 	e := &Toolnexus{}
-	ov, n := e.inlineImages("s", tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil)
+	named(e, "s", "what is in "+img+" ?")
+	ov, n := e.inlineImages("s", false, tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil)
 	if n != 1 || ov == nil {
 		t.Fatalf("inlined %d", n)
 	}
@@ -86,19 +87,19 @@ func TestInlineImagesAddsBlocksAndKeepsBytesStable(t *testing.T) {
 	if _, isStr := msgs[0].(map[string]any)["content"].(string); !isStr {
 		t.Fatal("the stored history was changed")
 	}
-	ov2, _ := e.inlineImages("s", tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil)
+	ov2, _ := e.inlineImages("s", false, tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil)
 	second, _ := json.Marshal(ov2.Messages)
 	if !bytes.Equal(first, second) {
 		t.Fatal("two requests differ: the prompt cache would miss")
 	}
 
-	ovo, _ := e.inlineImages("s", tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: msgs}, nil)
+	ovo, _ := e.inlineImages("s", false, tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: msgs}, nil)
 	if b, _ := json.Marshal(ovo.Messages); !strings.Contains(string(b), `"url":"data:image/png;base64,`) {
 		t.Fatalf("openai block missing: %.200s", b)
 	}
 
 	e.inlineOff.Store("s", struct{}{})
-	if _, n := e.inlineImages("s", tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil); n != 0 {
+	if _, n := e.inlineImages("s", e.noInline("s"), tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil); n != 0 {
 		t.Fatal("inlining must stay off after a refusal")
 	}
 }
@@ -107,8 +108,9 @@ func TestInlineSkipsFakeImage(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "fake.png")
 	os.WriteFile(p, []byte("not a png"), 0o600)
 	e := &Toolnexus{}
+	named(e, "s", p)
 	msgs := []any{map[string]any{"role": "user", "content": p}}
-	if _, n := e.inlineImages("s", tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil); n != 0 {
+	if _, n := e.inlineImages("s", false, tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil); n != 0 {
 		t.Fatal("a corrupt image was inlined")
 	}
 }
@@ -146,7 +148,7 @@ func TestInlineImagesNormalizesAcrossProviderSwitch(t *testing.T) {
 			},
 		},
 	}
-	ov, _ := e.inlineImages("s", tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: anthMsgs}, nil)
+	ov, _ := e.inlineImages("s", false, tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: anthMsgs}, nil)
 	if ov == nil {
 		t.Fatal("expected override converting anthropic image block to openai")
 	}
@@ -156,7 +158,7 @@ func TestInlineImagesNormalizesAcrossProviderSwitch(t *testing.T) {
 	}
 
 	// 2. OpenAI image_url block in history -> switching to Anthropic converts to image/source.
-	ov2, _ := e.inlineImages("s", tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: ov.Messages}, nil)
+	ov2, _ := e.inlineImages("s", false, tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: ov.Messages}, nil)
 	if ov2 == nil {
 		t.Fatal("expected override converting openai image_url block to anthropic")
 	}
@@ -175,7 +177,7 @@ func TestInlineImagesNormalizesAcrossProviderSwitch(t *testing.T) {
 			},
 		},
 	}
-	ov3, _ := e.inlineImages("s", tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: badMsgs}, nil)
+	ov3, _ := e.inlineImages("s", false, tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: badMsgs}, nil)
 	if ov3 == nil {
 		t.Fatal("expected override dropping malformed image block")
 	}

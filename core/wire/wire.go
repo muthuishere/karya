@@ -109,9 +109,11 @@ type Frame struct {
 	Token string `json:"token,omitempty"`
 
 	// submit
-	Prompt   string `json:"prompt,omitempty"`
-	Continue bool   `json:"continue,omitempty"` // continue newest transcript; Session set = resume that id; neither = new session
-	Mode     string `json:"mode,omitempty"`     // permission mode for this turn: "" or "default" asks before non-read-only tools; "bypass" never asks
+	Prompt   string   `json:"prompt,omitempty"`
+	Typed    bool     `json:"typed,omitempty"`    // a person typed Prompt: the images it names are attached; from anyone else they stay paths
+	Images   []string `json:"images,omitempty"`   // files a person named in a Prompt that is not all typed (an editor's, with embedded files)
+	Continue bool     `json:"continue,omitempty"` // continue newest transcript; Session set = resume that id; neither = new session
+	Mode     string   `json:"mode,omitempty"`     // permission mode for this turn: "" or "default" asks before non-read-only tools; "bypass" never asks
 
 	// attach: replay server events with seq > Since. attached: Truncated means
 	// some of those events were no longer buffered.

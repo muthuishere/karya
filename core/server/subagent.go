@@ -54,6 +54,9 @@ type turnInfo struct {
 	inFork bool
 	// inObserver is true when executing inside an observer worker (no chaining).
 	inObserver bool
+	// typed is true when a person wrote the thread prompt this runs, not a
+	// model or another agent: only then its images are attached as named.
+	typed bool
 }
 
 // taskTool builds the sub-agent tool. The child gets the given tools (never

@@ -30,6 +30,9 @@ type ThreadOpRequest struct {
 	Op   string         `json:"op"` // spawn | send | list | read | interrupt | archive
 	Args map[string]any `json:"args,omitempty"`
 	Mode string         `json:"mode,omitempty"`
+	// Typed: a person wrote the prompt (terminal, `karya thread`), so images
+	// it names are attached. Not set for `karya mcp` and HTTP callers.
+	Typed bool `json:"typed,omitempty"`
 }
 
 // ThreadOpResponse is the JSON response returned by ExecThreadOp.
@@ -102,6 +105,7 @@ func (e *Toolnexus) ExecThreadOp(ctx context.Context, srv *Server, session strin
 	ti := &turnInfo{
 		session: session,
 		p:       p,
+		typed:   req.Typed,
 		h: TurnHooks{
 			Mode: req.Mode,
 			Host: &Host{S: srv, Session: session, Mode: req.Mode},

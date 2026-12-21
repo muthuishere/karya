@@ -500,7 +500,7 @@ func (te *threadEntry) sharedHooks(e *Toolnexus) *tn.Hooks {
 				style = partStyle
 			}
 			te.mu.Unlock()
-			return e.inlineAs(style, key, p, ev, nil), nil // images a prompt names, as in the main session
+			return e.inlineAs(style, key, p, ev, nil), nil // images its prompts may carry
 		},
 		BeforeTool: func(ctx context.Context, ev tn.BeforeToolEvent) (*tn.ToolOverride, error) {
 			if f := get().BeforeTool; f != nil {
@@ -931,11 +931,25 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 	if err := e.ensureThreadClient(initCtx, te, ty, p, mode); err != nil {
 		return "", err
 	}
+	var notes, images []string
+	te.mu.Lock()
+	dirs, storeKey := te.meta.mentionDirs(e.root), threadStoreKey(session, te.meta.ID)
+	te.mu.Unlock()
+	if ti != nil && ti.typed {
+		prompt, notes = AttachMentions(dirs, prompt)
+		images = PromptImages(prompt)
+	} else { // the model wrote it: only files the user named in the session
+		images = e.namedImages(session, prompt)
+	}
+	e.markImages(storeKey, prompt, images)
 	if ti != nil && ti.h.OnNotice != nil {
 		te.mu.Lock()
-		name, key := te.meta.Name, threadStoreKey(session, te.meta.ID)
+		name := te.meta.Name
 		te.mu.Unlock()
-		e.noteImages(key, p, prompt, func(s string) { ti.h.OnNotice("thread " + name + ": " + s) })
+		for _, n := range notes {
+			ti.h.OnNotice("thread " + name + ": " + n)
+		}
+		e.noteImages(storeKey, p, prompt, images, func(s string) { ti.h.OnNotice("thread " + name + ": " + s) })
 	}
 
 	var host *Host
@@ -1095,7 +1109,6 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 	te.mode = mode
 	tid := te.meta.ID
 	tname := te.meta.Name
-	storeKey := threadStoreKey(session, tid)
 	client := te.client
 	tk := te.toolkit
 	acp := te.acp

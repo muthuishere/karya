@@ -100,6 +100,23 @@ func newVisionAPI(t *testing.T, reject func(seenRequest) string) *visionAPI {
 	return v
 }
 
+// waitFor is the newest request whose text has sub, once there is one.
+func (v *visionAPI) waitFor(t *testing.T, sub string) seenRequest {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		v.mu.Lock()
+		for i := len(v.reqs) - 1; i >= 0; i-- {
+			if strings.Contains(v.reqs[i].text, sub) {
+				defer v.mu.Unlock()
+				return v.reqs[i]
+			}
+		}
+		v.mu.Unlock()
+	}
+	t.Fatalf("no request with %q", sub)
+	return seenRequest{}
+}
+
 func (v *visionAPI) last(t *testing.T) seenRequest {
 	t.Helper()
 	v.mu.Lock()

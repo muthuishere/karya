@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -126,4 +127,69 @@ func TestUIShowsImageNotSent(t *testing.T) {
 	r.waitInput("[Image #1] ")
 	r.must("key", "enter")
 	r.must("wait", "text:not sent as an image", "--timeout", "30s")
+}
+
+// "@shot.png", as the @ menu inserts it, in a UI started in a subfolder of a
+// repository: the model gets the image. A thread in a worktree gets the
+// worktree's copy, and a file it does not have is said.
+func TestMentionedImageReachesModel(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	raw, err := os.ReadFile(bigPhoto(t, 60, 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(folder(t), "proj")
+	sub := filepath.Join(repo, "web")
+	writeFile(t, filepath.Join(sub, "shot.png"), string(raw))
+	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"}} {
+		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	api := newVisionAPI(t, nil)
+	r := startTUIIn(t, sub, api.config(), "vision/m1", "mention", "")
+	r.must("type", "what is @sho")
+	r.must("wait", "text:@shot.png", "--timeout", "10s")
+	r.must("key", "tab")
+	r.waitInput("what is @shot.png ")
+	r.must("key", "enter")
+	r.must("wait", "text:saw 1 image(s).", "--timeout", "30s")
+	if got := api.last(t); !strings.Contains(got.text, "@"+filepath.Join(sub, "shot.png")) {
+		t.Fatalf("the model got %q", got.text)
+	}
+	r.must("wait", "idle", "--timeout", "30s")
+
+	// Only the worktree has shot.png now, and only this folder has new.png.
+	os.Rename(filepath.Join(sub, "shot.png"), filepath.Join(sub, "new.png"))
+	so, se, code := r.e.exe(sub, 60*time.Second, nil, "", "thread", "spawn", "--session", r.state().Session, "--name", "eye", "--isolation", "worktree", "--foreground", "what is @shot.png")
+	if code != 0 || !strings.Contains(so, "saw 1 image(s).") {
+		t.Fatalf("worktree thread: exit %d\n%s%s", code, so, se)
+	}
+	if got := api.last(t); !strings.Contains(got.text, "proj-wt-eye/web/shot.png") {
+		t.Fatalf("the thread got %q", got.text)
+	}
+	r.must("send", "/threads") // the first open asks for the list; the next shows it
+	r.must("wait", "text:Threads & Sub-agents", "--timeout", "10s")
+	time.Sleep(500 * time.Millisecond)
+	r.must("key", "esc")
+	r.must("send", "/threads")
+	r.must("wait", "text:eye", "--timeout", "10s")
+	r.must("key", "enter")
+	r.must("wait", "text:back to coordinator", "--timeout", "10s")
+	r.must("send", "again @shot.png")
+	if got := api.waitFor(t, "again @"); len(got.images) != 2 || !strings.Contains(got.text, "again @"+filepath.Join(filepath.Dir(repo), "proj-wt-eye", "web", "shot.png")) {
+		t.Fatalf("typed to the thread: %d images\n%s", len(got.images), r.screen())
+	}
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) { // its turn must be over before the next
+		if so, _, _ := r.e.exe(sub, 20*time.Second, nil, "", "thread", "list", "--session", r.state().Session, "--json"); strings.Contains(so, "saw 2 image(s).") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the thread did not finish its turn")
+		}
+	}
+	r.must("send", "and @new.png now")
+	r.must("wait", "text:was not sent as an image", "--timeout", "20s")
 }

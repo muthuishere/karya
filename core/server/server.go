@@ -357,6 +357,9 @@ type queued struct {
 	no           int64
 	seq          uint64 // the submitter's frame seq, 0 when not a submit
 	prompt, mode string
+	line         string       // the prompt as its sender wrote it, for the frames
+	notes        []string     // said when the turn starts: images that could not be attached
+	images       []string     // the files its sender, a person, named (TurnHooks.Images)
 	cmd          *CommandTurn // a user command's narrowing and model (commands.go)
 }
 
@@ -371,6 +374,8 @@ type turn struct {
 	mu     sync.Mutex
 	asks   map[string]chan tn.Answer // pending asks by id
 	cmd    *CommandTurn              // set when the turn runs a user command
+	notes  []string                  // notices the turn opens with
+	images []string                  // TurnHooks.Images
 }
 
 func (s *Server) lookup(id string) *session {
@@ -474,8 +479,16 @@ func (s *Server) submit(c *conn, f wire.Frame) {
 	}
 	// A user command expands here, so every client runs it the same way;
 	// the frames carry the line as typed, never the (possibly huge) expansion.
-	prompt, cmd, err := s.expandSubmit(f.Prompt)
-	if err == nil && prompt != f.Prompt {
+	line, notes, images := f.Prompt, []string(nil), []string(nil)
+	for _, p := range f.Images {
+		images = append(images, realPath(p))
+	}
+	if f.Typed {
+		line, notes = AttachMentions([]string{s.Root}, line)
+		images = append(images, PromptImages(line)...)
+	}
+	prompt, cmd, err := s.expandSubmit(line)
+	if err == nil && prompt != line {
 		err = s.promptExpanded(f.Session, f.Prompt, prompt) // UserPromptExpansion hooks
 	}
 	if err != nil {
@@ -508,7 +521,7 @@ func (s *Server) submit(c *conn, f wire.Frame) {
 		}
 		// Runs after the active turn (and anything queued before it). Every
 		// watcher sees it; reply_to tells the submitter it is theirs.
-		ss.queue = append(ss.queue, queued{no: ss.turnNo, seq: f.Seq, prompt: prompt, mode: f.Mode, cmd: cmd})
+		ss.queue = append(ss.queue, queued{no: ss.turnNo, seq: f.Seq, prompt: prompt, mode: f.Mode, line: f.Prompt, notes: notes, images: images, cmd: cmd})
 		s.emitLocked(ss, wire.Frame{Kind: wire.KindQueued, Turn: ss.turnNo, ReplyTo: f.Seq, Position: len(ss.queue), Text: f.Prompt})
 		ss.mu.Unlock()
 		return
@@ -516,7 +529,7 @@ func (s *Server) submit(c *conn, f wire.Frame) {
 	ss.turnNo++
 	t := s.startLocked(ss, ss.turnNo)
 	if t != nil { // the prompt as an event: replays and other terminals show what was asked
-		t.cmd = cmd
+		t.cmd, t.notes, t.images = cmd, notes, images
 		s.emitLocked(ss, wire.Frame{Kind: wire.KindQueued, Turn: t.no, ReplyTo: f.Seq, Position: 0, Text: f.Prompt})
 	}
 	ss.mu.Unlock()
@@ -540,7 +553,7 @@ func (s *Server) Inject(id, prompt, mode string) (int64, error) {
 			ss.mu.Unlock()
 			return 0, errors.New("session busy: queue full")
 		}
-		ss.queue = append(ss.queue, queued{no: no, prompt: prompt, mode: mode})
+		ss.queue = append(ss.queue, queued{no: no, prompt: prompt, mode: mode, line: prompt})
 		s.emitLocked(ss, wire.Frame{Kind: wire.KindQueued, Turn: no, Position: len(ss.queue), Text: prompt})
 		ss.mu.Unlock()
 		return no, nil
@@ -750,10 +763,10 @@ func (s *Server) run(ss *session, t *turn, prompt, mode string) {
 		ss.queue = ss.queue[1:]
 		next = s.startLocked(ss, q.no)
 		if next != nil {
-			next.cmd = q.cmd
+			next.cmd, next.notes, next.images = q.cmd, q.notes, q.images
 			// The queued prompt starts now: say so, or a UI that counted it as
 			// waiting never drops it from its queue.
-			s.emitLocked(ss, wire.Frame{Kind: wire.KindQueued, Turn: next.no, ReplyTo: q.seq, Position: 0, Text: q.prompt})
+			s.emitLocked(ss, wire.Frame{Kind: wire.KindQueued, Turn: next.no, ReplyTo: q.seq, Position: 0, Text: q.line})
 		}
 	}
 	if next == nil {
@@ -766,6 +779,9 @@ func (s *Server) run(ss *session, t *turn, prompt, mode string) {
 }
 
 func (s *Server) drive(ss *session, t *turn, prompt, mode string) (string, string) {
+	for _, n := range t.notes {
+		s.emit(ss, wire.Frame{Kind: wire.KindNotice, Turn: t.no, Text: n})
+	}
 	select {
 	case <-s.ready:
 	case <-t.ctx.Done():
@@ -786,6 +802,7 @@ func (s *Server) driveOnce(ss *session, t *turn, prompt, mode string) (status, m
 		Mode:    mode,
 		Host:    &Host{S: s, Session: ss.id, Mode: mode},
 		Command: t.cmd,
+		Images:  t.images,
 		OnNotice: func(text string) {
 			s.emit(ss, wire.Frame{Kind: wire.KindNotice, Turn: t.no, Text: text})
 		},

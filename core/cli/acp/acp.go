@@ -34,6 +34,7 @@ import (
 	_ "golang.org/x/image/webp"
 
 	"github.com/muthuishere/karya/core/client"
+	"github.com/muthuishere/karya/core/server"
 	"github.com/muthuishere/karya/core/wire"
 )
 
@@ -338,7 +339,11 @@ func (a *Agent) handle(ctx context.Context, m rpcMsg) (any, error) {
 		if s == nil {
 			return nil, fmt.Errorf("unknown session %q", p.SessionID)
 		}
-		return a.prompt(ctx, s, promptText(p.Prompt))
+		text, images, notes := promptText(s.cwd, p.Prompt)
+		for _, n := range notes {
+			a.notify("session/update", map[string]any{"sessionId": s.id, "update": update(wire.Frame{Kind: wire.KindNotice, Text: n})})
+		}
+		return a.prompt(ctx, s, text, images)
 	case "session/cancel":
 		var p struct{ SessionID string }
 		json.Unmarshal(m.Params, &p)
@@ -410,8 +415,10 @@ func trustProjectMCPEnv() bool {
 
 // promptText flattens ACP content blocks into one prompt. An image block is
 // saved under pasteDir and named by its path, as a pasted image is in the
-// terminal; the model opens it with read.
-func promptText(blocks []json.RawMessage) string {
+// terminal; the model opens it with read. images are the image files the
+// user named or attached; what an embedded file's content names is not among
+// them. notes say which mentions could not be found.
+func promptText(cwd string, blocks []json.RawMessage) (text string, images, notes []string) {
 	var parts []string
 	for _, raw := range blocks {
 		var b struct {
@@ -429,7 +436,8 @@ func promptText(blocks []json.RawMessage) string {
 		json.Unmarshal(raw, &b)
 		switch b.Type {
 		case "text":
-			parts = append(parts, b.Text)
+			t, n := server.AttachMentions([]string{cwd}, b.Text)
+			parts, notes = append(parts, t), append(notes, n...)
 		case "resource":
 			parts = append(parts, fmt.Sprintf("<file uri=%q>\n%s\n</file>", b.Resource.URI, b.Resource.Text))
 		case "resource_link":
@@ -441,10 +449,16 @@ func promptText(blocks []json.RawMessage) string {
 				parts = append(parts, strings.TrimPrefix(b.URI, "file://"))
 			} else {
 				fmt.Fprintln(os.Stderr, "karya acp: image dropped:", err)
+				continue
 			}
+		default:
+			continue
+		}
+		if b.Type != "resource" {
+			images = append(images, server.PromptImages(parts[len(parts)-1])...)
 		}
 	}
-	return strings.Join(parts, "\n\n")
+	return strings.Join(parts, "\n\n"), images, notes
 }
 
 // pasteDir matches the terminal's: per-user, so another account cannot read it.
@@ -480,7 +494,7 @@ func saveImage(dir, mime, data string) (string, error) {
 	return f.Name(), nil
 }
 
-func (a *Agent) prompt(ctx context.Context, s *session, text string) (any, error) {
+func (a *Agent) prompt(ctx context.Context, s *session, text string, images []string) (any, error) {
 	ch := make(chan wire.Frame, 256)
 	s.mu.Lock()
 	if s.turn != nil {
@@ -488,7 +502,7 @@ func (a *Agent) prompt(ctx context.Context, s *session, text string) (any, error
 		return nil, errors.New("a prompt is already running in this session")
 	}
 	s.turn, s.tnum = ch, 0
-	f := wire.Frame{Kind: wire.KindSubmit, Prompt: text, Session: s.karya, Mode: s.mode}
+	f := wire.Frame{Kind: wire.KindSubmit, Prompt: text, Images: images, Session: s.karya, Mode: s.mode}
 	if f.Mode == "default" {
 		f.Mode = ""
 	}

@@ -228,8 +228,9 @@ func (m *Model) sendToFocusedThread(text string) {
 	}
 	m.threadQuiet++
 	arg, _ := json.Marshal(map[string]any{
-		"op":   "send",
-		"args": map[string]any{"thread": m.focusThread.ID, "prompt": text, "background": true},
+		"op":    "send",
+		"typed": true,
+		"args":  map[string]any{"thread": m.focusThread.ID, "prompt": text, "background": true},
 	})
 	m.cfg.Send(wire.Query{Name: "thread_op", Arg: string(arg)})
 	m.comp.Reset()

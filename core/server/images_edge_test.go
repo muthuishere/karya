@@ -317,14 +317,15 @@ func TestImageCacheResetsPastLimit(t *testing.T) {
 func TestInlineImagesBudgetAcrossPrompts(t *testing.T) {
 	dir := t.TempDir()
 	var msgs []any
+	e := &Toolnexus{}
 	n := maxInlineImages + 5
 	for i := 0; i < n; i++ {
 		p := writeImg(t, filepath.Join(dir, fmt.Sprintf("i%02d.png", i)), imgBytes(t, "png", 3, 3))
 		msgs = append(msgs, map[string]any{"role": "user", "content": "img " + p})
+		named(e, "s", "img "+p)
 		msgs = append(msgs, map[string]any{"role": "assistant", "content": "ok"})
 	}
-	e := &Toolnexus{}
-	ov, added := e.inlineImages("s", tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil)
+	ov, added := e.inlineImages("s", false, tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil)
 	if added != maxInlineImages {
 		t.Fatalf("added %d, want %d", added, maxInlineImages)
 	}
@@ -345,17 +346,18 @@ func TestInlineImagesBudgetAcrossPrompts(t *testing.T) {
 func TestInlineImagesSkipsNonUserAndKeepsOverride(t *testing.T) {
 	p := writeImg(t, filepath.Join(t.TempDir(), "o.png"), imgBytes(t, "png", 3, 3))
 	e := &Toolnexus{}
+	named(e, "s", p, "I saw "+p)
 	msgs := []any{
 		map[string]any{"role": "assistant", "content": "I saw " + p},
 		map[string]any{"role": "user", "content": []any{map[string]any{"type": "text", "text": p}}}, // already blocks
 		"not a map",
 		map[string]any{"role": "system", "content": p},
 	}
-	if ov, n := e.inlineImages("s", tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil); n != 0 || ov != nil {
+	if ov, n := e.inlineImages("s", false, tn.StyleAnthropic, tn.BeforeLLMEvent{Messages: msgs}, nil); n != 0 || ov != nil {
 		t.Fatalf("inlined into non-prompt messages: %d", n)
 	}
 	base := &tn.LLMOverride{Messages: []any{map[string]any{"role": "user", "content": p}}}
-	ov, n := e.inlineImages("s", tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: msgs}, base)
+	ov, n := e.inlineImages("s", false, tn.StyleOpenAI, tn.BeforeLLMEvent{Messages: msgs}, base)
 	if n != 1 || ov == base || len(ov.Messages) != 1 {
 		t.Fatalf("override messages not used: n=%d", n)
 	}
@@ -368,6 +370,10 @@ func TestInlineForSkipsACPAndExec(t *testing.T) {
 	p := writeImg(t, filepath.Join(t.TempDir(), "q.png"), imgBytes(t, "png", 3, 3))
 	ev := tn.BeforeLLMEvent{Messages: []any{map[string]any{"role": "user", "content": p}}}
 	e := &Toolnexus{}
+	if ov := e.inlineFor("s", Provider{Style: tn.StyleAnthropic}, ev, nil); ov != nil {
+		t.Fatal("an image nobody named was attached")
+	}
+	named(e, "s", p)
 	if ov := e.inlineFor("s", Provider{ACP: []string{"agent"}}, ev, nil); ov != nil {
 		t.Fatal("ACP agent got inlined images")
 	}

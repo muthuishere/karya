@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -18,15 +19,39 @@ func TestPromptTextSavesImage(t *testing.T) {
 	bad, _ := json.Marshal(map[string]string{"type": "image", "mimeType": "image/png", "data": base64.StdEncoding.EncodeToString([]byte("not an image"))})
 	txt, _ := json.Marshal(map[string]string{"type": "text", "text": "what is this"})
 
-	out := promptText([]json.RawMessage{txt, img, bad})
+	out, images, _ := promptText("", []json.RawMessage{txt, img, bad})
 	lines := strings.Split(out, "\n\n")
 	if len(lines) != 2 || lines[0] != "what is this" {
 		t.Fatalf("prompt = %q (a corrupt image must be dropped)", out)
 	}
 	defer os.Remove(lines[1])
+	if len(images) != 1 || filepath.Base(images[0]) != filepath.Base(lines[1]) {
+		t.Fatalf("images %q, want the saved one", images)
+	}
 	got, err := os.ReadFile(lines[1])
 	if err != nil || !bytes.Equal(got, buf.Bytes()) {
 		t.Fatalf("saved image at %q: %v", lines[1], err)
+	}
+}
+
+// An image the user's text mentions is named by its full path; the same words
+// in an embedded file are not the user's.
+func TestPromptTextAttachesMentions(t *testing.T) {
+	dir := t.TempDir()
+	other := filepath.Join(dir, "other.png")
+	os.WriteFile(filepath.Join(dir, "shot.png"), []byte("x"), 0o600)
+	os.WriteFile(other, []byte("x"), 0o600)
+	txt, _ := json.Marshal(map[string]string{"type": "text", "text": "see @shot.png and @gone.png"})
+	res, _ := json.Marshal(map[string]any{"type": "resource", "resource": map[string]string{"uri": "file:///n.md", "text": "@shot.png @lost.png " + other}})
+	out, images, notes := promptText(dir, []json.RawMessage{txt, res})
+	if !strings.HasPrefix(out, "see @"+filepath.Join(dir, "shot.png")+" and @gone.png\n\n") || !strings.Contains(out, "\n@shot.png @lost.png "+other+"\n") {
+		t.Fatalf("prompt %q", out)
+	}
+	if len(images) != 1 || filepath.Base(images[0]) != "shot.png" {
+		t.Fatalf("images %q, want only the one the user named", images)
+	}
+	if len(notes) != 1 || !strings.Contains(notes[0], "@gone.png") {
+		t.Fatalf("notes %q", notes)
 	}
 }
 
