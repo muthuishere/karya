@@ -225,7 +225,7 @@ func TestPlanFoldWithMessages(t *testing.T) {
 	}
 	for name, d := range dialects {
 		call, res := d[0], d[1]
-		mail := user(inMail("hi"))
+		mail, first := user(midTurnHead+inMail("hi")), user(inMail("hi")) // read in a turn; at the start of one
 		for _, tc := range []struct {
 			name                string
 			msgs                []any
@@ -236,12 +236,17 @@ func TestPlanFoldWithMessages(t *testing.T) {
 			{"added earlier", []any{user("a"), call, res, mail, call, res, call, res}, 2600, 4, 1, 4},
 			{"nothing kept but the message", []any{user("a"), call, res, mail}, 0, 3, 1, 1},
 			{"two of them", []any{user("a"), call, res, mail, mail}, 0, 3, 1, 2},
-			{"it began the turn", []any{user(pad), say, mail, call, res, call, res}, 1500, 5, 1, 2},
+			{"it began the turn", []any{user(pad), say, first, call, res, call, res}, 1500, 5, 1, 2},
+			{"it began the turn after one that stopped at its limit", []any{user("a"), call, res, user(inMail("BEGAN")), call, res, call, res}, 1500, 6, 1, 2},
 			{"after the summary of its turn", []any{user("a"), user(summaryHead + "s"), mail, call, res, call, res}, 1500, 5, 1, 2},
-			{"it began the turn after a summary", []any{user(summaryHead + "s"), mail, call, res, call, res}, 1500, 4, 1, 2},
-			{"after a reply", []any{user(pad), say, mail}, 100, 2, 0, 1},
+			{"it began the turn after a summary", []any{user(summaryHead + "s"), first, call, res, call, res}, 1500, 4, 1, 2},
+			{"at the start of a turn after a reply", []any{user(pad), say, first}, 100, 2, 0, 1},
+			{"as the turn was about to end", []any{user("a"), call, res, say, mail, call, res}, 1500, 3, 1, 4},
 		} {
 			f, ok := planFold(tc.msgs, tc.keep)
+			if strings.Contains(js(tc.msgs), "BEGAN") != strings.Contains(js(f.prompt), "BEGAN") {
+				t.Errorf("%s, %s: the turn is said to be for %s", name, tc.name, js(f.prompt))
+			}
 			if !ok || len(f.older) != tc.older || len(f.prompt) != tc.prompt || len(f.tail) != tc.tail {
 				t.Errorf("%s, %s: ok %v, older %d, prompt %d, tail %d; want %d %d %d", name, tc.name, ok, len(f.older), len(f.prompt), len(f.tail), tc.older, tc.prompt, tc.tail)
 			}

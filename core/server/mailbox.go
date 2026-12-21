@@ -189,13 +189,14 @@ func (m *mailMsg) render() string {
 	return fmt.Sprintf("[%s %s from %s%s]\n%s%s", kind, m.ID, s.label(), s.standing(), mailText(m.Text), tail)
 }
 
-var mailStart = regexp.MustCompile(`^\[(message|question) m-[0-9a-f]+ from `)
+// midTurnHead starts messages read inside a turn. It tells them from a prompt
+// that starts with messages, where a compaction may cut (compactfold.go).
+const midTurnHead = "[Received while you work]\n\n"
 
-// isMail reports whether m, a message of a transcript, starts as render writes it.
-func isMail(m any) bool {
+func isMidTurnMail(m any) bool {
 	mm, _ := asMap(m)
 	s, _ := mm["content"].(string)
-	return mm["role"] == "user" && mailStart.MatchString(s)
+	return mm["role"] == "user" && strings.HasPrefix(s, midTurnHead)
 }
 
 func renderMail(ms []*mailMsg) string {
@@ -571,7 +572,7 @@ func roundMail(ctx context.Context, r *mailroom, addr string, ev tn.AfterRoundEv
 	if len(ms) == 0 {
 		return nil
 	}
-	return &tn.RoundInjection{Inject: []string{renderMail(ms)}}
+	return &tn.RoundInjection{Inject: []string{midTurnHead + renderMail(ms)}}
 }
 
 // ---- the main agent's mailbox ------------------------------------------------
