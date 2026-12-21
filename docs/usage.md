@@ -10,6 +10,7 @@ karya ask --json "prompt"     one JSON object; .final_output is the answer
 karya code check|ops          Code Mode script checks (docs/code-mode.md)
 karya ctl ...                 drive a running UI from scripts (docs/ctl.md)
 karya connect                 add a provider key
+karya doctor                  check the setup: disk access, server, keys, MCP (--json, --dir, --open-settings)
 karya serve                   the folder's server in the foreground (normally started for you)
 karya --version
 ```
@@ -253,6 +254,37 @@ Select a harness (highest precedence first):
 
 Any client starts the folder's server (`karya serve --dir <folder>`). It keeps running after the UI closes, so a closed client never loses a turn. After editing a config, run `/reload`, or stop that folder's server. Never kill a server for a folder where someone else has a UI open.
 
+## Doctor: check the setup
+
+`karya doctor` checks the folder you are in (or `--dir DIR`) and prints what to do about each problem. It only looks: it starts, stops and restarts no server, prints no key value, and runs no key command or MCP server.
+
+| check | what it looks at |
+|---|---|
+| `version` | this build and its path |
+| `disk_access` | macOS Full Disk Access for the process you start |
+| `server` | the folder's server: running or not, its version against this one, and whether its binary has been replaced since it started |
+| `server_disk_access` | Full Disk Access as the running server sees it; with no server, as a server started from here would |
+| `providers` | the default model, and which providers are ready or have no key, as this shell sees them (names only) |
+| `mcp` | configured MCP servers: disabled, untrusted, or a command that is not installed. It does not connect to them |
+| `bash` | `bash` on `PATH` |
+| `sockets` | whether a UI can open its `karya ctl` socket in `~/.karya/run` |
+
+Each is `ok`, `warn`, `fail` or `skip` (does not apply, such as the disk checks on Linux and Windows). Exit 0 when nothing failed, 1 when a check failed (missing Full Disk Access counts), 2 for bad usage. `--json` prints one object: `ok`, `version`, `os`, `folder` and `checks[]` with `name`, `status`, `detail`, `fix`, `app` (the app macOS decides by) and `items`. Each check has a 3 second limit, so a stuck one is a warning, not a hang.
+
+### Full Disk Access on macOS
+
+Only you can grant it, in System Settings > Privacy & Security > Full Disk Access; `karya doctor --open-settings` opens that page.
+
+**Give it to the app that starts Karya, not to Karya.** macOS judges a command-line program by the app that started it: Terminal, Ghostty, your editor, or a terminal multiplexer whose own background server started the shell. `karya doctor` names that app. The folder's server is judged by the app that started it first, and stays so after that app quits. So a server started from your editor can lack access that your terminal has; `doctor` says so and how to restart it.
+
+After granting, quit that app completely, start it again, and stop the folder's server so it starts from there.
+
+**Does it last?** macOS ties the permission to the granted app's signature.
+
+- Granted to an app with a developer signature (most terminals), it should last across updates of that app. New Karya builds and upgrades don't matter, because Karya is not what macOS checks.
+- Granted to an ad-hoc signed program, it does not survive an update of that program: its identity is the hash of that exact build. `doctor` says when this is the case.
+- Granted to the `karya` binary itself, it has no effect when a terminal starts Karya. Where it does count (Karya started with no app behind it), it is lost on every `task install` and every release, because Karya is ad-hoc signed.
+
 ## Installing
 
 Prebuilt binaries for macOS (`arm64`, `amd64`), Linux (`amd64`, `arm64`), and Windows (`amd64`) are published on [GitHub Releases](https://github.com/muthuishere/karya/releases). macOS release binaries are ad-hoc codesigned (`io.github.muthuishere.karya`), not notarized.
@@ -263,7 +295,7 @@ Run every Go command with `GOWORK=off` (requires Go 1.26+):
 
 ```
 task check          # vet and tests
-task install        # builds bin/karya (signed on macOS) and symlinks ~/.local/bin/karya to it
+task install        # builds bin/karya (ad-hoc signed on macOS) and symlinks ~/.local/bin/karya to it
 ```
 
 Without `task`:

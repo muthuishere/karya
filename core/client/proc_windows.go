@@ -13,7 +13,8 @@ const (
 	createNewProcessGroup = 0x00000200
 )
 
-func detach(cmd *exec.Cmd) {
+// Detach makes cmd outlive this process and its terminal.
+func Detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
 }
 

@@ -6,6 +6,7 @@
 //	karya ctl <cmd>       drive a running terminal UI (scripts, other agents)
 //	karya acp             Agent Client Protocol on stdio, for editors (Zed, ...)
 //	karya code check|ops  check a Code Mode script, list its ops
+//	karya doctor          check the setup: disk access, server, keys, MCP
 //	karya serve           the per-folder server; clients start it, users never need to
 //
 // The server is always its own detached process, so a crashed or closed
@@ -19,6 +20,7 @@ import (
 	"github.com/muthuishere/karya/core/cli/acp"
 	"github.com/muthuishere/karya/core/cli/code"
 	"github.com/muthuishere/karya/core/cli/connect"
+	"github.com/muthuishere/karya/core/cli/doctor"
 	"github.com/muthuishere/karya/core/cli/mcp"
 	"github.com/muthuishere/karya/core/cli/memsettings"
 	"github.com/muthuishere/karya/core/cli/prompt"
@@ -26,6 +28,7 @@ import (
 	"github.com/muthuishere/karya/core/cli/serve"
 	"github.com/muthuishere/karya/core/cli/thread"
 	"github.com/muthuishere/karya/core/client"
+	"github.com/muthuishere/karya/core/server"
 	"github.com/muthuishere/karya/term/internal/ctl"
 	"github.com/muthuishere/karya/term/internal/tui"
 	"github.com/muthuishere/karya/term/internal/ui"
@@ -43,6 +46,7 @@ func run(args []string) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "serve":
+			server.Version = tui.BuildVersion()
 			return serve.Main(args[1:])
 		case "acp":
 			return acp.Main(args[1:])
@@ -56,6 +60,8 @@ func run(args []string) int {
 			return mcp.Main(args[1:])
 		case "ctl":
 			return ctl.Main(args[1:])
+		case "doctor":
+			return doctor.Main(args[1:], doctor.Host{Version: tui.BuildVersion(), Sockets: ctl.CheckDir})
 		case "providers":
 			return providers.Main(args[1:])
 		case "edit-memory-settings": // hidden: for IDE hosts, not in usage
@@ -111,6 +117,9 @@ karya export [path]   write the newest session (or --session ID) as Markdown;
 karya connect [id]    add or check a provider key
 karya providers test <id[/model]> [--json]
                       check a provider: list models, send one tiny request (exit 0 ok, 1 failed)
+karya doctor [--json] check the setup: macOS Full Disk Access (UI and server), server version, keys,
+                      MCP servers, bash, sockets; --open-settings opens the permission page
+                      (exit 0 ok, 1 a check failed)
 karya acp             Agent Client Protocol on stdio (point your editor at "karya acp")
 karya code check <file|->  check a Code Mode script without running it (exit 0/1/2)
 karya code ops [--json]    the ops a Code Mode script can call

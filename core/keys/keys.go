@@ -173,6 +173,34 @@ func hasVault(name string) bool {
 	return vt.Has(name)
 }
 
+// Present says whether ref would give a key, without reading a vault value or
+// running a command. known is false for a ${command}: only running it tells.
+func Present(ref string) (present, known bool) {
+	ref = strings.TrimSpace(ref)
+	if IsCommandRef(ref) {
+		return false, false
+	}
+	if inner, ok := commandOf(ref); ok {
+		return Present(inner)
+	}
+	if name, ok := strings.CutPrefix(ref, "sec:"); ok {
+		return hasVault(name), true
+	}
+	if rest, ok := strings.CutPrefix(ref, "dotenv:"); ok {
+		file, name := "", rest
+		if i := strings.LastIndex(rest, "#"); i >= 0 {
+			file, name = rest[:i], rest[i+1:]
+		}
+		v, ok := dotenvLookup(file, name)
+		return ok && v != "", true
+	}
+	name := strings.TrimPrefix(ref, "env:")
+	if t, ok := aliasOf(name); ok && IsCommandRef(t) {
+		return false, false
+	}
+	return name != "" && (os.Getenv(name) != "" || Has(name)), true
+}
+
 // Store saves a key in the sec vault under name (for /connect). The value
 // is never echoed.
 func Store(name, value string) error {

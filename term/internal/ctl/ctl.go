@@ -77,6 +77,41 @@ func Dir() string {
 	return filepath.Join(home, ".karya", "run")
 }
 
+// maxSocketPath is the longest unix socket path every supported system takes
+// (macOS: 104 bytes with the final zero).
+const maxSocketPath = 103
+
+// CheckDir says whether a UI started now could open its control socket. It
+// creates nothing in a folder that is not there yet.
+func CheckDir() (detail string, err error) {
+	if !Enabled() {
+		return "off (KARYA_CTL=off)", nil
+	}
+	dir := Dir()
+	if n := len(filepath.Join(dir, "ui-9999999.sock")); n > maxSocketPath {
+		return "", fmt.Errorf("%s is too long for a unix socket (%d bytes, limit %d): use a shorter home folder", dir, n, maxSocketPath)
+	}
+	st, err := os.Stat(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return dir + " (created when a UI starts)", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !st.IsDir() {
+		return "", fmt.Errorf("%s is not a folder", dir)
+	}
+	sock := filepath.Join(dir, "doctor-"+strconv.Itoa(os.Getpid())+".sock")
+	os.Remove(sock)
+	ln, err := listen(sock)
+	if err != nil {
+		return "", err
+	}
+	ln.Close()
+	os.Remove(sock)
+	return dir, nil
+}
+
 // Server is a listening control socket.
 type Server struct {
 	ln     net.Listener

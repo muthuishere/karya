@@ -126,7 +126,7 @@ func ExecSpawn(dir string) error {
 	_ = os.MkdirAll(filepath.Dir(logFile), 0o700)
 	cmd := exec.Command(bin, append(append([]string{}, argv[min(1, len(argv)):]...), "--dir", dir, "--log", logFile)...)
 	cmd.Dir = dir
-	detach(cmd)
+	Detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
