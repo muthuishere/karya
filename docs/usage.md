@@ -211,9 +211,37 @@ A sub-agent is not cut off from the conversation that started it. Every sub-agen
 | `query: "words"` | the messages that mention those words |
 | `from: 12, count: 5` | those messages in full |
 
-So the main agent writes a short brief, and the sub-agent pulls the decisions, file names or errors it needs instead of having them pasted in or guessing. The tool is read-only, and the main agent does not have it. The `advisor` type still gets the transcript in its prompt as before.
+So the main agent writes a short brief, and the sub-agent pulls the decisions, file names or errors it needs instead of having them pasted in or guessing. The tool is read-only, and the main agent does not have it. The `advisor` type still gets the transcript in its prompt as before. Threads (`thread_spawn`) have the tool too, except forks, which start with the conversation already.
 
 A sub-agent may work for 25 rounds (model calls), or for `KARYA_MAX_TURNS` when that is lower. Set `KARYA_SUBAGENT_MAX_TURNS` to give every type another limit, or `max_turns: 20` in an agent's file for that type. At its limit, or when its context is nearly full, a sub-agent gets no more tools and is asked for a final report of what it has. The main agent gets that report with a line saying the work was stopped, or, from a model that never writes one, what the sub-agent said along the way.
+
+## Messages to and from running agents
+
+A thread or a `task` sub-agent can be reached while it works, and can write back without ending. Every agent has a mailbox:
+
+- A message to a working agent is read before its next model call. Nothing is interrupted. If its turn ends first, a thread starts another turn with the message; a `task` sub-agent's report includes the message it did not read.
+- A message to an idle thread starts a turn, as before.
+- A message to an agent that waits on a question is the answer.
+
+The send says which one happened: `Queued`, `Delivered` or `Answered`.
+
+| From | How |
+|---|---|
+| the terminal | open the thread (`ctrl+a`) and type; or `/tell <agent> <message>` for any thread or running sub-agent; or `m` in a running sub-agent's view |
+| a script | `karya thread send <thread> "message"` (`--json` adds `delivery`) |
+| the main agent | the `thread_send` tool, with a thread's id or name, or a background task's id (`bg-1`) |
+| a thread or sub-agent, to the main agent | the `message_parent` tool: a note, or with `wait: true` a question. A forked thread uses `thread_send` with `thread: "main"` |
+
+**Questions.** A thread that asks shows as `input_needed` with its question in `thread_list` and the terminal. It waits 100 seconds by default (`timeout_s`, at most 600), then goes on without an answer; a later answer reaches it as a message. If the main agent was waiting for that thread, the question becomes the result of its call and the thread goes on in the background. A foreground `task` cannot ask the main agent, which is waiting for its report; the tool says so. You can still write to that sub-agent.
+
+**What a message is not.** Each one is labelled with its sender, which Karya sets: the text cannot change it. A message from an agent, the command line or a program never counts as your approval, and no message answers a permission prompt or changes a thread's permission mode.
+
+**Limits.** An agent's mailbox takes 8 unread messages from agents (32 in all), 32 KB each. Agents can send one agent 20 messages until you write again, so two agents cannot keep each other busy.
+
+**Interrupts and restarts.** After an interrupt, a failure or a server restart, unread messages wait and go with the thread's next turn; nothing starts by itself. They are kept beside the session's threads, and a message already in the thread's history is not read twice. A `task` sub-agent ends with the server, and its messages with it.
+
+**By harness and provider.** `freehand` threads read messages between bash commands and call `message_parent` through `tn-tool`; when asking, give the bash call a longer timeout than the question's. A `codemode` session can message its threads; threads themselves do not run in `codemode`. An ACP agent runs its own loop, so it reads messages when its current reply ends, and a command-line (exec) provider when its turn ends; neither can call `message_parent`.
+
 ## Extensions
 
 An extension is a folder: `~/.karya/extensions/<name>/` (yours) or `<folder>/.karya/extensions/<name>/` (the project's). There is nothing to install: copy or clone a folder there. It may hold any of:
