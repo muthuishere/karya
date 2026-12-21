@@ -23,7 +23,7 @@ tasks:
       - cd term && KARYA_E2E_KNOWN=1 go test ./e2e -count=1 -timeout 15m {{.CLI_ARGS}}
 
   install:
-    desc: "Build karya into bin/ (signed for macOS, preserving Full Disk Access) and link ~/.local/bin/karya to it"
+    desc: "Build karya into bin/ (ad-hoc signed on macOS: Full Disk Access given to karya itself is lost on every build; see karya doctor) and link ~/.local/bin/karya to it"
     cmds:
       - |
         if VER=$(git describe --tags --exact-match 2>/dev/null); then
