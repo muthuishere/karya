@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"github.com/muthuishere/karya/core/proctree"
 	"github.com/muthuishere/karya/core/worktree"
 	"log"
 	"os"
@@ -20,6 +19,7 @@ import (
 	"github.com/muthuishere/karya/core/keys"
 	"github.com/muthuishere/karya/core/loader"
 	"github.com/muthuishere/karya/core/lsp"
+	"github.com/muthuishere/karya/core/proctree"
 	"github.com/muthuishere/karya/core/providers"
 	"github.com/muthuishere/karya/core/sysprompt"
 )
