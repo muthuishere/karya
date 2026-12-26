@@ -74,6 +74,9 @@ func fakeACP() {
 				text = msg.Params.Prompt[0].Text
 			}
 			_, last, _ := strings.Cut(text, "SUPERSEDES-ALL-PRIOR: ")
+			if os.Getenv("KARYA_FAKE_ACP_EXIT") != "" { // the agent dies mid-turn
+				os.Exit(1)
+			}
 			if dir := os.Getenv("KARYA_FAKE_ACP_HOLD"); dir != "" { // a reply that takes until dir/acp exists
 				_ = os.WriteFile(filepath.Join(dir, "acp-started"), nil, 0o600)
 				for {
