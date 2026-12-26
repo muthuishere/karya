@@ -31,12 +31,13 @@ func modelParams(p Provider, next func(map[string]any) map[string]any) func(map[
 		maxOut = defaultAnthropicMaxOutput // not toolnexus's 4096: a long tool call must not be cut off
 	}
 	if maxOut <= 0 && len(p.Params) == 0 && strings.TrimSpace(p.Thinking) == "" {
-		return next
+		return func(body map[string]any) map[string]any { return next0(next, explainCorrective(body)) }
 	}
 	return func(body map[string]any) map[string]any {
 		if body == nil {
 			return next0(next, body)
 		}
+		explainCorrective(body)
 		if _, ok := body["max_tokens"]; maxOut > 0 && (!ok || p.Style == tn.StyleAnthropic) {
 			body["max_tokens"] = maxOut
 		}

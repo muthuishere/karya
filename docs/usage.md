@@ -284,6 +284,10 @@ Either one starts the held-back servers in the folder's server, which keeps them
 
 Before every send, Karya leaves out tool results with no tool call, tool calls with no result, and (Anthropic) messages before the first user message. The saved history is not edited; the repair is redone on each send and logged once per session. If the provider still answers a 400 that names `messages.N`, the error says which message and tells you to `/rewind`.
 
+## Wrapped tool arguments
+
+A call whose arguments a model wrapped in an `arguments` field (`{"arguments": {"command": "ls"}}`) is unwrapped when what it holds fits the tool, before you are asked and before hooks see it. Anything else wrapped that way is refused and nothing runs.
+
 ## Permission modes
 
 There are three: **default** (asks), **plan** (read-only: reads, plus writes to `.karya/plans/<session>.md` and `docs/specs/*.md`) and **bypass** (never asks). Shift+Tab cycles default, plan, bypass; headless, use `karya -p --mode plan|bypass` or `--bypass`. Plan Mode wins: `karya -p --mode plan --bypass` stays read-only, and `--bypass` only skips the prompts for what Plan Mode allows. An unknown `--mode` or `--harness` is a usage error (exit 2).
