@@ -102,6 +102,12 @@ Cancels, run timeouts and context overflow never switch (overflow is compaction'
 
 The session stays on the fallback model; the status line shows `↪ <model>` and `karya ctl status --json` has `fell_back_from`. A new session uses your own pick again. With `resume_after_rate_limit` and no fallback model left, a rate limit waits for `Retry-After` (default 60 s, at most 15 min) and runs once more; `/retry` ends the wait now, Esc cancels. `KARYA_FALLBACK_MODELS` (same-provider models on overload) still works beside this.
 
+## ACP agents: failed, cancelled and silent turns
+
+- A turn an ACP agent does not finish (an error, or Esc) is saved anyway: your prompt, then one message with the text so far, the tool calls with shortened results, and why it stopped. The next prompt, to any model, sees it.
+- After an error, the agent's process is replaced and gets that history with your next prompt. After Esc it is kept if it ends its prompt within 5 seconds, and replaced otherwise.
+- A silent agent is not stopped, as a long tool call can be quiet. After 2 minutes (then 4, 8, …) a line says how long it has sent nothing; Esc stops the turn. A permission question that is not answered for 30 minutes is refused.
+
 ## Export: save a session as Markdown
 
 - In the terminal: `/export` writes the session to `karya-session-<short id>.md` in the folder; `/export notes/today.md` writes there instead (relative to the folder, or an absolute path). An existing file is overwritten.

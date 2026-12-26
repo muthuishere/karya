@@ -255,6 +255,7 @@ type sessClient struct {
 	code        bool             // Code Mode: built without tool tiers, given the REPL/Poll toolkit
 	harnessName string           // active ToolNexus harness ("standard", "freehand", "codemode")
 	fh          *freehandHarness // the freehand harness, for what /context reports as sent
+	turn        *acpTurn         // the running turn of an ACP agent (acpturn.go)
 }
 
 // switchMode moves a live ACP session to mode with session/set_mode, when
@@ -588,7 +589,7 @@ func (e *Toolnexus) Stream(ctx context.Context, session, prompt string, h TurnHo
 	sc.stuck.reset()
 	sc.mu.Unlock()
 	if sc.acp != nil { // an ACP agent keeps its own history
-		ch, err := sc.c.StreamWithID(ctx, prompt, tk, session)
+		ch, err := e.acpStream(ctx, session, prompt, h, sc, tk)
 		if err != nil {
 			return nil, err
 		}
@@ -657,7 +658,7 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 		args := append(append([]string{}, modeArgs...), p.ACP[1:]...)
 		acp, err := tn.LoadACP(ctx, tn.ACPOptions{Command: p.ACP[0], Args: args, Env: p.ACPEnv, Cwd: e.root, Mode: agentMode,
 			Model: acpModel(p.Model), Stderr: logWriter{prefix: "karyad: acp " + p.label() + ": "},
-			OnPermission: e.acpPermission(sc, session), PermissionTimeout: acpPermissionTimeout})
+			OnPermission: e.acpPermission(sc, session), PermissionTimeout: acpTurnLimit, OnUpdate: sc.acpHeard})
 		if err != nil {
 			return nil, fmt.Errorf("%s: start ACP agent: %w", p.label(), err)
 		}
@@ -666,7 +667,7 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 		sc.c = tn.CreateInProcessClient(tn.InProcessOptions{
 			Model:          p.Model,
 			Generate:       acp.Generate,
-			GenerateStream: acp.GenerateStream, // text, thoughts and the agent's own tool calls as they happen
+			GenerateStream: sc.acpGenerate, // text, thoughts and the agent's own tool calls as they happen
 			Store:          e.store,
 			SystemPrompt:   e.systemForProvider(p),
 			MaxTurns:       e.maxTurnsFor(session),

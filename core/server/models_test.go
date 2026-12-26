@@ -50,6 +50,7 @@ func fakeACP() {
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 1<<20), 8<<20)
 	out := json.NewEncoder(os.Stdout)
+	var st fakeACPState
 	for in.Scan() {
 		var msg struct {
 			ID     json.RawMessage `json:"id"`
@@ -58,7 +59,13 @@ func fakeACP() {
 				Prompt []struct{ Text string } `json:"prompt"`
 			} `json:"params"`
 		}
-		if json.Unmarshal(in.Bytes(), &msg) != nil || msg.ID == nil {
+		if json.Unmarshal(in.Bytes(), &msg) != nil {
+			continue
+		}
+		if msg.ID == nil {
+			if msg.Method == "session/cancel" {
+				st.cancel(out)
+			}
 			continue
 		}
 		var result any = map[string]any{}
@@ -74,6 +81,9 @@ func fakeACP() {
 				text = msg.Params.Prompt[0].Text
 			}
 			_, last, _ := strings.Cut(text, "SUPERSEDES-ALL-PRIOR: ")
+			if st.prompt(out, msg.ID, text, last) {
+				continue
+			}
 			if dir := os.Getenv("KARYA_FAKE_ACP_HOLD"); dir != "" { // a reply that takes until dir/acp exists
 				_ = os.WriteFile(filepath.Join(dir, "acp-started"), nil, 0o600)
 				for {
