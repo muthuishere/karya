@@ -111,6 +111,8 @@ type usageReport struct {
 	CacheRead     int                `json:"cache_read"`
 	CacheWrite    int                `json:"cache_write"`
 	Calls         int                `json:"calls"`
+	Failed        int                `json:"failed"`
+	Unknown       int                `json:"unknown"`
 	CostUSD       float64            `json:"cost_usd"`
 	CostStatus    string             `json:"cost_status"`
 	ByModel       usageBreakdownList `json:"by_model"`
@@ -126,6 +128,8 @@ type usageBreakdown struct {
 	CacheRead  int     `json:"cache_read"`
 	CacheWrite int     `json:"cache_write"`
 	Calls      int     `json:"calls"`
+	Failed     int     `json:"failed"`
+	Unknown    int     `json:"unknown"`
 	CostUSD    float64 `json:"cost_usd"`
 	CostStatus string  `json:"cost_status"`
 }
@@ -208,7 +212,7 @@ func (m *Model) localUsagePicker() *picker {
 		bold := lipgloss.NewStyle().Bold(true)
 		return []string{
 			bold.Render("Session ") + dim.Render(fmtDur(time.Since(m.since))) + dim.Render(fmt.Sprintf("  ·  %d turns · avg %s · working %s", len(s.turns), fmtDur(avg), fmtDur(total))),
-			bold.Render("Tokens  ") + fmt.Sprintf("%s in · %s out", short(s.in), short(s.out)) + dim.Render(fmt.Sprintf("  ·  %d model calls", s.calls)),
+			bold.Render("Tokens  ") + inOut(s.in, s.out, s.calls > 0) + dim.Render(fmt.Sprintf("  ·  %d model calls", s.calls)),
 			bold.Render("Cache   ") + cacheLine(s.in, s.cacheRead, s.cacheWrite),
 			bold.Render("Tools   ") + fmt.Sprintf("%d runs", m.toolRuns) + dim.Render(fmt.Sprintf("  ·  %d kinds · %d failed", len(s.tools), s.fails())),
 		}
@@ -226,7 +230,7 @@ func (m *Model) localUsagePicker() *picker {
 		if label == "" {
 			label = "(model not reported)"
 		}
-		d := fmt.Sprintf("%d calls · %s in · %s out", v.calls, short(v.in), short(v.out))
+		d := fmt.Sprintf("%d calls · %s", v.calls, inOut(v.in, v.out, v.calls > 0))
 		if v.cacheRead > 0 || v.cacheWrite > 0 {
 			d += fmt.Sprintf(" · %s cache read · %s cache write", short(v.cacheRead), short(v.cacheWrite))
 		}
@@ -270,7 +274,7 @@ func (m *Model) sessionToolsAndTurns() (tools, turns []pickItem) {
 			state += " · stopped"
 		}
 		p, _, _ := strings.Cut(t.prompt, "\n")
-		turns = append(turns, pickItem{label: fmt.Sprintf("#%d  %s", i+1, p), detail: fmt.Sprintf("%s · %d tools · %s in · %s out", state, t.tools, short(t.in), short(t.out))})
+		turns = append(turns, pickItem{label: fmt.Sprintf("#%d  %s", i+1, p), detail: fmt.Sprintf("%s · %d tools · %s", state, t.tools, inOut(t.in, t.out, t.dur != 0))})
 	}
 	return tools, turns
 }
@@ -299,6 +303,7 @@ func (p *picker) fillUsage(m *Model, out string) error {
 	}
 
 	p.title = fmt.Sprintf("Usage · %s · %s", period, scope)
+	tokens := inOut(r.Input, r.Output, r.Unknown > 0 && r.CacheRead+r.CacheWrite == 0)
 	p.header = func(w int) []string {
 		bold := lipgloss.NewStyle().Bold(true)
 		periodLine := bold.Render("Period  ") + period + " · " + scope
@@ -307,7 +312,7 @@ func (p *picker) fillUsage(m *Model, out string) error {
 		}
 		return []string{
 			periodLine,
-			bold.Render("Tokens  ") + fmt.Sprintf("%s in · %s out", short(r.Input), short(r.Output)) + dim.Render(fmt.Sprintf("  ·  %d calls", r.Calls)),
+			bold.Render("Tokens  ") + tokens + dim.Render("  ·  "+callsText(r.Calls, r.Failed, r.Unknown)),
 			bold.Render("Cache   ") + cacheLine(r.Input, r.CacheRead, r.CacheWrite),
 			bold.Render("Cost    ") + formatUsageCost(r.CostUSD, r.CostStatus) + dim.Render("  ·  "+pricesNote),
 		}
@@ -315,7 +320,8 @@ func (p *picker) fillUsage(m *Model, out string) error {
 
 	over := []pickItem{
 		{label: "period / scope", detail: period + " · " + scope, group: "Summary"},
-		{label: "tokens", detail: fmt.Sprintf("%s in · %s out · %s cache read · %s cache write", short(r.Input), short(r.Output), short(r.CacheRead), short(r.CacheWrite)), group: "Summary"},
+		{label: "tokens", detail: fmt.Sprintf("%s · %s cache read · %s cache write", tokens, short(r.CacheRead), short(r.CacheWrite)), group: "Summary"},
+		{label: "calls", detail: callsText(r.Calls, r.Failed, r.Unknown), group: "Summary"},
 		{label: "estimated cost", detail: formatUsageCost(r.CostUSD, r.CostStatus), group: "Summary"},
 		{label: "prices", detail: pricesNote, group: "Summary"},
 		{label: "context now", detail: ctxText(m.usage), group: "Now"},
@@ -340,7 +346,7 @@ func (p *picker) fillUsage(m *Model, out string) error {
 }
 
 func formatBreakdownDetail(b usageBreakdown) string {
-	d := fmt.Sprintf("%d calls · %s in · %s out", b.Calls, short(b.Input), short(b.Output))
+	d := callsText(b.Calls, b.Failed, b.Unknown) + " · " + inOut(b.Input, b.Output, b.Unknown > 0 && b.CacheRead+b.CacheWrite == 0)
 	if b.CacheRead > 0 || b.CacheWrite > 0 {
 		d += fmt.Sprintf(" · %s read · %s write", short(b.CacheRead), short(b.CacheWrite))
 	}
@@ -348,6 +354,26 @@ func formatBreakdownDetail(b usageBreakdown) string {
 		d += " · " + formatUsageCost(b.CostUSD, b.CostStatus)
 	}
 	return d
+}
+
+// inOut is a token count. unreported says that two zeros mean nothing was
+// reported (an ACP agent, a failed call), not that nothing was used.
+func inOut(in, out int, unreported bool) string {
+	if unreported && in == 0 && out == 0 {
+		return "tokens unknown"
+	}
+	return fmt.Sprintf("%s in · %s out", short(in), short(out))
+}
+
+func callsText(calls, failed, unknown int) string {
+	s := fmt.Sprintf("%d calls", calls)
+	if failed > 0 {
+		s += fmt.Sprintf(" · %d failed", failed)
+	}
+	if unknown > 0 {
+		s += fmt.Sprintf(" · %d with unknown tokens (not counted)", unknown)
+	}
+	return s
 }
 
 func formatUsageCost(costUSD float64, status string) string {
