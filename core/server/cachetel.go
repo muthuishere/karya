@@ -393,9 +393,10 @@ type cacheRT struct {
 	mark    func(map[string]any) // nil = body untouched
 	headers map[string]string
 	// book writes one call to the usage ledger; wire is the model its request
-	// named. It is the client's, not the stream's: a command that names a model
-	// has its own client on the session's stream.
-	book func(wire string, u map[string]any)
+	// named, u the usage the provider reported (nil = none) and ok whether the
+	// call completed. It is the client's, not the stream's: a command that names
+	// a model has its own client on the session's stream.
+	book func(wire string, u map[string]any, ok bool)
 	// refused is told of a request the provider refused for its content; nil = nobody.
 	refused func(wire string, r *http.Request)
 }
@@ -427,13 +428,18 @@ func (t *cacheRT) RoundTrip(r *http.Request) (*http.Response, error) {
 	if err == nil && resp != nil && t.refused != nil && contentRefused(resp.StatusCode) {
 		t.refused(wire, r)
 	}
+	// A call with no response or a refusal is a failed one. Each retry and
+	// fallback attempt is a request of its own, so each is booked once.
+	if t.book != nil && r.Method == http.MethodPost && (err != nil || resp.StatusCode < 200 || resp.StatusCode > 299) {
+		t.book(wire, nil, false)
+	}
 	if err != nil || resp == nil || resp.StatusCode != http.StatusOK || resp.Body == nil || t.stream == nil {
 		return resp, err
 	}
-	resp.Body = &usageReader{rc: resp.Body, sse: strings.Contains(resp.Header.Get("Content-Type"), "event-stream"), done: func(u map[string]any) {
+	resp.Body = &usageReader{rc: resp.Body, ctx: r.Context(), sse: strings.Contains(resp.Header.Get("Content-Type"), "event-stream"), done: func(u map[string]any, ok bool) {
 		t.stream.record(u)
 		if t.book != nil {
-			t.book(wire, u)
+			t.book(wire, u, ok)
 		}
 	}}
 	return resp, nil
@@ -505,15 +511,23 @@ func (t *cacheRT) rewrite(r *http.Request) (*http.Request, error) {
 // usageReader passes a response through untouched while it collects the
 // usage object: from every SSE event that carries one (later values win,
 // so cumulative counts are never added twice), or from a JSON body. It
-// reports once, at EOF or Close.
+// reports once, at EOF, a read error or Close.
+//
+// The call failed when the response carried an error, or broke (a read error,
+// or the request cancelled) before its end marker. Closing early is not a
+// failure: ToolNexus stops reading at [DONE].
 type usageReader struct {
 	rc     io.ReadCloser
+	ctx    context.Context // the request's; nil = never cancelled
 	sse    bool
+	broken bool // a read failed
+	ended  bool // the answer's end marker was seen
+	failed bool // the provider sent an error
 	carry  []byte
 	buf    []byte
 	usage  map[string]any
 	once   sync.Once
-	done   func(map[string]any)
+	done   func(u map[string]any, ok bool)
 	tooBig bool
 }
 
@@ -522,7 +536,8 @@ func (u *usageReader) Read(p []byte) (int, error) {
 	if n > 0 {
 		u.feed(p[:n])
 	}
-	if err == io.EOF {
+	if err != nil {
+		u.broken = u.broken || err != io.EOF
 		u.finish()
 	}
 	return n, err
@@ -559,14 +574,47 @@ func (u *usageReader) feed(b []byte) {
 
 func (u *usageReader) line(l []byte) {
 	l = bytes.TrimSpace(l)
-	if !bytes.HasPrefix(l, []byte("data:")) || !bytes.Contains(l, []byte(`"usage"`)) {
+	if !bytes.HasPrefix(l, []byte("data:")) {
+		return
+	}
+	data := bytes.TrimSpace(l[5:])
+	if string(data) == "[DONE]" {
+		u.ended = true
+		return
+	}
+	// Parse only the events that can matter; most are text deltas.
+	if !bytes.Contains(data, []byte(`"usage"`)) && !bytes.Contains(data, []byte(`"error"`)) &&
+		!bytes.Contains(data, []byte(`_reason"`)) && !bytes.Contains(data, []byte(`"message_stop"`)) {
 		return
 	}
 	var j map[string]any
-	if json.Unmarshal(bytes.TrimSpace(l[5:]), &j) != nil {
+	if json.Unmarshal(data, &j) != nil {
 		return
 	}
+	u.note(j)
 	u.merge(j)
+}
+
+// note reads how the answer ended from one event or body.
+func (u *usageReader) note(j map[string]any) {
+	switch {
+	case j["error"] != nil || j["type"] == "error":
+		u.failed = true
+	case j["type"] == "message_stop":
+		u.ended = true
+	}
+	if d, ok := j["delta"].(map[string]any); ok { // Anthropic message_delta
+		if r, _ := d["stop_reason"].(string); r != "" {
+			u.ended = true
+		}
+	}
+	if c, _ := j["choices"].([]any); len(c) > 0 {
+		m, _ := c[0].(map[string]any)
+		if r, _ := m["finish_reason"].(string); r != "" {
+			u.ended = true
+			u.failed = u.failed || r == "error"
+		}
+	}
 }
 
 func (u *usageReader) merge(j map[string]any) {
@@ -597,6 +645,8 @@ func (u *usageReader) finish() {
 		if !u.sse && !u.tooBig && len(u.buf) > 0 {
 			var j map[string]any
 			if json.Unmarshal(u.buf, &j) == nil {
+				u.ended = true
+				u.note(j)
 				u.merge(j)
 			} else { // an event stream without its Content-Type: read it as one
 				for _, l := range bytes.Split(u.buf, []byte("\n")) {
@@ -605,8 +655,9 @@ func (u *usageReader) finish() {
 			}
 			u.buf = nil
 		}
-		if u.usage != nil && u.done != nil {
-			u.done(u.usage)
+		ok := !u.failed && (u.ended || !u.broken && (u.ctx == nil || u.ctx.Err() == nil))
+		if (u.usage != nil || !ok) && u.done != nil {
+			u.done(u.usage, ok)
 		}
 	})
 }
@@ -653,10 +704,14 @@ func (e *Toolnexus) oneShot(session, role string, p Provider) *http.Client {
 
 // booker writes the calls of a client on p to the usage ledger. A thread's
 // calls are also summed for the turn, for its budget and its report.
-func (e *Toolnexus) booker(session, role string, p Provider) func(string, map[string]any) {
-	return func(wire string, u map[string]any) {
-		if r := usageRecord(u); r != nil {
-			e.recordCallUsage(session, role, p, wire, r)
+func (e *Toolnexus) booker(session, role string, p Provider) func(string, map[string]any, bool) {
+	return func(wire string, u map[string]any, ok bool) {
+		r := usageRecord(u)
+		if r == nil && !ok {
+			r = &CacheRecord{} // a failed call with nothing reported still leaves a row
+		}
+		if r != nil {
+			e.recordCallUsage(session, role, p, wire, r, ok)
 		}
 		if role == roleThread {
 			e.addTurnUsage(session, u)
