@@ -245,6 +245,9 @@ func failOnExit(t tn.Tool) tn.Tool {
 		if err == nil && !res.IsError && isFreehandBashError(res.Output) {
 			res.IsError = true
 		}
+		if err == nil && freehandKilled.MatchString(res.Output) {
+			res.Output += "\nThe command and its process group were stopped. To rerun it, pass a longer timeout_s (seconds), or start it detached: nohup CMD > LOG 2>&1 & and read LOG later."
+		}
 		return res, err
 	}
 	return t

@@ -126,7 +126,7 @@ What a program can call:
 - skills.search(args), skills.load(args): find and load skills.
 - agent.run(args): start a sub-agent.
 - web.fetch(args), web.search(args).
-- $` + "`cmd ${value}`" + `: run a shell command and resolve to its output; each ${value} becomes one quoted argument (an array: one per item; {raw: "..."} goes in unquoted).
+- $` + "`cmd ${value}`" + `: run a shell command and resolve to its output; each ${value} becomes one quoted argument (an array: one per item; {raw: "..."} goes in unquoted). It runs until the program's own limit (timeout_ms), so raise that for longer work; tools.bash takes its own timeout and run_in_background.
 - describe(name): with no name the namespaces; with "tools" or "mcp.<server>" the ops in it; with an op name its argument schema.
 - sleep(ms), console.log(...).
 There are no imports, timers, files or network except through these functions.
@@ -240,7 +240,8 @@ func (e *Toolnexus) cmRegisterAll(cs *cmSession) {
 		e.cmRegisterMCP(cs, name, tools)
 	}
 	cmRegisterHelpers(cs.reg, func(ctx context.Context, cmd string) (any, error) {
-		return e.cmInvoke(ctx, cs, codemode.OpShell, "bash", map[string]any{"command": cmd})
+		// $ takes no options: the script's own limit (timeout_ms) stops the command.
+		return e.cmInvoke(ctx, cs, codemode.OpShell, "bash", map[string]any{"command": cmd, "timeout": float64(cmMaxTimeout.Milliseconds())})
 	})
 }
 

@@ -284,7 +284,9 @@ Either one starts the held-back servers in the folder's server, which keeps them
 
 Before every send, Karya leaves out tool results with no tool call, tool calls with no result, and (Anthropic) messages before the first user message. The saved history is not edited; the repair is redone on each send and logged once per session. If the provider still answers a 400 that names `messages.N`, the error says which message and tells you to `/rewind`.
 
-## Wrapped tool arguments
+## Shell commands: time limits
+
+A `bash` command is stopped, with its process group, after **120 seconds** unless the call says otherwise: `timeout` in milliseconds (`timeout_s` in seconds on `freehand`). For long work the model can raise it, or use `run_in_background: true` (on `freehand`, `nohup CMD > LOG 2>&1 &`); the timeout error says so. In a `codemode` script, `$\`cmd\`` runs until the script's own limit (`timeout_ms`, 10 minutes by default); `tools.bash` takes the same arguments as `bash`.
 
 A call whose arguments a model wrapped in an `arguments` field (`{"arguments": {"command": "ls"}}`) is unwrapped when what it holds fits the tool, before you are asked and before hooks see it. Anything else wrapped that way is refused and nothing runs.
 
