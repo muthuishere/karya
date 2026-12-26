@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/muthuishere/karya/core/proctree"
 	"io"
 	"net/http"
 	"os"
@@ -242,21 +243,21 @@ func (r *Registry) acpLive(ctx context.Context, p *Provider, cacheDir string, re
 	}
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
+	argv = proctree.Guard(argv)
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Env = append(os.Environ(), p.Env...)
 	dir, _ := os.MkdirTemp("", "karya-models")
 	defer os.RemoveAll(dir)
 	cmd.Dir = dir
-	// Agents are often launchers (copilot starts its real binary): kill the
-	// whole process group, or the child lives on and writes into HOME.
-	setProcGroup(cmd)
-	cmd.Cancel = func() error { killProcGroup(cmd); return nil }
 	stdin, _ := cmd.StdinPipe()
 	stdout, _ := cmd.StdoutPipe()
-	if err := cmd.Start(); err != nil {
+	// Agents are often launchers (npx, copilot): their whole tree goes, when
+	// the listing ends or Karya does.
+	kill, err := proctree.Start(cmd)
+	if err != nil {
 		return nil, fmt.Errorf("%s: %w", p.ID, err)
 	}
-	defer func() { stdin.Close(); killProcGroup(cmd); cmd.Wait() }()
+	defer func() { stdin.Close(); kill(); cmd.Wait() }()
 	dec := json.NewDecoder(stdout)
 	call := func(id int, method string, params any) (json.RawMessage, error) {
 		b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})

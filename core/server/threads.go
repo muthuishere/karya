@@ -22,6 +22,7 @@ import (
 	tn "github.com/muthuishere/toolnexus/golang"
 
 	"github.com/muthuishere/karya/core/osfile"
+	"github.com/muthuishere/karya/core/proctree"
 	"github.com/muthuishere/karya/core/shell"
 	"github.com/muthuishere/karya/core/sysprompt"
 	"github.com/muthuishere/karya/core/wire"
@@ -683,10 +684,10 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 		if mode == ModeBypass {
 			agentMode, modeArgs = p.ACPModes[1], p.ACPModeArgs[1]
 		}
-		args := append(append([]string{}, modeArgs...), p.ACP[1:]...)
+		argv := proctree.Guard(append(append([]string{p.ACP[0]}, modeArgs...), p.ACP[1:]...))
 		acp, err := tn.LoadACP(ctx, tn.ACPOptions{
-			Command: p.ACP[0],
-			Args:    args,
+			Command: argv[0],
+			Args:    argv[1:],
 			Env:     p.ACPEnv,
 			Cwd:     workDir,
 			Mode:    agentMode,
