@@ -17,6 +17,27 @@ import (
 	"github.com/muthuishere/karya/core/transcript"
 )
 
+// The fake agent leaves a child behind that has left its process group and
+// still holds its stderr.
+func init() {
+	if os.Getenv("KARYA_FAKE_ACP_ESCAPE") != "" {
+		c := exec.Command("sleep", "12")
+		c.Stderr = os.Stderr
+		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		c.Start()
+	}
+}
+
+// Such a child must not hold up the end of a failed turn.
+func TestACPFailedTurnEndsDespiteAnEscapedChild(t *testing.T) {
+	r := newACPRig(t, "KARYA_FAKE_ACP_ESCAPE=1")
+	start := time.Now()
+	r.turn("WORKFAIL please")
+	if d := time.Since(start); d > 9*time.Second {
+		t.Fatalf("the failed turn ended after %s, with the child", d)
+	}
+}
+
 // Ending a session's agent ends what its launcher started.
 func TestClosingAgentEndsItsTree(t *testing.T) {
 	t.Setenv("KARYA_WEB", "off")

@@ -153,3 +153,13 @@ func TestCorrectiveMessageNamesTheOutputLimit(t *testing.T) {
 		t.Errorf("corrective message = %s", last)
 	}
 }
+
+// A tool that takes a "name" itself, called with a stray "arguments" (as the
+// skill tool often is), is not a wrapped call.
+func TestToolWithItsOwnNameIsNotAWrappedCall(t *testing.T) {
+	skill := tn.Tool{Name: "skill", InputSchema: tn.JSONSchema{"type": "object", "required": []string{"name"},
+		"properties": map[string]any{"name": map[string]any{"type": "string"}}}}
+	if inner, refuse := unwrapArguments(skill, map[string]any{"name": "commit", "arguments": "fix the typo"}); inner != nil || refuse != nil {
+		t.Fatalf("inner=%v refuse=%+v", inner, refuse)
+	}
+}

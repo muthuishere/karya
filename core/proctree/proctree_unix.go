@@ -13,15 +13,16 @@ import (
 // guard leaves a watcher in the agent's process group, then becomes the agent.
 // The watcher kills the group when Karya ($PPID) ends, however it ends (a
 // zombie has ended: a released server is not always reaped), or when the agent
-// itself is gone. It does nothing unless the agent leads its group.
+// itself has ended while something it started lives on. It does nothing unless the agent leads its group.
 const guard = `k=$PPID
+alive() {
+	kill -0 $1 || return 1
+	s=
+	if [ -r /proc/$1/stat ]; then read -r _ _ s _ </proc/$1/stat; else s=$(ps -o state= -p $1); fi
+	case $s in Z*) return 1 ;; esac
+}
 (
-	while kill -0 $k && kill -0 $$; do
-		s=
-		if [ -r /proc/$k/stat ]; then read -r _ _ s _ </proc/$k/stat; else s=$(ps -o state= -p $k); fi
-		case $s in Z*) break ;; esac
-		sleep 1
-	done
+	while alive $k && alive $$; do sleep 1; done
 	kill -9 -$$
 ) </dev/null >/dev/null 2>&1 &
 exec "$@"`

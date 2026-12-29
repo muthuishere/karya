@@ -693,13 +693,15 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 			Mode:    agentMode,
 			Model:   acpModel(p.Model),
 			Stderr:  logWriter{prefix: "karyad: thread " + te.meta.ID + " acp: "},
+
+			OnPermission: e.acpThreadPermission(te, p, storeKey), PermissionTimeout: acpTurnLimit,
 		})
 		if err != nil {
 			return fmt.Errorf("%s: start ACP agent: %w", p.label(), err)
 		}
 		te.acp = acp
 		e.learnACPImages(p, acp)
-		generate, stream := e.meterACP(storeKey, roleThread, p, acp.GenerateStream) // usage ledger (usage_acp.go)
+		generate, stream := e.meterACP(storeKey, roleThread, p, te.acpThreadGenerate(p, storeKey, acp)) // usage ledger (usage_acp.go)
 		te.client = tn.CreateInProcessClient(tn.InProcessOptions{
 			Model:          p.Model,
 			Generate:       generate,

@@ -84,6 +84,21 @@ func fakeACP() {
 			if os.Getenv("KARYA_FAKE_ACP_EXIT") != "" { // the agent dies mid-turn
 				os.Exit(1)
 			}
+			if os.Getenv("KARYA_FAKE_ACP_PERM") != "" { // ask to run a command, and say what was chosen
+				out.Encode(map[string]any{"jsonrpc": "2.0", "id": 900, "method": "session/request_permission", "params": map[string]any{
+					"sessionId": "acp-1", "toolCall": map[string]any{"title": "Run", "kind": "execute", "rawInput": map[string]any{"command": "ls"}},
+					"options": []map[string]any{{"optionId": "yes-once", "kind": "allow_once"}, {"optionId": "no-once", "kind": "reject_once"}}}})
+				in.Scan()
+				var a struct {
+					Result struct {
+						Outcome struct {
+							OptionID string `json:"optionId"`
+						} `json:"outcome"`
+					} `json:"result"`
+				}
+				json.Unmarshal(in.Bytes(), &a)
+				last = "chose=" + a.Result.Outcome.OptionID
+			}
 			if st.prompt(out, msg.ID, text, last) {
 				continue
 			}

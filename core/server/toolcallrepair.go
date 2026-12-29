@@ -27,6 +27,9 @@ func unwrapArguments(t tn.Tool, args map[string]any) (map[string]any, *tn.ToolOv
 	if _, own := props["arguments"]; own || props == nil {
 		return nil, nil
 	}
+	if _, own := props["name"]; own && named { // its own argument, with a stray "arguments" beside it
+		return nil, nil
+	}
 	inner, _ := wrapped.(map[string]any)
 	if s, ok := wrapped.(string); ok {
 		_ = json.Unmarshal([]byte(s), &inner) // not an object: inner stays nil

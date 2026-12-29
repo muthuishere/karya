@@ -108,6 +108,7 @@ The session stays on the fallback model; the status line shows `↪ <model>` and
 - After an error, the agent's process is replaced and gets that history with your next prompt. After Esc it is kept if it ends its prompt within 5 seconds, and replaced otherwise.
 - An agent ends with its whole process tree (`npx` and what it started) when its session or the server ends, even a killed server.
 - A silent agent is not stopped, as a long tool call can be quiet. After 2 minutes (then 4, 8, …) a line says how long it has sent nothing; Esc stops the turn. A permission question that is not answered for 30 minutes is refused.
+- An ACP agent running a thread follows the thread's permissions: a foreground thread asks you, a background one is refused what needs asking (use bypass mode to allow it).
 
 ## Export: save a session as Markdown
 

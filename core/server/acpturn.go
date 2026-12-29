@@ -220,7 +220,7 @@ func (sc *sessClient) acpGenerate(ctx context.Context, req tn.InProcessRequest, 
 			t.mu.Lock()
 			t.stopped = true
 			t.mu.Unlock()
-			acp.Close()
+			go acp.Close() // it waits for whoever still holds the agent's output
 			r.err = ctx.Err()
 		}
 	}
@@ -230,6 +230,37 @@ func (sc *sessClient) acpGenerate(ctx context.Context, req tn.InProcessRequest, 
 	t.textOK = r.err == nil
 	t.mu.Unlock()
 	return r.res, r.err
+}
+
+// acpThreadGenerate is GenerateStream for a thread's agent. An agent whose
+// prompt failed or was cancelled may still hold it, so the thread's next turn
+// starts a new one, with the saved history.
+func (te *threadEntry) acpThreadGenerate(p Provider, storeKey string, acp *tn.ACPClient) generateStream {
+	return func(ctx context.Context, req tn.InProcessRequest, emit func(tn.StreamEvent)) (tn.InProcessResponse, error) {
+		sc := &sessClient{p: p, session: storeKey, acp: acp, turn: &acpTurn{byID: map[string]*acpCall{}}}
+		res, err := sc.acpGenerate(ctx, req, emit)
+		if err != nil {
+			te.mu.Lock()
+			if te.acp == acp {
+				te.acp, te.client = nil, nil
+			}
+			te.mu.Unlock()
+			go acp.Close()
+		}
+		return res, err
+	}
+}
+
+// acpThreadPermission answers a thread's agent by the rules of the thread's
+// running turn: bypass allows, a foreground turn asks the user, a background
+// one has nobody to ask and refuses. Grants are the thread's own.
+func (e *Toolnexus) acpThreadPermission(te *threadEntry, p Provider, storeKey string) func(context.Context, json.RawMessage) (string, error) {
+	return func(ctx context.Context, raw json.RawMessage) (string, error) {
+		te.mu.Lock()
+		sc := &sessClient{p: p, session: storeKey, mode: te.mode, ask: te.ask}
+		te.mu.Unlock()
+		return e.acpPermission(sc, storeKey)(ctx, raw)
+	}
 }
 
 // acpStream runs one turn on the session's ACP agent. A turn that does not
@@ -276,7 +307,7 @@ func (e *Toolnexus) acpStream(ctx context.Context, session, prompt string, h Tur
 			delete(e.clients, session)
 		}
 		e.cmu.Unlock()
-		sc.close()
+		go sc.close() // it waits for whoever still holds the agent's output
 	}()
 	return out, nil
 }
