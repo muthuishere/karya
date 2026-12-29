@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,7 +19,8 @@ type llmReply struct {
 	text string
 	tool string
 	args map[string]any
-	cut  bool // stopped at the output limit
+	cut  bool   // stopped at the output limit
+	raw  string // Anthropic stream: the tool arguments as sent, whole or not
 	// What the provider reports. in excludes the cache, as Anthropic counts;
 	// the OpenAI dialect sends in+read+write as prompt_tokens.
 	in, out, read, write int
@@ -225,7 +227,7 @@ func serveAnthropic(w http.ResponseWriter, stream bool, id string, rp llmReply) 
 			ev("content_block_delta", map[string]any{"index": i, "delta": map[string]any{"type": "text_delta", "text": b["text"]}})
 		} else {
 			ev("content_block_start", map[string]any{"index": i, "content_block": map[string]any{"type": "tool_use", "id": id, "name": rp.tool, "input": map[string]any{}}})
-			ev("content_block_delta", map[string]any{"index": i, "delta": map[string]any{"type": "input_json_delta", "partial_json": js(rp.args)}})
+			ev("content_block_delta", map[string]any{"index": i, "delta": map[string]any{"type": "input_json_delta", "partial_json": cmp.Or(rp.raw, js(rp.args))}})
 		}
 		ev("content_block_stop", map[string]any{"index": i})
 	}

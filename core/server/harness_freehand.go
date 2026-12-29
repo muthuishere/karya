@@ -238,9 +238,15 @@ func (h *freehandHarness) ToolsForRun(ctx context.Context, base *tn.Toolkit) *tn
 func failOnExit(t tn.Tool) tn.Tool {
 	run := t.Execute
 	t.Execute = func(a map[string]any, tc *tn.ToolContext) (tn.ToolResult, error) {
+		if c, _ := a["command"].(string); c == "" { // the adapter would run "<nil>"
+			return tn.ToolResult{IsError: true, Output: "bash: command is required"}, nil
+		}
 		res, err := run(a, tc)
 		if err == nil && !res.IsError && isFreehandBashError(res.Output) {
 			res.IsError = true
+		}
+		if err == nil && freehandKilled.MatchString(res.Output) {
+			res.Output += "\nThe command and its process group were stopped. To rerun it, pass a longer timeout_s (seconds), or start it detached: nohup CMD > LOG 2>&1 & and read LOG later."
 		}
 		return res, err
 	}

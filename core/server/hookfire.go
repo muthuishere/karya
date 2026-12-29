@@ -156,9 +156,18 @@ func (e *Toolnexus) beginTurn(ctx context.Context, session, prompt string, h Tur
 func (e *Toolnexus) toolGate(session string, p Provider, h TurnHooks) func(context.Context, tn.BeforeToolEvent) (*tn.ToolOverride, error) {
 	inner := e.toolGateBase(session, p, h)
 	return func(ctx context.Context, ev tn.BeforeToolEvent) (*tn.ToolOverride, error) {
-		fixed := normalizeArgs(ev.Name, ev.Args) // file_path -> path and kin, before anything sees the call
-		if fixed != nil {
-			ev.Args = fixed
+		var fixed map[string]any
+		if t, ok := e.sessionTool(session, ev.Name); ok {
+			inner, refuse := unwrapArguments(t, ev.Args)
+			if refuse != nil {
+				return refuse, nil
+			}
+			if inner != nil {
+				fixed, ev.Args = inner, inner
+			}
+		}
+		if renamed := normalizeArgs(ev.Name, ev.Args); renamed != nil { // file_path -> path and kin, before anything sees the call
+			fixed, ev.Args = renamed, renamed
 		}
 		if ov := emptyCallResult(ev.Name, ev.Args); ov != nil { // before hooks and the ask: there is nothing to approve
 			return ov, nil

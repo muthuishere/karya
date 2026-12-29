@@ -42,6 +42,9 @@ func CodeModeOps(root string) *cm.Registry {
 	}
 	tools := map[string]tn.Tool{}
 	for _, b := range tn.SelectBuiltins(tn.BuiltinsConfig{BaseDir: root, NotebookEdit: true, Background: tn.NewBackgroundShells()}) {
+		if b.Name == "bash" {
+			b = longBash(b)
+		}
 		tools[b.Name] = b
 		schema, _ := json.Marshal(b.InputSchema)
 		add("tools."+codemode.Segment(b.Name), b.Description, schema, b.Hints)

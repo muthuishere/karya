@@ -40,6 +40,7 @@ func fixTool(t tn.Tool, root string) tn.Tool {
 			}
 		}
 	case "bash":
+		t = longBash(t)
 		if runtime.GOOS != "windows" {
 			return t
 		}
