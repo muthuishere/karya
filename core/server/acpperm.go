@@ -99,7 +99,7 @@ func (e *Toolnexus) acpPermission(sc *sessClient, session string) func(context.C
 		} else if d := permissionDetail(req.ToolCall.RawInput); d != "" && !strings.Contains(what, d) {
 			what += ": " + d // some agents title the call just "Bash"; show what it would run
 		}
-		a, err := ask(tn.Request{
+		a, err := sc.askAgent(ask, tn.Request{
 			ID:     fmt.Sprintf("acp-perm-%d", acpAskSeq.Add(1)),
 			Kind:   "approval",
 			Prompt: fmt.Sprintf("%s wants to: %s. Allow?", sc.p.label(), what),
@@ -121,9 +121,40 @@ func (e *Toolnexus) acpPermission(sc *sessClient, session string) func(context.C
 	}
 }
 
+// askAgent asks the user for the agent, giving up after acpPermissionTimeout
+// (the request is then refused). The agent is not silent while it waits.
+func (sc *sessClient) askAgent(ask func(tn.Request) (tn.Answer, error), r tn.Request) (tn.Answer, error) {
+	if t := sc.acpTurnNow(); t != nil {
+		t.mu.Lock()
+		t.asking++
+		t.mu.Unlock()
+		defer func() {
+			t.mu.Lock()
+			t.asking--
+			t.heard = time.Now()
+			t.mu.Unlock()
+		}()
+	}
+	type reply struct {
+		a   tn.Answer
+		err error
+	}
+	got := make(chan reply, 1)
+	go func() {
+		a, err := ask(r)
+		got <- reply{a, err}
+	}()
+	select {
+	case v := <-got:
+		return v.a, v.err
+	case <-time.After(acpPermissionTimeout):
+		return tn.Answer{ID: r.ID, Ok: false, Reason: "not answered"}, nil
+	}
+}
+
 // acpPermissionTimeout bounds how long an ACP agent's permission request may
 // wait for the user; toolnexus' 30s default is too short for a human.
-const acpPermissionTimeout = 30 * time.Minute
+var acpPermissionTimeout = 30 * time.Minute
 
 // permissionDetail is the command, path or URL in an agent's tool input, so
 // the ask shows what would run and not only the tool's name.
