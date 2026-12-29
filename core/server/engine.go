@@ -663,10 +663,11 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 		}
 		sc.acp = acp
 		e.learnACPImages(p, acp)
+		generate, stream := e.meterACP(session, roleMain, p, acp.GenerateStream) // usage ledger (usage_acp.go)
 		sc.c = tn.CreateInProcessClient(tn.InProcessOptions{
 			Model:          p.Model,
-			Generate:       acp.Generate,
-			GenerateStream: acp.GenerateStream, // text, thoughts and the agent's own tool calls as they happen
+			Generate:       generate,
+			GenerateStream: stream, // text, thoughts and the agent's own tool calls as they happen
 			Store:          e.store,
 			SystemPrompt:   e.systemForProvider(p),
 			MaxTurns:       e.maxTurnsFor(session),

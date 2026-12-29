@@ -698,10 +698,11 @@ func (e *Toolnexus) ensureThreadClient(ctx context.Context, te *threadEntry, ty 
 		}
 		te.acp = acp
 		e.learnACPImages(p, acp)
+		generate, stream := e.meterACP(storeKey, roleThread, p, acp.GenerateStream) // usage ledger (usage_acp.go)
 		te.client = tn.CreateInProcessClient(tn.InProcessOptions{
 			Model:          p.Model,
-			Generate:       acp.Generate,
-			GenerateStream: acp.GenerateStream,
+			Generate:       generate,
+			GenerateStream: stream,
 			Store:          e.store,
 			SystemPrompt:   sysPrompt,
 			MaxTurns:       e.maxTurns,

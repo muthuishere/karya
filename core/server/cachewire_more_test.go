@@ -307,7 +307,7 @@ func TestMetersSeeEverySplit(t *testing.T) {
 				ub := &usageBody{rc: mk(), set: func(n int) { got = n }}
 				var rec map[string]any
 				calls := 0
-				ur := &usageReader{rc: ub, sse: true, done: func(u map[string]any) { rec = u; calls++ }}
+				ur := &usageReader{rc: ub, sse: true, done: func(u map[string]any, _ bool) { rec = u; calls++ }}
 				out, err := io.ReadAll(ur)
 				if err != nil {
 					t.Fatal(err)
@@ -338,7 +338,7 @@ func TestMetersPlainJSON(t *testing.T) {
 	var got int
 	var rec map[string]any
 	ub := &usageBody{rc: io.NopCloser(iotest.OneByteReader(strings.NewReader(body))), set: func(n int) { got = n }}
-	ur := &usageReader{rc: ub, done: func(u map[string]any) { rec = u }}
+	ur := &usageReader{rc: ub, done: func(u map[string]any, _ bool) { rec = u }}
 	out, _ := io.ReadAll(ur)
 	ur.Close()
 	if string(out) != body || got != 321 {
@@ -356,7 +356,7 @@ func TestMetersCloseEarlyAndNoUsage(t *testing.T) {
 	var got int
 	calls := 0
 	ub := &usageBody{rc: io.NopCloser(strings.NewReader(anthSSE)), set: func(n int) { got = n }}
-	ur := &usageReader{rc: ub, sse: true, done: func(map[string]any) { calls++ }}
+	ur := &usageReader{rc: ub, sse: true, done: func(map[string]any, bool) { calls++ }}
 	buf := make([]byte, len(half))
 	io.ReadFull(ur, buf)
 	ur.Close()
@@ -365,7 +365,7 @@ func TestMetersCloseEarlyAndNoUsage(t *testing.T) {
 	}
 
 	calls = 0
-	ur = &usageReader{rc: io.NopCloser(strings.NewReader("data: {\"choices\":[]}\n\ndata: [DONE]\n\n")), sse: true, done: func(map[string]any) { calls++ }}
+	ur = &usageReader{rc: io.NopCloser(strings.NewReader("data: {\"choices\":[]}\n\ndata: [DONE]\n\n")), sse: true, done: func(map[string]any, bool) { calls++ }}
 	io.ReadAll(ur)
 	ur.Close()
 	if calls != 0 {

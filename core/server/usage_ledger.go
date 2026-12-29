@@ -30,7 +30,10 @@ type UsageLedgerEntry struct {
 	Output     int64     `json:"output"`
 	CacheRead  int64     `json:"cache_read"`
 	CacheWrite int64     `json:"cache_write"`
-	OK         bool      `json:"ok"`
+	OK         bool      `json:"ok"` // false: the call failed; its tokens are what was reported
+	// Unknown: the tokens were not reported (an ACP agent's turn); the zeros
+	// are not a measurement.
+	Unknown bool `json:"unknown,omitempty"`
 }
 
 // UsageModelRow is one model's aggregated usage in a UsageReport.
@@ -41,6 +44,8 @@ type UsageModelRow struct {
 	CacheRead  int64   `json:"cache_read"`
 	CacheWrite int64   `json:"cache_write"`
 	Calls      int     `json:"calls"`
+	Failed     int     `json:"failed"`
+	Unknown    int     `json:"unknown"`
 	CostUSD    float64 `json:"cost_usd"`
 	CostStatus string  `json:"cost_status"`
 }
@@ -53,6 +58,8 @@ type UsageRoleRow struct {
 	CacheRead  int64   `json:"cache_read"`
 	CacheWrite int64   `json:"cache_write"`
 	Calls      int     `json:"calls"`
+	Failed     int     `json:"failed"`
+	Unknown    int     `json:"unknown"`
 	CostUSD    float64 `json:"cost_usd"`
 	CostStatus string  `json:"cost_status"`
 }
@@ -68,7 +75,9 @@ type UsageReport struct {
 	Output        int64           `json:"output"`
 	CacheRead     int64           `json:"cache_read"`
 	CacheWrite    int64           `json:"cache_write"`
-	Calls         int             `json:"calls"`
+	Calls         int             `json:"calls"`   // calls that completed
+	Failed        int             `json:"failed"`  // calls that did not
+	Unknown       int             `json:"unknown"` // rows, of either kind, with unreported tokens
 	CostUSD       float64         `json:"cost_usd"`
 	CostStatus    string          `json:"cost_status"`
 	ByModel       []UsageModelRow `json:"by_model"`
@@ -178,9 +187,9 @@ func (p Provider) called(wire string) (provider, model string) {
 	return provider, wire
 }
 
-// recordCallUsage appends one finished model call on p to the usage ledger.
-// wire is the model the request named ("" = p's).
-func (e *Toolnexus) recordCallUsage(session, role string, p Provider, wire string, rec *CacheRecord) {
+// recordCallUsage appends one model call on p to the usage ledger. wire is
+// the model the request named ("" = p's).
+func (e *Toolnexus) recordCallUsage(session, role string, p Provider, wire string, rec *CacheRecord, ok bool) {
 	uncachedIn := rec.Prompt - rec.CacheRead - rec.CacheWrite
 	if uncachedIn < 0 {
 		uncachedIn = 0
@@ -197,7 +206,7 @@ func (e *Toolnexus) recordCallUsage(session, role string, p Provider, wire strin
 		Output:     rec.Output,
 		CacheRead:  rec.CacheRead,
 		CacheWrite: rec.CacheWrite,
-		OK:         true,
+		OK:         ok,
 	})
 }
 
@@ -252,7 +261,7 @@ func periodSince(period string, now time.Time) time.Time {
 
 type costAgg struct {
 	input, output, cacheRead, cacheWrite int64
-	calls                                int
+	calls, failed, unknown               int
 	costUSD                              float64
 	hasEstimated                         bool
 	hasUnknown                           bool
@@ -264,8 +273,20 @@ func (a *costAgg) add(e UsageLedgerEntry, usd float64, status string) {
 	a.output += e.Output
 	a.cacheRead += e.CacheRead
 	a.cacheWrite += e.CacheWrite
-	a.calls++
 	a.costUSD += usd
+	if e.OK {
+		a.calls++
+	} else {
+		a.failed++
+	}
+	if e.Unknown {
+		a.unknown++
+		a.hasNA = a.hasNA || status == pricing.StatusNA
+		return
+	}
+	if !e.OK && e.Input+e.Output+e.CacheRead+e.CacheWrite == 0 {
+		return // nothing was spent: it says nothing about the cost
+	}
 	switch status {
 	case pricing.StatusUnknown:
 		a.hasUnknown = true
@@ -277,9 +298,6 @@ func (a *costAgg) add(e UsageLedgerEntry, usd float64, status string) {
 }
 
 func (a *costAgg) status() string {
-	if a.calls == 0 {
-		return pricing.StatusEstimated
-	}
 	if a.hasUnknown {
 		return pricing.StatusUnknown
 	}
@@ -288,6 +306,9 @@ func (a *costAgg) status() string {
 	}
 	if a.hasNA {
 		return pricing.StatusNA
+	}
+	if a.unknown > 0 { // nothing but unreported tokens
+		return pricing.StatusUnknown
 	}
 	return pricing.StatusEstimated
 }
@@ -419,6 +440,8 @@ func queryUsage(s *Server, ctx context.Context, _, arg string) (string, error) {
 			CacheRead:  a.cacheRead,
 			CacheWrite: a.cacheWrite,
 			Calls:      a.calls,
+			Failed:     a.failed,
+			Unknown:    a.unknown,
 			CostUSD:    a.costUSD,
 			CostStatus: a.status(),
 		})
@@ -442,6 +465,8 @@ func queryUsage(s *Server, ctx context.Context, _, arg string) (string, error) {
 			CacheRead:  a.cacheRead,
 			CacheWrite: a.cacheWrite,
 			Calls:      a.calls,
+			Failed:     a.failed,
+			Unknown:    a.unknown,
 			CostUSD:    a.costUSD,
 			CostStatus: a.status(),
 		})
@@ -467,6 +492,8 @@ func queryUsage(s *Server, ctx context.Context, _, arg string) (string, error) {
 		CacheRead:     total.cacheRead,
 		CacheWrite:    total.cacheWrite,
 		Calls:         total.calls,
+		Failed:        total.failed,
+		Unknown:       total.unknown,
 		CostUSD:       total.costUSD,
 		CostStatus:    total.status(),
 		ByModel:       modelRows,
