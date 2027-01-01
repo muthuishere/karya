@@ -1,6 +1,6 @@
 {
   "name": "@muthuishere/karya",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Karya: a coding agent for your terminal, with a configurable harness",
   "license": "MIT",
   "author": "Muthukumaran Navaneethakrishnan (https://github.com/muthuishere)",
