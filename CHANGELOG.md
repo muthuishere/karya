@@ -31,9 +31,9 @@ What changed for people who use Karya, newest first. Each GitHub release shows i
 - An unknown session id is an error at start. With no earlier session, `-c` says so and starts a new one.
 - A word after `karya` that is not a command is now an error; before, it was ignored and a new session started.
 
-### Known
+### Threads run by agent CLIs
 
-- A failed turn of a thread that an ACP agent runs is not saved (#14).
+- A failed or cancelled turn of a thread that an ACP agent runs is saved in the thread, like the main session's: the text so far, the tool calls and the reason (#14).
 
 ## 0.1.10 - 2026-12-29
 
