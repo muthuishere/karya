@@ -65,7 +65,7 @@ func TestLoadMergesPresetsMachineAndFolder(t *testing.T) {
 			t.Fatalf("%s preset missing or not acp: %+v", id, r.P[id])
 		}
 	}
-	if ok, why := r.Ready(r.P["codex"]); ok || !strings.Contains(why, "codex-acp or npx not found") {
+	if ok, why := r.Ready(r.P["codex"]); ok || !strings.Contains(why, "npx or codex-acp not found") {
 		t.Fatalf("codex ready=%v %q", ok, why)
 	}
 }

@@ -4,19 +4,12 @@ What changed for people who use Karya, newest first. Each GitHub release shows i
 
 ## 0.2.0 - 2027-01-01
 
-### New: coordinator mode
-
-- `/coordinator on` makes the main thread a coordinator: it plans, hands work to threads, checks what they report and tells you. It has only the thread tools, so it cannot read or edit files or run commands itself; its threads keep their normal tools and permissions.
-- Off by default. `KARYA_COORDINATOR_MODE=1` starts new sessions in it, and `/coordinator off` goes back. The mode is kept when a session is resumed.
-- It needs a model that Karya drives: agents that bring their own tools (ACP, exec) are refused.
-- Details: [Coordinator mode](docs/usage.md#coordinator-mode-multi-agent).
-
 ### Claude Code, Codex and other agent CLIs
 
-- **Current models.** Karya started Claude Code and Codex through packages that were renamed, so it offered old models. It now uses the current ones: Claude Code lists Opus 5.6, Fable 5.2, Sonnet 5.6, Haiku 5.5 and the earlier ones, and Codex its newest models. An old adapter still installed on your machine is skipped when `npx` is there.
+- **Current models.** Karya started Claude Code and Codex through packages that were renamed, so it offered old models. It now uses the current ones: Claude Code lists Opus 5.6, Fable 5.2, Sonnet 5.6, Haiku 5.5 and the earlier ones, and Codex its newest models. `npx` fetches them; an adapter installed on your machine is used only when `npx` is missing.
 - `/models` shows each agent's own model names, in the agent's order.
 - Bypass mode works with the current Codex adapter.
-- The bar says `harness off (claude's own tools)` when an agent CLI runs the session. `freehand` and `codemode` apply only to models that Karya calls itself; before, the bar could show one that was not in use.
+- The bar always names the harness: `harness standard`, `harness freehand` or `harness codemode`. It says `harness off (claude's own tools)` when an agent CLI runs the session. `freehand` and `codemode` apply only to models that Karya calls itself; before, the bar could show one that was not in use.
 - When Anthropic rejects your key, the message says how to use your installed Claude Code.
 
 ### npm

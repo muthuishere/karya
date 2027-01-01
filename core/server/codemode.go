@@ -125,9 +125,6 @@ func ownTools(p Provider) bool { return len(p.ACP) > 0 || len(p.Exec) > 0 }
 
 // codeModeFor decides whether session runs in Code Mode on p, and why.
 func (e *Toolnexus) codeModeFor(session string, p Provider) (bool, string) {
-	if e.InCoordinatorMode(session) && !ownTools(p) {
-		return false, "coordinator mode uses its standard tool profile"
-	}
 	cfg := cmLoadConfig(e.root)
 	cs := e.cmFor(session)
 	cs.mu.Lock()

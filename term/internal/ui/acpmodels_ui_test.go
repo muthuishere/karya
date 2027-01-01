@@ -44,7 +44,11 @@ func TestHarnessIsAskedAgainWhenTheModelChanges(t *testing.T) {
 		t.Fatalf("the bar does not say that no harness applies:\n%s", s)
 	}
 	m.Update(InMsg{wire.Result{Query: "harness", Output: "harness: codemode (session override)"}})
-	if s := ansi.Strip(m.View().Content); strings.Contains(s, "harness off") || !strings.Contains(s, "codemode") {
+	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "harness codemode") {
+		t.Fatalf("bar:\n%s", s)
+	}
+	m.Update(InMsg{wire.Result{Query: "harness", Output: "harness: standard (built-in default)"}})
+	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "harness standard") {
 		t.Fatalf("bar:\n%s", s)
 	}
 }

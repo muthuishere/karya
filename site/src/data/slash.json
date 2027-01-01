@@ -92,10 +92,6 @@
   "enter or exit read-only Plan Mode, optionally with a planning model"
  ],
  [
-  "/coordinator [on|off|status]",
-  "multi-agent Coordinator Mode: the main thread plans and delegates, threads do the work"
- ],
- [
   "/harness · /mode [standard|freehand|codemode|reset]",
   "harness status, or switch it"
  ],

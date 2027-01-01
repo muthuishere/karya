@@ -2,10 +2,9 @@
 
 Karya is an open-source coding agent for your terminal, in one Go binary: it reads your code, runs commands and edits files with the model you pick.
 
-<!-- Screenshots: when the three files exist in docs/images/, take these lines out of this comment.
+<!-- Screenshots: when both files exist in docs/images/, take these lines out of this comment.
 ![Karya's terminal UI in a project folder: a turn with its tool calls, the input box, and the status line with the permission mode, model and folder.](docs/images/ui.png)
 ![The model picker opened with /models, listing models from several providers with a search line.](docs/images/models.png)
-![Karya in coordinator mode: the main thread hands parts of a task to several threads and shows what each one is doing.](docs/images/team.png)
 -->
 
 ## Install
@@ -40,29 +39,23 @@ karya -p "explain this repository"    # or one prompt, printed
 
 No API key? With [Ollama](https://ollama.com) running, skip the first line and start with `karya --model ollama/qwen3:30b`.
 
-## Why another coding agent?
+## What Karya is, and what it is not
 
-<!-- Draft reason: the owner has not agreed to this wording yet. -->
+**Karya is:**
 
-Claude Code, Codex, OpenCode, Pi and T3 Code are good tools, and several of them let you change how the model works as well as which model it is: its tools, its prompt, its extensions. Karya makes one part of that a plain setting. Three harnesses come built in, and you switch between them in a session with `/harness`:
+- **an agent for your terminal.** It reads your code, runs commands and edits files, and asks before it changes anything unless you tell it not to.
+- **an agent where you choose how the model works, not only which model.** `/harness` switches between `standard` (Karya's tools, skills, MCP, sub-agents), `freehand` (just `bash`) and `codemode` (the model writes JavaScript that calls the tools).
+- **a server per folder.** Close the terminal and the running turn goes on; `karya continue` brings the conversation back.
+- **one place for the agents you already have.** Claude Code, Codex, Grok, Copilot and others can run a session in the same terminal.
 
-- `standard`: Karya's own tools, skills, MCP servers and sub-agents.
-- `freehand`: just `bash`.
-- `codemode`: the model writes JavaScript that calls the tools.
+**Karya is not:**
 
-The session, the permissions and the hooks stay the same. You can also put a team of agents on a task: with `/coordinator on` the main thread plans and hands the work to threads.
+- **a model.** You bring an API key, a local model, or an agent CLI you are signed in to.
+- **a web or desktop app.** For a browser or phone, [use Klark](#in-a-browser-or-on-your-phone).
+- **a harness for other agents.** When Claude Code or Codex runs the session it uses its own tools and loop, so `freehand` and `codemode` do not apply. The bar says `harness off`.
+- **proven to be faster or better.** We have not measured that against other agents. Karya is young and changes fast.
 
-Karya is the agent; [Klark](https://github.com/muthuishere/klark) is the screen and the sharing.
-
-We have not measured whether this makes Karya better or faster than the others. Try it on your own code.
-
-Use something else if:
-
-- you work mostly with one vendor's models and want that vendor's own agent: [Claude Code](https://code.claude.com/docs/en/cli-reference) or [Codex](https://learn.chatgpt.com/docs/config-file/config-reference);
-- you want to shape the agent yourself with extensions: [Pi](https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent);
-- you want a graphical app over Claude Code or Codex: [T3 Code](https://github.com/pingdotgg/t3code) or [Klark](https://github.com/muthuishere/klark);
-- you want an open-source agent with your own custom agents and a code mode: [OpenCode](https://opencode.ai/docs/agents/);
-- you need a long-settled tool: Karya is young and changes fast.
+If you want one vendor's own agent, use Claude Code or Codex. If you want a graphical app over them, look at [T3 Code](https://github.com/pingdotgg/t3code) or [Klark](https://github.com/muthuishere/klark). [OpenCode](https://opencode.ai) and [Pi](https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent) are good open-source terminal agents too.
 
 ## In a browser or on your phone
 
@@ -82,7 +75,7 @@ What you get is Karya's terminal, shown through a Klark hub (`klark hub serve`),
 | Models Karya calls itself (API providers, Ollama, LM Studio) | yes | yes (macOS and Linux) | yes |
 | Agent CLIs: `claude`, `codex`, `grok`, `copilot`, `kimi`, `opencode`, `devin`, `agy`. They run their own tools, and the bar says `harness off` | no | no | no |
 
-An exec provider you add yourself is an agent CLI in this table. Coordinator mode needs a model Karya calls itself, and uses `standard`.
+An exec provider you add yourself is an agent CLI in this table.
 
 ## How it runs
 
@@ -176,10 +169,6 @@ Switch harnesses per session (`/harness standard|freehand|codemode|reset`), per 
 - **`standard` (default):** tiered tool loading, prompt caching, skills, MCP servers, and sub-agents (`task` tool with read-only `session_context`).
 - **`freehand`:** a short prompt and one tool, `bash`. Karya's other tools and connected MCP tools are reached from bash with `tn-tool list|help|call`, so no MCP schema is sent; the model edits its own context file (`transcript.json`).
 - **`codemode`:** embedded in-process JavaScript REPL & Poll engine (no Node/Bun subprocess) with static checks, auto-fallback, and full permission/hook enforcement.
-
-### Coordinator mode
-
-`/coordinator on` makes the main thread plan and delegate while persistent threads do the work. The coordinator has only the thread tools; its threads keep their normal tools and permissions. Off by default. See [Coordinator mode](docs/usage.md#coordinator-mode-multi-agent).
 
 ### Session control & editing
 

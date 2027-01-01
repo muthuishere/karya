@@ -13,8 +13,21 @@ const why = [
   { ico: 'R', title: 'Built to recover', text: 'File-restoring /rewind without Git, /compact on demand, opt-in model fallback on credit, rate-limit or overload errors, and a guard against poisoned history.', href: '/features/#rewind' },
 ];
 
+const is = [
+  ['An agent for your terminal', 'It reads your code, runs commands and edits files, and asks before it changes anything unless you tell it not to.'],
+  ['A choice of how the model works', 'Not only which model: standard tools, just bash (freehand), or JavaScript (codemode), switched with /harness.'],
+  ['A server per folder', 'Close the terminal and the running turn goes on. karya continue brings the conversation back.'],
+  ['One place for the agents you have', 'Claude Code, Codex, Grok, Copilot and others can run a session in the same terminal.'],
+];
+const isNot = [
+  ['A model', 'You bring an API key, a local model, or an agent CLI you are signed in to.'],
+  ['A web or desktop app', 'For a browser or phone, run Karya in Klark and share the pane.'],
+  ['A harness for other agents', 'Claude Code or Codex uses its own tools and loop, so freehand and codemode do not apply. The bar says harness off.'],
+  ['Proven to be faster or better', 'We have not measured that against other agents. Karya is young and changes fast.'],
+];
+
 const inside = [
-  ['Terminal UI', '43 built-in slash commands plus your own, @-file mentions, themes, a context inspector.', '/features/#tui'],
+  ['Terminal UI', '42 built-in slash commands plus your own, @-file mentions, themes, a context inspector.', '/features/#tui'],
   ['Headless', 'karya -p and karya ask with text, JSON or stream-json output.', '/features/#headless'],
   ['Usage ledger', '/usage: tokens, cache, cost, turns, tools and models, priced from shipped defaults plus your prices.json.', '/features/#usage'],
   ['Sessions', 'Resume, name, export to Markdown, import other agents\' sessions.', '/features/#sessions'],
@@ -71,6 +84,26 @@ karya -p "explain the changes in this repository"`;
 
 <span class="c"># pick the harness for this call</span>
 <span class="p">$</span> karya -p --harness freehand "run the tests and fix what fails"</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="what">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">The basics</div>
+        <h2>What Karya is, and what it is not.</h2>
+      </div>
+      <div class="grid c2">
+        <div class="card">
+          <h3>Karya is</h3>
+          <ul>{is.map(([t, d]) => <li><strong>{t}.</strong> {d}</li>)}</ul>
+        </div>
+        <div class="card">
+          <h3>Karya is not</h3>
+          <ul>{isNot.map(([t, d]) => <li><strong>{t}.</strong> {d}</li>)}</ul>
+          <p><a href="https://github.com/muthuishere/klark">Get Klark</a> · <a href={u('/harnesses/')}>Which harness works where</a></p>
+        </div>
       </div>
     </div>
   </section>

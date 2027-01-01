@@ -184,8 +184,6 @@ type Toolnexus struct {
 	mem            memState               // auto-memory pause and pending notes (memory.go)
 	sys            sync.Map               // session -> *sessPrompt, fixed for the session (sysprompt.go)
 	pr             promptState            // prompt options, extra sections, pending reminders (sysprompt.go, reminders.go)
-	coordMu        sync.Mutex             // guards coord (coordinator.go)
-	coord          map[string]bool        // session -> coordinator mode (overrides KARYA_COORDINATOR_MODE)
 
 	images    imageCache // prompt images, encoded for requests (inlineimages.go)
 	inlineOff sync.Map   // session -> struct{}: the provider refused inlined images
@@ -696,21 +694,11 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 	//   - codemode: Karya's own fast in-process clicodemode engine (code = true).
 	//   - standard: Karya's default tiered tool loop (respects legacy /codemode).
 	hMode, _ := e.harnessFor(session, p)
+	sc.harnessName = hMode
 	hooks := sc.sharedHooks(e)
 	sp := e.sessionPrompt(session, p)
-	coord := !ownTools(p) && e.InCoordinatorMode(session)
-	if coord {
-		// Coordinator mode is a host-owned prompt/tool profile: it uses the
-		// standard loop even when the session selected freehand or codemode.
-		hMode = HarnessStandard
-		sc.harnessName = hMode
-		tiers = nil
-		code = false
-	} else {
-		sc.harnessName = hMode
-		if hMode == HarnessFreehand {
-			sp = e.freehandSystem(session)
-		}
+	if hMode == HarnessFreehand {
+		sp = e.freehandSystem(session)
 	}
 	var harness tn.Harness
 	switch hMode {
@@ -741,9 +729,6 @@ func (e *Toolnexus) newClientWith(ctx context.Context, session, mode string, p P
 	case HarnessCodeMode:
 		code = true
 		tiers = nil
-	}
-	if coord {
-		harness = &coordinatorHarness{inner: harness, allowed: e.coordinatorAllowedTools()}
 	}
 	// Code Mode sends exactly REPL and Poll: no tiers, so no tool_search or
 	// call_tool beside them.

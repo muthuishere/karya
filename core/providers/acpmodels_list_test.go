@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -67,8 +66,8 @@ func TestACPModelsKeepNamesAndFollowTheCommand(t *testing.T) {
 	}
 }
 
-// The adapters were renamed. The old packages still run, with old models: an
-// installed one is used only when there is nothing else.
+// The adapters were renamed, and an installed one may be the old package with
+// old models: npx with the current package comes first.
 func TestRenamedAdaptersAreNotUsed(t *testing.T) {
 	r, err := Load(t.TempDir(), "")
 	if err != nil {
@@ -81,14 +80,7 @@ func TestRenamedAdaptersAreNotUsed(t *testing.T) {
 			}
 		}
 	}
-	dir := t.TempDir()
-	real := filepath.Join(dir, "node_modules", "@zed-industries", "codex-acp", "bin", "codex-acp.js")
-	os.MkdirAll(filepath.Dir(real), 0o700)
-	os.WriteFile(real, []byte("#!/bin/sh\n"), 0o700)
-	link := filepath.Join(dir, "codex-acp")
-	if err := os.Symlink(real, link); err != nil {
-		t.Skip(err)
-	}
+	const link = "/bin/codex-acp"
 	have := map[string]string{"codex-acp": link, "npx": "/bin/npx"}
 	r.LookPath = func(n string) (string, error) {
 		if p := have[n]; p != "" {

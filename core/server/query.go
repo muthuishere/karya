@@ -78,19 +78,19 @@ func (s *Server) query(c *conn, f wire.Frame) {
 		c.send(s, r)
 		return
 	}
-	if (f.Query == "model" || f.Query == "harness" || f.Query == "max-turns" || f.Query == "think" || f.Query == "plan" || f.Query == "coordinator" || f.Query == "thread_op") && (strings.TrimSpace(f.Text) != "" || f.Query == "plan" || f.Query == "coordinator") && f.Session != "" && validID(f.Session) {
-		// Pinning a model, harness, max-turns, think, plan/coordinator mode, or
-		// thread_op to a session that has not run yet: make the id known so the
-		// first submit with it resolves instead of "unknown session".
+	if (f.Query == "model" || f.Query == "harness" || f.Query == "max-turns" || f.Query == "think" || f.Query == "plan" || f.Query == "thread_op") && (strings.TrimSpace(f.Text) != "" || f.Query == "plan") && f.Session != "" && validID(f.Session) {
+		// Pinning a model, harness, max-turns, think, plan mode, or thread_op to a
+		// session that has not run yet: make the id known so the first submit with
+		// it resolves instead of "unknown session".
 		s.sessionFor(f.Session)
 	}
 	before, done := c.planned, make(chan struct{})
-	if f.Query == "plan" || f.Query == "coordinator" { // mode toggles take effect in the order they were sent
+	if f.Query == "plan" { // on and off take effect in the order they were sent
 		c.planned = done
 	}
 	go func() { // agents dials other servers; keep the read loop free
 		defer close(done)
-		if (f.Query == "plan" || f.Query == "coordinator") && before != nil {
+		if f.Query == "plan" && before != nil {
 			<-before
 		}
 		limit := 5 * time.Second

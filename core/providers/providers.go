@@ -152,8 +152,8 @@ func presets() map[string]*Provider {
 		// claude runs Claude Code through its ACP adapter. Sign it in with an
 		// API key (ANTHROPIC_API_KEY): Anthropic's terms may not let a
 		// subscription login power a third-party product.
-		"claude": {Name: "Claude Code (ACP)", Kind: KindACP, Alt: [][]string{{"claude-agent-acp"}, {"npx", "-y", "@agentclientprotocol/claude-agent-acp@latest"}}, Default: "default", AskMode: "default", BypassMode: "bypassPermissions"},
-		"codex":  {Name: "Codex (ACP)", Kind: KindACP, Alt: [][]string{{"codex-acp"}, {"npx", "-y", "@agentclientprotocol/codex-acp@latest"}}, Default: "default", AskMode: "read-only", BypassMode: "agent-full-access"},
+		"claude": {Name: "Claude Code (ACP)", Kind: KindACP, Alt: [][]string{{"npx", "-y", "@agentclientprotocol/claude-agent-acp@latest"}, {"claude-agent-acp"}}, Default: "default", AskMode: "default", BypassMode: "bypassPermissions"},
+		"codex":  {Name: "Codex (ACP)", Kind: KindACP, Alt: [][]string{{"npx", "-y", "@agentclientprotocol/codex-acp@latest"}, {"codex-acp"}}, Default: "default", AskMode: "read-only", BypassMode: "agent-full-access"},
 		"grok":   {Name: "Grok (ACP)", Kind: KindACP, Alt: [][]string{{"grok", "agent", "stdio"}}, Default: "default", AskArgs: []string{"--permission-mode", "default"}, BypassArgs: []string{"--permission-mode", "bypassPermissions"}},
 		// Copilot CLI speaks ACP with --acp. Sign in with `copilot login` first.
 		"copilot": {Name: "GitHub Copilot CLI (ACP)", Kind: KindACP, Alt: [][]string{{"copilot", "--acp"}}, Default: "default"},
@@ -598,37 +598,19 @@ func (r *Registry) KeyEnvNames() []string {
 	return out
 }
 
-// renamedAdapter reports an installed ACP adapter of the packages that moved
-// from @zed-industries to @agentclientprotocol: it gets no updates, so it
-// offers old models.
-func renamedAdapter(path string) bool {
-	real, err := filepath.EvalSymlinks(path)
-	return err == nil && strings.Contains(filepath.ToSlash(real), "/@zed-industries/")
-}
-
-// Argv is the ACP command to run, the first alternative found on PATH; a
-// renamed adapter only when there is no other.
+// Argv is the ACP command to run, the first alternative found on PATH.
 func (r *Registry) Argv(p *Provider) ([]string, error) {
 	cands := p.Alt
 	if len(p.Command) > 0 {
 		cands = [][]string{p.Command}
 	}
-	var renamed []string
 	for _, c := range cands {
 		if len(c) == 0 {
 			continue
 		}
 		if path, err := r.LookPath(c[0]); err == nil {
-			argv := append([]string{path}, c[1:]...)
-			if len(p.Command) == 0 && renamedAdapter(path) {
-				renamed = argv
-				continue
-			}
-			return argv, nil
+			return append([]string{path}, c[1:]...), nil
 		}
-	}
-	if renamed != nil {
-		return renamed, nil
 	}
 	if len(cands) == 0 {
 		return nil, fmt.Errorf("provider %s: no command configured", p.ID)

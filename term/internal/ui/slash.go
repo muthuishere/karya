@@ -102,7 +102,6 @@ var baseCommands = []command{
 	{name: "models", args: "[search]", desc: "search every provider's models and switch", run: func(m *Model, arg string) tea.Cmd { m.searchModels(arg); return nil }},
 	{name: "think", args: "[off|low|medium|high|adaptive|reset]", desc: "set session thinking/reasoning level for the next message", query: "think"},
 	{name: "plan", args: "[off|<provider/model>]", desc: "enter/exit read-only Plan Mode (optionally with a planning model)", query: "plan"},
-	{name: "coordinator", args: "[on|off|status]", desc: "multi-agent Coordinator Mode: the main thread plans and delegates, threads do the work", query: "coordinator"},
 	{name: "compact", args: "[what to keep]", desc: "summarize the older messages now so the context is smaller (the session log keeps everything)", query: "compact"},
 	{name: "rewind", args: "[n]", desc: "undo the last n prompts (default 1) when the history is poisoned; the prompt returns to the composer. Files changed by the edit tools are put back; bash changes are not", query: "rewind"},
 	{name: "export", args: "[path]", desc: "write this session as Markdown (default karya-session-<short id>.md in the folder)", query: "export"},

@@ -156,37 +156,28 @@ func (e *Toolnexus) sessionBuilders() []sysprompt.Builder {
 // sections are moved out of the system prompt, rides at the front of the
 // first user message.
 type sessPrompt struct {
-	V           int       `json:"v"`
-	System      string    `json:"system"`
-	Static      int       `json:"static"`
-	Context     string    `json:"context,omitempty"`
-	Tools       string    `json:"tools_hash,omitempty"` // diagnostics only: the tool plan is not part of the snapshot
-	Coordinator bool      `json:"coordinator,omitempty"`
-	Hash        string    `json:"hash"`
-	Created     time.Time `json:"created"`
-	Source      string    `json:"-"` // "live" or "snapshot"
+	V       int       `json:"v"`
+	System  string    `json:"system"`
+	Static  int       `json:"static"`
+	Context string    `json:"context,omitempty"`
+	Tools   string    `json:"tools_hash,omitempty"` // diagnostics only: the tool plan is not part of the snapshot
+	Hash    string    `json:"hash"`
+	Created time.Time `json:"created"`
+	Source  string    `json:"-"` // "live" or "snapshot"
 }
 
 func (sp *sessPrompt) hash() string {
 	h := sha256.New()
 	fmt.Fprintf(h, "%d\x00%s\x00%s", sp.Static, sp.System, sp.Context)
-	if sp.Coordinator {
-		h.Write([]byte("\x00coordinator"))
-	}
 	return hex.EncodeToString(h.Sum(nil))
 }
 
 // composePrompt builds a session's prompt now.
 func (e *Toolnexus) composePrompt(session string, p Provider) *sessPrompt {
 	agent := len(p.ACP) > 0 || len(p.Exec) > 0
-	coord := !agent && e.InCoordinatorMode(session)
-	base := e.system
-	if coord {
-		base = coordinatorSystemPrompt()
-	}
 	now := time.Now()
-	sp := &sessPrompt{V: 1, Created: now.UTC(), Source: "live", Coordinator: coord}
-	if e.pr.opts.Bare && !coord {
+	sp := &sessPrompt{V: 1, Created: now.UTC(), Source: "live"}
+	if e.pr.opts.Bare {
 		sp.System = sysprompt.Bare(e.root, now)
 		sp.Hash = sp.hash()
 		return sp
@@ -209,9 +200,9 @@ func (e *Toolnexus) composePrompt(session string, p Provider) *sessPrompt {
 		tail = ""
 	}
 	tail = joinNonEmpty(tail, app.Render())
-	sp.System = joinNonEmpty(base, tail)
-	if base != "" && tail != "" {
-		sp.Static = len(base)
+	sp.System = joinNonEmpty(e.system, tail)
+	if e.system != "" && tail != "" {
+		sp.Static = len(e.system)
 	}
 	if tk := e.tk.Load(); tk != nil {
 		var names []string
@@ -278,7 +269,6 @@ func (e *Toolnexus) loadSnapshot(session string) *sessPrompt {
 		log.Printf("karyad: session %s: its saved prompt is damaged; composing a new one", session)
 		return nil
 	}
-	e.restoreCoordinatorFromSnapshot(session, sp.Coordinator)
 	sp.Source = "snapshot"
 	if live := e.composePrompt(session, Provider{}); live.Hash != sp.Hash {
 		log.Printf("karyad: session %s: replaying its saved prompt (%s); a new session would differ in %s", session, sp.Created.Format(time.RFC3339), promptDiff(&sp, live))
@@ -329,10 +319,6 @@ func (e *Toolnexus) saveSnapshot(session string, sp *sessPrompt) {
 func (e *Toolnexus) pinnedPrompt(session string) string {
 	if v, ok := e.sys.Load(session); ok && session != "" {
 		sp := v.(*sessPrompt)
-		return sp.System + sp.Context
-	}
-	if session != "" && e.InCoordinatorMode(session) {
-		sp := e.composePrompt(session, Provider{})
 		return sp.System + sp.Context
 	}
 	return e.system

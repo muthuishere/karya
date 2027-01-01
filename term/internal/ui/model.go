@@ -1106,7 +1106,9 @@ func (m *Model) infoLine() string {
 		}
 		s += d.Render(" · harness off (" + own + ")")
 	} else if m.harnessMode == "freehand" || m.harnessMode == "codemode" {
-		s += d.Render(" · ") + on(lipgloss.NewStyle().Foreground(accent).Bold(true)).Render(m.harnessLabel())
+		s += d.Render(" · harness ") + on(lipgloss.NewStyle().Foreground(accent).Bold(true)).Render(m.harnessLabel())
+	} else if m.harnessMode == "standard" {
+		s += d.Render(" · harness standard")
 	}
 	if m.cfg.Folder != "" {
 		s += d.Render(" · ") + on(lipgloss.NewStyle().Foreground(lipgloss.Color("250"))).Render(m.cfg.Folder)
