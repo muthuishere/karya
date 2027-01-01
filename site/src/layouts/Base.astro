@@ -5,8 +5,8 @@ import CopyCode from '../islands/CopyCode';
 import ThemeToggle from '../islands/ThemeToggle';
 
 interface Props { title?: string; description?: string; wide?: boolean }
-const { title, description = 'Karya is an open-source coding agent runtime in one Go binary: a per-folder background server, a configurable harness (standard, freehand, Code Mode), and any model, local or API.', wide = false } = Astro.props;
-const fullTitle = title ? `${title} · Karya` : 'Karya · a coding agent runtime with a configurable harness';
+const { title, description = 'A coding agent runtime for every subscription: use the agent CLI you are already signed in to, an API key, or a local model. Open source, one binary.', wide = false } = Astro.props;
+const fullTitle = title ? `${title} · Karya` : 'Karya · a coding agent runtime for every subscription';
 const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/+$/, ''), '') || '/';
 const active = (href: string) => (href !== '/' && path.startsWith(href.replace(/\/$/, ''))) ? 'active' : '';
 const canonical = new URL(Astro.url.pathname, Astro.site);
