@@ -154,6 +154,19 @@ type Queued struct {
 	Prompt   string
 }
 
+// History is the saved conversation of the session just attached: shown, never
+// run again. Note says which session it is ("" when the UI already said).
+type History struct {
+	Header
+	Note  string
+	Lines []PastLine
+}
+
+// PastLine is one saved line: user, assistant, tool or note.
+type PastLine struct{ Role, Text string }
+
+func (History) InKind() Kind { return "history" }
+
 // Result answers a Query, to this terminal only.
 type Result struct {
 	Header

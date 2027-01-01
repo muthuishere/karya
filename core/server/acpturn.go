@@ -237,7 +237,13 @@ func (sc *sessClient) acpGenerate(ctx context.Context, req tn.InProcessRequest, 
 // starts a new one, with the saved history.
 func (te *threadEntry) acpThreadGenerate(p Provider, storeKey string, acp *tn.ACPClient) generateStream {
 	return func(ctx context.Context, req tn.InProcessRequest, emit func(tn.StreamEvent)) (tn.InProcessResponse, error) {
-		sc := &sessClient{p: p, session: storeKey, acp: acp, turn: &acpTurn{byID: map[string]*acpCall{}}}
+		te.mu.Lock()
+		t := te.acpRec // the running turn's record (runThreadTurn)
+		te.mu.Unlock()
+		if t == nil {
+			t = &acpTurn{byID: map[string]*acpCall{}}
+		}
+		sc := &sessClient{p: p, session: storeKey, acp: acp, turn: t}
 		res, err := sc.acpGenerate(ctx, req, emit)
 		if err != nil {
 			te.mu.Lock()
@@ -260,6 +266,17 @@ func (e *Toolnexus) acpThreadPermission(te *threadEntry, p Provider, storeKey st
 		sc := &sessClient{p: p, session: storeKey, mode: te.mode, ask: te.ask}
 		te.mu.Unlock()
 		return e.acpPermission(sc, storeKey)(ctx, raw)
+	}
+}
+
+// saveFailedACP appends what an unfinished turn did to the history under key (a
+// session's, or a thread's). toolnexus has saved the prompt by then, and
+// nothing the agent did.
+func (e *Toolnexus) saveFailedACP(key string, t *acpTurn, cause string) {
+	if hist, err := e.store.Get(key); err == nil && len(hist) > 0 {
+		if err := e.store.Save(key, append(hist, map[string]any{"role": "assistant", "content": t.summary(cause)})); err != nil {
+			log.Printf("karyad: session %s: save the failed turn: %v", key, err)
+		}
 	}
 }
 
@@ -290,12 +307,7 @@ func (e *Toolnexus) acpStream(ctx context.Context, session, prompt string, h Tur
 			return
 		}
 		t.wg.Wait()
-		// toolnexus has saved the prompt by now (and nothing the agent did).
-		if hist, err := e.store.Get(session); err == nil && len(hist) > 0 {
-			if err := e.store.Save(session, append(hist, map[string]any{"role": "assistant", "content": t.summary(cause)})); err != nil {
-				log.Printf("karyad: session %s: save the failed turn: %v", session, err)
-			}
-		}
+		e.saveFailedACP(session, t, cause)
 		t.mu.Lock()
 		stopped := t.stopped
 		t.mu.Unlock()

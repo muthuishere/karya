@@ -25,7 +25,7 @@ func newID() string {
 
 // TranscriptSessions lists a core/transcript store, newest first.
 func TranscriptSessions(st *transcript.Store) Sessions {
-	return SessionsFunc(func() ([]string, error) {
+	return transcriptSessions{st: st, SessionsFunc: func() ([]string, error) {
 		infos, err := st.List()
 		if err != nil {
 			return nil, err
@@ -38,8 +38,15 @@ func TranscriptSessions(st *transcript.Store) Sessions {
 			ids = append(ids, in.ID)
 		}
 		return ids, nil
-	})
+	}}
 }
+
+type transcriptSessions struct {
+	SessionsFunc
+	st *transcript.Store
+}
+
+func (t transcriptSessions) History(id string) ([]any, error) { return t.st.Get(id) }
 
 // MemorySessions lists a Toolnexus in-memory store, newest first.
 func MemorySessions(st *tn.InMemoryConversationStore) Sessions {

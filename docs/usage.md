@@ -4,6 +4,8 @@
 
 ```
 karya                         terminal UI for this folder (-n NAME, -c, --resume ID, --resume-global, --bypass, --model <provider/model>)
+karya continue ["prompt"]     the same as -c; a prompt is sent to the continued session
+karya resume [ID]             the same as --resume ID; without an ID, pick a session
 karya -p "prompt"             one prompt, printed (--model <provider/model>, --max-turns <n>, --harness <mode>, --mode default|plan|bypass, --output-format text|json|stream-json, --trust-project-mcp; KARYA_MAX_TURNS)
 karya ask "prompt"            same as -p
 karya ask --json "prompt"     one JSON object; .final_output is the answer
@@ -67,6 +69,20 @@ Up to v0.1.8, running Karya's own tests added fake calls to it. `karya usage cle
 ## The server's log
 
 Each folder's server writes `.karya/karyad.log`. A start begins with the Karya version. Lines about a session carry its id, so `grep <id> .karya/karyad.log` gives its history. A request the provider refuses is logged with the model that refused it, the status, the error's type and code, and the field it is about (`messages.2.content.0`). A provider's message can quote your prompt, so the log keeps only its ordinary error words, with `[…]` for the rest, and leaves the whole message out when it can't tell what is quoted. The full message is in the UI. Skills that were skipped or have too long a description are one line per start.
+
+## Continue and resume
+
+```
+karya continue                  this folder's newest session (same as karya -c)
+karya continue "now fix them"   continue it and send this prompt
+karya resume <id>               one session (same as karya --resume <id>)
+karya resume                    pick a session
+```
+
+- The UI attaches as it starts: it shows the session's last messages (about 10 prompts; saved tool calls as one line each, nothing runs again), says which session it is, and `karya ctl status` reports it. `/resume <id>` shows the same. `/export` writes the whole conversation.
+- The same flags work (`--model`, `--bypass`, `-n`, ...), before or after the prompt.
+- An unknown id is an error and no session is made. With no earlier session, `karya continue` says so and starts a new one.
+- A word Karya does not know (`karya contniue`) is an error.
 
 ## Resume across agents
 

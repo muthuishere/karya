@@ -257,6 +257,7 @@ type threadEntry struct {
 	done     chan struct{}
 	client   *tn.Client
 	acp      *tn.ACPClient
+	acpRec   *acpTurn // what the running turn of an ACP agent did so far
 	harness  tn.Harness
 	toolkit  *tn.Toolkit
 	provider Provider
@@ -1240,6 +1241,14 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 			before, _ = e.store.Get(storeKey)
 		}
 
+		var rec *acpTurn
+		if acp != nil {
+			rec = &acpTurn{byID: map[string]*acpCall{}}
+			te.mu.Lock()
+			te.acpRec = rec
+			te.mu.Unlock()
+		}
+
 		var ch <-chan tn.StreamEvent
 		var serr error
 		if len(p.Exec) > 0 {
@@ -1250,10 +1259,12 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 
 		var reply strings.Builder
 		var runErr error
+		finished := false
 		if serr != nil {
 			runErr = serr
 		} else {
 			for ev := range ch {
+				finished = finished || ev.Type == "done"
 				switch ev.Type {
 				case "text":
 					reply.WriteString(ev.Delta)
@@ -1280,6 +1291,15 @@ func (e *Toolnexus) runThreadTurn(parentCtx context.Context, te *threadEntry, pr
 					}
 				}
 			}
+		}
+
+		if rec != nil && serr == nil && !finished { // as the main session's (acpStream)
+			cause := "interrupted"
+			if runErr != nil && turnCtx.Err() == nil {
+				cause = clip(runErr.Error(), acpRecordOut)
+			}
+			rec.wg.Wait()
+			e.saveFailedACP(storeKey, rec, cause)
 		}
 
 		if budget.MaxWallSeconds > 0 && errors.Is(turnCtx.Err(), context.DeadlineExceeded) {

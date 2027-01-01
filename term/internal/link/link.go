@@ -20,8 +20,8 @@ import (
 
 type Options struct {
 	Dir      string
-	Continue bool   // first submit continues the newest transcript
-	Resume   string // first submit resumes this id
+	Continue bool   // attach the newest transcript at start
+	Resume   string // attach this id at start; an unknown id fails Dial
 	Bypass   bool   // every submit runs in bypass permission mode (nothing asks)
 	Spawn    client.SpawnFunc
 }
@@ -44,7 +44,12 @@ type Link struct {
 	resume  uint64          // seq of the /resume attach; its rejection is reported, not dropped
 	left    map[string]bool // sessions this terminal switched away from; their events are ignored
 	replay  uint64          // server seqs up to this are the /resume attach's replay of older events
+	first   wire.In         // what the attach at start gave, delivered by Run
+	resumed string          // the session attached at start ("" = none)
 }
+
+// Resumed is the session attached at start, "" when there is none.
+func (l *Link) Resumed() string { return l.resumed }
 
 func Dial(ctx context.Context, o Options) (*Link, error) {
 	if o.Spawn == nil {
@@ -55,15 +60,64 @@ func Dial(ctx context.Context, o Options) (*Link, error) {
 		return nil, err
 	}
 	l := &Link{conn: conn, opts: o}
-	// Resume/continue attach at once, so a turn already running there (from
-	// another terminal or before a restart) shows up before the first submit.
 	if o.Resume != "" || o.Continue {
-		if _, err := conn.Send(cw.Frame{Kind: cw.KindAttach, Session: o.Resume, Continue: o.Resume == "" && o.Continue}); err != nil {
+		if err := l.attachAtStart(); err != nil {
 			conn.Close()
 			return nil, err
 		}
 	}
 	return l, nil
+}
+
+// attachWait bounds the server's answer to the attach at start.
+const attachWait = 15 * time.Second
+
+// attachAtStart resumes before the UI opens, so the session and what is saved
+// of it show at once, and an unknown id is an error instead of an empty screen.
+func (l *Link) attachAtStart() error {
+	o := l.opts
+	if _, err := l.conn.Send(cw.Frame{Kind: cw.KindAttach, Session: o.Resume, Continue: o.Resume == "", History: true}); err != nil {
+		return err
+	}
+	type reply struct {
+		f   cw.Frame
+		err error
+	}
+	got := make(chan reply, 1)
+	go func() {
+		f, err := l.conn.Recv() // the first frame: nothing else is subscribed yet
+		got <- reply{f, err}
+	}()
+	var r reply
+	select {
+	case r = <-got:
+	case <-time.After(attachWait):
+		return errors.New("resume: the server did not answer")
+	}
+	if r.err != nil {
+		return fmt.Errorf("resume: %w", r.err)
+	}
+	f := r.f
+	switch {
+	case f.Kind == cw.KindAttached:
+		l.session, l.resumed, l.started = f.Session, f.Session, true
+		l.turn, l.replay = f.Turn, f.Since
+		l.first = history(f, "resumed session "+f.Session)
+	case o.Resume == "" && f.Error == "no session to continue":
+		l.opts.Continue = false
+		l.first = wire.Notice{Text: "no earlier session in this folder: starting a new one"}
+	default:
+		return fmt.Errorf("resume: %s", f.Error)
+	}
+	return nil
+}
+
+func history(f cw.Frame, note string) wire.History {
+	h := wire.History{Header: header(f), Note: note}
+	for _, p := range f.Past {
+		h.Lines = append(h.Lines, wire.PastLine{Role: p.Role, Text: p.Text})
+	}
+	return h
 }
 
 func (l *Link) Close() error {
@@ -154,7 +208,7 @@ func (l *Link) Send(o wire.Out) error {
 		l.leaveLocked()
 		delete(l.left, o.ID)
 		l.session, l.started = o.ID, true
-		seq, err := l.conn.Send(cw.Frame{Kind: cw.KindAttach, Session: o.ID})
+		seq, err := l.conn.Send(cw.Frame{Kind: cw.KindAttach, Session: o.ID, History: true})
 		l.resume = seq
 		return err
 	default:
@@ -191,6 +245,13 @@ func (l *Link) leaveLocked() {
 // drops it reconnects and re-attaches, so events missed meanwhile are
 // replayed; it returns only when that fails or the link is closed.
 func (l *Link) Run(deliver func(wire.In)) error {
+	l.mu.Lock()
+	first := l.first
+	l.first = nil
+	l.mu.Unlock()
+	if first != nil {
+		deliver(first)
+	}
 	for {
 		l.mu.Lock()
 		conn := l.conn
@@ -260,7 +321,14 @@ func (l *Link) Run(deliver func(wire.In)) error {
 				})
 			}
 			l.recover = false
+			asked := l.resume != 0 && f.ReplyTo == l.resume // /resume
+			if asked {
+				l.resume = 0
+			}
 			l.mu.Unlock()
+			if asked {
+				deliver(history(f, ""))
+			}
 			continue
 		}
 		if f.Seq != 0 {

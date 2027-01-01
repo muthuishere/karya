@@ -255,6 +255,10 @@ func (m *Model) finishImport(v wire.Result) {
 
 // switchSession makes id the current session: /resume and the picker share it.
 func (m *Model) switchSession(id, note string) {
+	if id == m.session { // the link has nothing to switch: keep the screen
+		m.tr.addNote("already in this session")
+		return
+	}
 	m.cfg.Send(wire.Resume{ID: id})
 	m.session = id
 	m.tr.reset()

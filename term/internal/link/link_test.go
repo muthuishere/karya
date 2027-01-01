@@ -112,6 +112,9 @@ func TestLinkRoundTrip(t *testing.T) {
 			return nil
 		}
 	}
+	if h, ok := next().(wire.History); !ok || h.Session != "s1" {
+		t.Fatalf("attached at start = %+v", h)
+	}
 	if in := next().(wire.Text); in.Delta != "hello" || in.Session != "s1" || in.Turn != "1" {
 		t.Fatalf("text = %+v", in)
 	}
@@ -177,7 +180,7 @@ func TestLinkQueryAndNewSessionLeavesOldEvents(t *testing.T) {
 		}
 		return nil
 	}
-	time.Sleep(100 * time.Millisecond) // let attached land so the session is s1
+	next() // the history of the attach at start: the session is s1
 	l.Send(wire.Query{Name: "tools"})
 	if r, ok := next().(wire.Result); !ok || r.Output != "q:tools:s1" {
 		t.Fatalf("result = %#v", r)
@@ -264,6 +267,9 @@ func TestLinkReportsTurnLostInServerRestart(t *testing.T) {
 	for {
 		select {
 		case in := <-ins:
+			if _, ok := in.(wire.History); ok {
+				continue
+			}
 			if n, ok := in.(wire.Notice); ok {
 				sawNotice = strings.Contains(n.Text, "reconnected")
 				continue

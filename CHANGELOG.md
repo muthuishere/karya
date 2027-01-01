@@ -24,10 +24,16 @@ What changed for people who use Karya, newest first. Each GitHub release shows i
 - `npm install -g @muthuishere/karya`. The package has no install script, which npm 12, pnpm and bun do not run: the first start downloads the release and checks its SHA-256.
 - It also works when the package folder is not writable (`sudo npm install -g`): the binary then goes to your user cache folder.
 
-### Known
+### Continue and resume
 
-- `--resume` and `-c` open an empty screen until your first message; the session is there (#18).
-- A failed turn of a thread that an ACP agent runs is not saved (#14).
+- New: `karya continue` (the same as `karya -c`), `karya continue "<prompt>"`, and `karya resume [ID]` (without an ID it opens the session picker).
+- `-c`, `--resume ID` and `/resume ID` show the session's last messages as the UI starts, also after the server restarted, and `karya ctl status` reports the session (#18).
+- An unknown session id is an error at start. With no earlier session, `-c` says so and starts a new one.
+- A word after `karya` that is not a command is now an error; before, it was ignored and a new session started.
+
+### Threads run by agent CLIs
+
+- A failed or cancelled turn of a thread that an ACP agent runs is saved in the thread, like the main session's: the text so far, the tool calls and the reason (#14).
 
 ## 0.1.10 - 2026-12-29
 

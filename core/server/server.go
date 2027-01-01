@@ -328,6 +328,11 @@ type session struct {
 	retry  chan struct{} // /retry ends a rate-limit wait (fallback.go)
 	state  string        // last state emitted (wire.StateIdle, ...); "" = idle, never ran
 
+	// past is the saved conversation from before this process's first turn
+	// here (history.go).
+	past    []wire.Line
+	pastSet bool
+
 	// Replay buffer for attach: the newest emitted frames, bounded by count
 	// and bytes. evicted is the seq of the newest frame dropped from it.
 	buf      []wire.Frame
@@ -638,6 +643,9 @@ func (s *Server) attach(c *conn, f wire.Frame) {
 	if ss.active != nil {
 		a.Turn = ss.active.no
 	}
+	if f.History && f.ThreadID == "" {
+		a.Past = s.pastLocked(ss)
+	}
 	c.send(s, a)
 	for _, b := range ss.buf {
 		if b.Seq > f.Since && c.matchesThread(id, b.ThreadID) {
@@ -768,6 +776,7 @@ func (s *Server) run(ss *session, t *turn, prompt, mode string) {
 		s.lastBusy = time.Now()
 		s.mu.Unlock()
 	}()
+	s.keepPast(ss)
 	status, msg := s.drive(ss, t, prompt, mode)
 	t.cancel()
 	if t.end != nil {

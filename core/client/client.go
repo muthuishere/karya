@@ -200,6 +200,11 @@ func (c *Conn) Send(f wire.Frame) (uint64, error) {
 	c.mu.Lock()
 	c.seq++
 	f.Seq = c.seq
+	// An attach from the start asks for events already seen to come again
+	// (a switch back to a session): stop treating them as duplicates.
+	if f.Kind == wire.KindAttach && f.Since == 0 && f.Session != "" {
+		c.seen.Forget(f.Session)
+	}
 	f.V = wire.Version
 	f.Token = c.token
 	c.mu.Unlock()
@@ -215,7 +220,10 @@ func (c *Conn) Recv() (wire.Frame, error) {
 		if err != nil {
 			return f, err
 		}
-		if !c.seen.Accept(f) {
+		c.mu.Lock()
+		fresh := c.seen.Accept(f)
+		c.mu.Unlock()
+		if !fresh {
 			continue
 		}
 		return f, nil
