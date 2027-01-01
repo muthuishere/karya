@@ -2,6 +2,12 @@
 
 What changed for people who use Karya, newest first. Each GitHub release shows its section of this file.
 
+## Unreleased
+
+### Fixed
+
+- `karya providers test` works for a local provider with `noKey: true`. It failed with "no API key", although sessions worked (#19).
+
 ## 0.2.1 - 2027-01-02
 
 ### Cheaper

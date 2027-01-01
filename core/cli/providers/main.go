@@ -143,6 +143,9 @@ func test(ctx context.Context, reg *providers.Registry, res providers.Resolved, 
 			return fail(fmt.Errorf("%s: $%s is not set (karya connect %s)", p.ID, keyEnv, p.ID))
 		}
 	}
+	if p.NoKey {
+		keyVal = "no-key" // not a secret: a local server ignores it, and toolnexus needs some value (as in a session)
+	}
 	var headers map[string]string
 	if len(p.Headers) > 0 {
 		if headers, err = p.ResolveHeaders(keyFunc); err != nil {
