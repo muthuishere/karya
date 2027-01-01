@@ -1,6 +1,6 @@
 ---
 name: karya
-description: How Karya itself works and is configured — add or fix a provider, API key or model (providers.yaml, karya connect, secrets:, sec:/env:/dotenv:/${cmd} references, headers), pick a provider or model (/provider, /model, /models), local servers (ollama, lmstudio), ACP agents (claude, codex, grok), /clear handover and crossmem memory, karya -p, karya acp, and how to report a Karya bug as a GitHub issue. Load when the user asks how to do anything in Karya, something in Karya misbehaves, or a provider/model/key fails.
+description: How Karya itself works and is configured — add or fix a provider, API key or model (providers.yaml, karya connect, secrets:, sec:/env:/dotenv:/${cmd} references, headers), pick a provider or model (/provider, /model, /models), local servers (ollama, lmstudio), ACP agents (claude, codex, grok, copilot, kimi, devin, opencode), /clear handover and crossmem memory, karya -p, karya acp, and how to report a Karya bug as a GitHub issue. Load when the user asks how to do anything in Karya, something in Karya misbehaves, or a provider/model/key fails.
 ---
 
 # Karya: configuring it, and reporting what breaks
@@ -20,7 +20,7 @@ You are running inside Karya, a coding agent that works in one project folder. T
 | `<folder>/.crossmem/` | what other agents (claude, codex, copilot, devin, opencode) did here | written by `crossmem update` after `/clear`; needs the `crossmem` CLI |
 | `~/.karya/skills.json`, `<folder>/.karya/skills.json` | `{ "pinned": ["name"] }` skills always listed in the prompt | |
 
-Skills are read from `.claude/skills`, `.agents/skills`, `.opencode/skills` in the folder, then `~/.claude/skills`, `~/.agents/skills`, `~/.config/opencode/skills`. MCP servers come from the usual `.mcp.json` style configs. A folder's own servers (its `.mcp.json`, `opencode.json` or project extensions) do not start until the user runs `/mcp trust`, and changing one asks again; `/mcp` shows which are held back. Headless runs (`karya -p`, `karya ask`, `karya acp`) skip them with one stderr line unless given `--trust-project-mcp` or `KARYA_TRUST_PROJECT_MCP=1`.
+Skills: in the folder, and again in your home directory, Karya uses the first of `.agents/skills`, `.claude/skills` and `.opencode/skills` that has skills (in your home directory the last one is `~/.config/opencode/skills`). MCP servers come from the usual `.mcp.json` style configs. A folder's own servers (its `.mcp.json`, `opencode.json` or project extensions) do not start until the user runs `/mcp trust`, and changing one asks again; `/mcp` shows which are held back. Headless runs (`karya -p`, `karya ask`, `karya acp`) skip them with one stderr line unless given `--trust-project-mcp` or `KARYA_TRUST_PROJECT_MCP=1`.
 
 ## providers.yaml
 

@@ -1,7 +1,7 @@
 # Exec providers: bring your own adapter
 
 An `exec` provider is a program you write. Karya runs it once per turn, and it answers however you choose: a model API, a local model, another agent's CLI, a script.
-Karya ships no adapters of this kind. You own the adapter and you are responsible for the terms of whatever it calls.
+Karya ships no adapter programs (its one built-in text CLI entry is `agy`). You own the adapter and you are responsible for the terms of whatever it calls.
 
 > **Your accounts, your terms.** An adapter runs on whatever login or key it uses. Karya never sees it and never bills for it. Check the terms of every service your adapter calls.
 

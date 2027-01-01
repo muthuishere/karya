@@ -84,7 +84,7 @@ type, so a new picker is covered without a new ctl command.
 | sub-agents (`ctrl+a`, full-screen view) | `key ctrl+a`, `select`; the view is menu kind `agent`, `key esc` returns | not covered by a test (needs a sub-agent run) |
 | permission prompt | `wait asking`, `menu` (kind `prompt`), `approve [--always]`, `deny`, `select` | e2e (approve, deny), ui (always) |
 | question or hook ask | same as the permission prompt; `type` an answer then `key enter` for free text | ui |
-| mode (default or bypass) | `key shift+tab`, `status` (`mode`) | e2e |
+| mode (default, plan or bypass) | `key shift+tab`, `status` (`mode`) | e2e |
 | scroll and transcript | `key pgup pgdown ctrl+end` | not covered by a test |
 | sessions and resume | `send /sessions`, `read`; `send /resume ID` | not covered by a test |
 | queued input | `send --queue`, `queue list`, `wait queue-empty` | e2e |
@@ -94,10 +94,9 @@ type, so a new picker is covered without a new ctl command.
 | worktree exit prompt (`--worktree`) | runs after the UI and its socket close: not reachable | none |
 | cancel and quit | `key esc` cancels a turn; `key ctrl+c` or `send /quit` exits | e2e (quit removes the socket) |
 
-Not reported: a `compacting` state, code mode on or off, and background
-jobs. The server sends the UI no signal for any of them (only a
-"context compacted" note afterwards), and this build has no `/codemode`
-command.
+Not reported: a `compacting` state, code mode on or off, the harness, and
+background jobs. `status` has no field for them; `read` shows the screen,
+whose status line names code mode and any harness other than `standard`.
 
 ## Windows
 

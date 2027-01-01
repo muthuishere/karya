@@ -10,6 +10,13 @@ karya ask --json "prompt"     one JSON object; .final_output is the answer
 karya code check|ops          Code Mode script checks (docs/code-mode.md)
 karya ctl ...                 drive a running UI from scripts (docs/ctl.md)
 karya connect                 add a provider key
+karya providers test <id[/model]>   check a provider with one tiny request (--json)
+karya rewind [N]              go back N prompts in the newest session (--resume ID, --json)
+karya export [path]           write the newest session as Markdown (--session ID)
+karya thread <cmd>            persistent threads: list, spawn, send, read, watch, stop, archive
+karya mcp                     serve the thread tools over MCP stdio
+karya acp                     Agent Client Protocol on stdio, for editors
+karya usage clean [--apply]   find (and remove) test rows in the usage ledger
 karya doctor                  check the setup: disk access, server, keys, MCP (--json, --dir, --open-settings)
 karya serve                   the folder's server in the foreground (normally started for you)
 karya --version
@@ -326,7 +333,7 @@ See `docs/specs/multiagent-orchestration.md` and `docs/research/subagent-styles.
 
 ## ToolNexus Harnesses (`standard`, `freehand`, `codemode`)
 
-Karya runs on ToolNexus (pre-release `v0.32.1-0.20261220155131-bb057678128f`) and supports three selectable harness styles for HTTP API providers (ACP/exec providers always keep their own loop):
+Karya runs on ToolNexus (pre-release `v0.32.1-0.20261220155131-bb057678128f`) and supports three selectable harness styles for the models it calls itself. Agent CLIs (claude, codex, grok, copilot, kimi, opencode, devin, agy, and exec providers you add) run their own tools: no harness applies to them, and the status bar says `harness off`.
 
 | Harness | Behavior | Runtime requirements |
 |---|---|---|
