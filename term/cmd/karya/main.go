@@ -75,6 +75,8 @@ func run(args []string) int {
 			return prompt.RewindMain(args[1:])
 		case "export": // karya export [path] [--session ID]: write a session as Markdown
 			return prompt.ExportMain(args[1:])
+		case "continue", "resume":
+			return tui.Command(args[0], args[1:])
 		case "version", "--version":
 			fmt.Println("karya", tui.BuildVersion())
 			return 0
@@ -104,6 +106,10 @@ func printMode(args []string) ([]string, bool) {
 
 const usage = `karya                 terminal UI for this folder
                       (-n/--name NAME, --file FILE_ID:PATH, -c, --resume ID, --resume-global, --bypass)
+karya continue ["prompt"]
+                      the same as karya -c: this folder's newest session with its last messages;
+                      a prompt is sent to it. With no earlier session, a new one starts
+karya resume [ID]     the same as --resume ID; without an ID, pick a session
 karya ask "prompt"    same as -p; --json prints one JSON object (.final_output is the answer)
 karya --worktree [name]
                       the same, in a new git worktree next to the repo

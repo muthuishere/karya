@@ -26,7 +26,9 @@ import (
 var ResumeArgv = []string{"karya-term", "--resume"}
 
 // Main runs the terminal UI and returns the exit code.
-func Main(args []string) int {
+func Main(args []string) int { return run("", args) }
+
+func run(sub string, args []string) int {
 	args, wf := splitWorktreeFlags(args)
 	fl := flag.NewFlagSet("karya", flag.ContinueOnError)
 	useFake := fl.Bool("fake", false, "run against the fake stream, no server")
@@ -43,8 +45,28 @@ func Main(args []string) int {
 	fl.StringVar(&name, "n", "", "short for --name")
 	var files multiFlag
 	fl.Var(&files, "file", "stage a stored file into this folder at startup: file_id:relative_path (repeatable, at most 20)")
-	if err := fl.Parse(args); err != nil {
+	words, err := parseInterleaved(fl, args)
+	if err != nil {
 		return 2
+	}
+	cmdArg := sub // set when main.go took the command word off args
+	if sub == "" {
+		sub, words = commandWord(words)
+	}
+	prompt, id, err := subcommandWords(sub, words)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "karya:", err)
+		return 2
+	}
+	switch sub {
+	case "continue":
+		*cont = true
+	case "resume":
+		if id != "" {
+			*resume = id
+		} else if *resume == "" {
+			*resumeGlobal = true // no id: pick one
+		}
 	}
 	if err := checkTmux(wf); err != nil {
 		fmt.Fprintln(os.Stderr, "karya:", err)
@@ -77,6 +99,9 @@ func Main(args []string) int {
 		orig := wd
 		wd = wt.Path
 		if wf.tmux {
+			if cmdArg != "" {
+				args = append([]string{cmdArg}, args...)
+			}
 			return launchTmux(wt, args)
 		}
 		// Registered before the link's Close, so it runs after it.
@@ -89,6 +114,7 @@ func Main(args []string) int {
 	}
 
 	var send func(wire.Out)
+	resumed := false // a session was attached: its history comes before prompt
 	if *useFake {
 		send = fakeSender(ctx, *rate, func() *tea.Program { return p })
 	} else {
@@ -98,6 +124,7 @@ func Main(args []string) int {
 			return 1
 		}
 		defer l.Close()
+		resumed = l.Resumed() != ""
 		var dead atomic.Bool // the link is gone for good: sends cannot succeed
 		send = newSender(l.Send, func(in wire.In) { go p.Send(ui.InMsg{In: in}) }, dead.Load)
 		go func() {
@@ -131,10 +158,10 @@ func Main(args []string) int {
 			switchModel = *model
 		}
 	})
-	m := ui.New(ui.Config{Model: *model, SwitchModel: switchModel, Folder: filepath.Base(wd), Dir: wd, Bypass: *bypass, Send: send, OnState: onState, OnIdentity: latest(ids), Worktree: uiWorktree(wt), UX: ux, ResumeGlobal: *resumeGlobal})
+	m := ui.New(ui.Config{Model: *model, SwitchModel: switchModel, Folder: filepath.Base(wd), Dir: wd, Bypass: *bypass, Send: send, OnState: onState, OnIdentity: latest(ids), Worktree: uiWorktree(wt), UX: ux, ResumeGlobal: *resumeGlobal, Prompt: prompt, AwaitHistory: resumed})
 	p = tea.NewProgram(m)
 	stopCtl := startCtl(canonDir(wd), p, ids)
-	_, err := p.Run()
+	_, err = p.Run()
 	stopCtl()
 	m.ReleaseName()
 	if err != nil {

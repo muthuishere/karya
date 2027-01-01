@@ -87,6 +87,10 @@ karya --model ollama/qwen3:30b
 # Interactive terminal UI
 karya
 
+# Go on with this folder's last session, or pick an older one
+karya continue
+karya resume
+
 # One-shot prompt (text or JSON)
 karya -p "explain the changes in this repository"
 karya ask --json "summarize the failing tests" | jq -r .final_output

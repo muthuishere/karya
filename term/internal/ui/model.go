@@ -49,6 +49,10 @@ type Config struct {
 	UX UX
 	// ResumeGlobal opens the cross-agent resume picker at start (--resume-global).
 	ResumeGlobal bool
+	// Prompt is submitted once at start (karya continue "<prompt>").
+	// AwaitHistory: a session was attached, so Prompt goes after its history.
+	Prompt       string
+	AwaitHistory bool
 	// Worktree is set when the session runs in a --worktree worktree. The
 	// footer shows it; a status-line payload exposes Path as
 	// workspace.git_worktree and Name as worktree.name.
@@ -63,6 +67,8 @@ type WorktreeInfo struct {
 }
 
 type Model struct {
+	promptDue, promptSent bool // Config.Prompt (history.go)
+
 	cfg             Config
 	w, h            int
 	tr              *transcript
@@ -214,6 +220,9 @@ func (m *Model) Init() tea.Cmd {
 	if m.cfg.ResumeGlobal {
 		return tea.Batch(waitImage, m.openGlobalResume())
 	}
+	if m.cfg.Prompt != "" && !m.cfg.AwaitHistory {
+		return tea.Batch(waitImage, func() tea.Msg { return initialPromptMsg{} })
+	}
 	return waitImage
 }
 
@@ -271,8 +280,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	prev := m.session
 	mm, cmd := m.update(msg)
+	post := m.postUpdate(prev) // the session's saved name is claimed before a prompt goes
+	promptCmd := m.sendInitialPrompt()
 	m.reportState()
-	return mm, tea.Batch(cmd, uxCmd, m.postUpdate(prev), m.listMentions())
+	return mm, tea.Batch(cmd, uxCmd, post, promptCmd, m.listMentions())
 }
 
 // reportState tells OnState the current state; the receiver skips repeats.
@@ -292,6 +303,9 @@ func (m *Model) reportState() {
 
 func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case initialPromptMsg:
+		m.promptDue = true
+		return m, nil
 	case tea.WindowSizeMsg:
 		m.outer, m.h = msg.Width, msg.Height
 		m.w = max(20, msg.Width-margin*2)
@@ -408,6 +422,25 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// submitText sends what was typed as a prompt and draws it.
+func (m *Model) submitText(text string) tea.Cmd {
+	sent := text // "//x" goes as typed: the server strips the escape and never expands it
+	if strings.HasPrefix(text, "//") {
+		text = text[1:]
+	}
+	m.hist = append(m.hist, sent) // as typed: a recalled "//x" stays a prompt
+	m.histAt = len(m.hist)
+	m.turn++
+	m.tr.addUser(text) // as typed: the tokens, not the pasted bulk
+	m.tr.offset = 0
+	m.cfg.Send(wire.Submit{Text: m.pastes.expand(sent), Bypass: m.bypass, Mode: m.permMode()})
+	m.autoName(text)
+	m.stats.start(text)
+	was := m.busy
+	m.busy = true // working from the moment it is sent
+	return m.startSpin(was)
+}
+
 func (m *Model) handleIn(in wire.In) {
 	if h, ok := in.(interface{ Hdr() wire.Header }); ok && h.Hdr().Session != "" {
 		if _, isResult := in.(wire.Result); !isResult { // a result echoes the asker's session, maybe stale
@@ -415,6 +448,8 @@ func (m *Model) handleIn(in wire.In) {
 		}
 	}
 	switch v := in.(type) {
+	case wire.History:
+		m.showHistory(v)
 	case wire.Text:
 		m.busy = true
 		m.tr.appendText(v.Delta)
@@ -659,6 +694,9 @@ func (m *Model) handleIn(in wire.In) {
 		}
 		if v.Error {
 			m.tr.addErr(v.Output)
+			if v.Query == "resume" { // the server refused it: there is no such session
+				m.session = ""
+			}
 			break
 		}
 		if v.Query == "rewind" { // first line says what happened; the dropped prompt goes back to the composer
@@ -851,22 +889,9 @@ func (m *Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.comp.Reset()
 			return m, cmd
 		}
-		sent := text // "//x" goes as typed: the server strips the escape and never expands it
-		if strings.HasPrefix(text, "//") {
-			text = text[1:]
-		}
-		m.hist = append(m.hist, sent) // as typed: a recalled "//x" stays a prompt
-		m.histAt = len(m.hist)
-		m.turn++
-		m.tr.addUser(text) // as typed: the tokens, not the pasted bulk
-		m.tr.offset = 0
-		m.cfg.Send(wire.Submit{Text: m.pastes.expand(sent), Bypass: m.bypass, Mode: m.permMode()})
-		m.autoName(text)
-		m.stats.start(text)
-		was := m.busy
-		m.busy = true // working from the moment it is sent
+		cmd := m.submitText(text)
 		m.comp.Reset()
-		return m, m.startSpin(was)
+		return m, cmd
 	case "tab":
 		if m.complete() {
 			return m, nil

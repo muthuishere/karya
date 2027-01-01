@@ -119,6 +119,10 @@ type Frame struct {
 	// some of those events were no longer buffered.
 	Since     uint64 `json:"since,omitempty"`
 	Truncated bool   `json:"truncated,omitempty"`
+	// attach: also send the saved conversation. attached: Past is it, for
+	// display only (what the replayed events do not already hold).
+	History bool   `json:"history,omitempty"`
+	Past    []Line `json:"past,omitempty"`
 
 	// state / attached: what the session is doing (StateIdle, ...).
 	State string `json:"state,omitempty"`
@@ -170,6 +174,12 @@ type Frame struct {
 	TokensAfter  int64  `json:"tokens_after,omitempty"`
 }
 
+// Line is one line of a saved conversation.
+type Line struct {
+	Role string `json:"role"` // user | assistant | tool | note
+	Text string `json:"text"`
+}
+
 // Todo is one item of the todo strip.
 type Todo struct {
 	Text   string `json:"text"`
@@ -207,6 +217,9 @@ type UsagePart struct {
 // per session. A reconnecting client keeps its tracker so replays and
 // out-of-order frames are detected.
 type SeqTracker struct{ last map[string]uint64 }
+
+// Forget drops what was seen of session, so its events are accepted again.
+func (t *SeqTracker) Forget(session string) { delete(t.last, session) }
 
 // Accept reports whether f is new (seq greater than the last seen for its
 // session). Frames without seq or session are always accepted.

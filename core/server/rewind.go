@@ -143,7 +143,8 @@ func queryRewind(s *Server, ctx context.Context, session, arg string) (string, e
 	}
 	if ss := s.lookup(session); ss != nil { // a re-attach must not redraw the dropped turns
 		ss.mu.Lock()
-		ss.buf, ss.bufBytes = nil, 0
+		ss.buf, ss.bufBytes, ss.evicted = nil, 0, 0
+		ss.past, ss.pastSet = nil, false
 		ss.mu.Unlock()
 	}
 	return fmt.Sprintf("rewound %d prompt(s): %d messages removed, %d left. %s\n\nprompt: %s", n, res.Removed, res.Remaining, rewindFiles(e.root, res), res.Prompt), nil
