@@ -55,6 +55,18 @@ You can close the terminal while Karya works. It keeps going, and `karya continu
 - **API keys:** Anthropic, OpenAI, Google, OpenRouter and more. `karya connect` lists them.
 - **Local models:** Ollama and LM Studio.
 
+## It fits your setup
+
+Nothing to move or rewrite. Karya uses what you already have:
+
+- **Your models:** switch any time with `/models`, even in the middle of a session.
+- **Your rules:** `AGENTS.md` and `CLAUDE.md`.
+- **Your skills:** from `.agents`, `.claude` or `.opencode` (the first one that has skills).
+- **Your MCP servers:** from Claude Code and OpenCode configs, and `.mcp.json` once you trust the project.
+- **Your past sessions:** `karya --resume-global` brings in work from Claude Code, Codex, Copilot, Devin and OpenCode. It needs the `crossmem` CLI.
+
+An agent CLI such as Codex keeps using its own tools and settings.
+
 ## What it is not
 
 - **Not a model.** You bring your own.
