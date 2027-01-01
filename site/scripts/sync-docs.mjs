@@ -12,6 +12,7 @@ const out = join(here, '..', 'src', 'content', 'docs');
 const REPO = 'https://github.com/muthuishere/karya';
 
 const pages = [
+  { from: 'docs/help.md', slug: 'help', order: 5, summary: 'Common problems and how to fix them yourself.' },
   { from: 'docs/usage.md', slug: 'usage', order: 10, summary: 'Every command: models, fallback, harnesses, /usage and prices.json, resume, rewind, compact, export, hooks, extensions, install.' },
   { from: 'docs/code-mode.md', slug: 'code-mode', order: 20, summary: 'The model writes short JavaScript that calls Karya tools, in an in-process REPL.' },
   { from: 'docs/ctl.md', slug: 'ctl', order: 30, summary: 'Drive a running terminal UI from scripts and tests.' },

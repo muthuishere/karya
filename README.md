@@ -72,10 +72,11 @@ An agent CLI such as Codex keeps using its own tools and settings.
 - **Not a model.** You bring your own.
 - **Not a web or desktop app.** For a browser or your phone, run Karya in [Klark](https://github.com/muthuishere/klark).
 
-Karya is young and changes fast. [Tell us](https://github.com/muthuishere/karya/issues) when something breaks.
+Karya is young and changes fast. Something wrong? Run `karya doctor`, then see [Help](docs/help.md).
 
 ## Learn more
 
+- **[Help](docs/help.md): common problems and how to fix them**
 - [Using Karya](docs/usage.md): every command and setting
 - [Reference](docs/reference.md): harnesses, requirements, features, building from source
 - [Changelog](CHANGELOG.md)

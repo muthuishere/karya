@@ -19,5 +19,6 @@ export const NAV = [
   { href: '/features/', label: 'Features' },
   { href: '/install/', label: 'Install' },
   { href: '/docs/', label: 'Docs' },
+  { href: '/docs/help/', label: 'Help' },
   { href: '/blog/', label: 'Blog' },
 ];
