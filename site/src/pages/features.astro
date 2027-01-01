@@ -104,7 +104,7 @@ karya ctl read --lines 40`;
 
       <h2 id="headless">Headless: karya -p and karya ask</h2>
       <Cmd code={snip1} />
-      <p>The JSON object has <code>session</code>, <code>turn</code>, <code>status</code>, <code>error</code>, <code>text</code>, <code>final_output</code>, <code>tool_calls</code> and <code>usage</code>. The session id also goes to stderr, so a pipe gets clean JSON. Other subcommands: <code>karya rewind</code>, <code>karya export</code>, <code>karya providers test</code>, <code>karya code check|ops</code>, <code>karya thread ...</code>, <code>karya ctl ...</code>, <code>karya connect</code>, <code>karya acp</code>, <code>karya mcp</code>, <code>karya serve</code>.</p>
+      <p>The JSON object has <code>session</code>, <code>turn</code>, <code>status</code>, <code>error</code>, <code>text</code>, <code>final_output</code>, <code>tool_calls</code> and <code>usage</code>. The session id also goes to stderr, so a pipe gets clean JSON. Other subcommands: <code>karya rewind</code>, <code>karya export</code>, <code>karya providers test</code>, <code>karya usage clean</code>, <code>karya doctor</code>, <code>karya code check|ops</code>, <code>karya thread ...</code>, <code>karya ctl ...</code>, <code>karya connect</code>, <code>karya acp</code>, <code>karya mcp</code>, <code>karya serve</code>.</p>
 
       <h2 id="providers">Providers and models</h2>
       <p>Model ids are <code>provider/model</code>. The model list comes live from each provider's <code>/models</code> endpoint (cached for a week; "Reload models" asks again).</p>
@@ -148,7 +148,7 @@ karya ctl read --lines 40`;
       </ul>
 
       <h2 id="usage">Usage ledger and configurable pricing</h2>
-      <p>Every model call whose provider reports usage appends a line to <code>~/.karya/usage/YYYY-MM.jsonl</code> (mode 0600) with token counts and metadata only, never prompts, responses or keys. <code>/usage [today|week|month|all] [folder|all]</code> turns it into tokens, cache, cost, turns, tools and models. Sub-agents, threads and compaction are included and shown by role. ACP and exec agents make their own model calls, which Karya does not see.</p>
+      <p>Every model call whose provider reports usage appends a line to <code>~/.karya/usage/YYYY-MM.jsonl</code> (mode 0600) with token counts and metadata only, never prompts, responses or keys. <code>/usage [today|week|month|all] [folder|all]</code> turns it into tokens, cache, cost, turns, tools and models. Sub-agents, threads and compaction are included and shown by role. ACP agents make their own model calls: each prompt sent to one is recorded with unknown tokens and left out of the totals. Exec agents' calls are not recorded.</p>
       <Cmd lang="json" title="~/.karya/prices.json (USD per 1M tokens, merged over shipped defaults)" code={snip4} />
       <p>Lookups go from exact <code>provider/model</code> to wildcards. Unknown models report <code>unknown</code>, never an estimated <code>$0</code>; local or subscription models marked <code>na</code> report <code>na</code>.</p>
 
@@ -197,7 +197,7 @@ karya ctl read --lines 40`;
       </ul>
 
       <h2 id="permissions">Permissions</h2>
-      <p>Two modes: <b>default</b> asks before anything that is not read-only, and <b>bypass</b> never asks. Shift+Tab or <code>--bypass</code> switches. A permission prompt that cannot be answered fails closed. ACP agents' own permission requests go through the same prompt (yes, no, and always when the agent offers it).</p>
+      <p>Three modes: <b>default</b> asks before anything that is not read-only, <b>plan</b> is read-only, and <b>bypass</b> never asks. Shift+Tab cycles them; headless, use <code>--mode plan|bypass</code> or <code>--bypass</code>. A permission prompt that cannot be answered fails closed. ACP agents' own permission requests go through the same prompt (yes, no, and always when the agent offers it).</p>
 
       <h2 id="hooks">Hooks</h2>
       <p>Lifecycle hooks fire on every harness. Events include <code>Setup</code>, <code>SessionStart</code>, <code>UserPromptSubmit</code>, <code>PreToolUse</code>, <code>PostToolUse</code>, <code>PostToolUseFailure</code>, <code>PostToolBatch</code>, <code>PermissionRequest</code>, <code>Notification</code>, <code>Stop</code>, <code>StopFailure</code>, <code>PreCompact</code>, <code>SubagentStart</code>, <code>PreModelSwitch</code>, <code>ConfigChange</code>, <code>FileChanged</code>, <code>WorktreeCreate</code> and more.</p>

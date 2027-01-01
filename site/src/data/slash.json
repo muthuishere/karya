@@ -136,6 +136,10 @@
   "list and switch to persistent child threads"
  ],
  [
+  "/tell <agent> <message>",
+  "message a thread or a running sub-agent; it reads it before its next model call"
+ ],
+ [
   "/watches",
   "this session's listeners"
  ],

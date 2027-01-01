@@ -4,6 +4,8 @@ summary: "Karya: one Go binary, a server per folder, and three ways for the mode
 date: 2026-12-20
 ---
 
+*Update, 2027-01-01: this post was written at v0.1.8. Two things in it no longer hold. Other agents also let you change parts of how the model works (tools, system prompt, code mode), so read "not something I get to pick" as my wish for a ready-made switch, not as a fact about them. And sub-agents, threads and compaction are now in the usage ledger.*
+
 I use coding agents every day. Claude Code, Codex, OpenCode.
 
 I keep switching models. That part is easy now. A new model comes out, you change one line, you try it.

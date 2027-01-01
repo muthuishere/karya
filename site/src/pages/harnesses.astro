@@ -11,7 +11,7 @@ const toc = [
   ['codemode', 'codemode (Code Mode)'],
   ['select', 'Selecting a harness'],
   ['codemode-switch', '/harness vs /codemode'],
-  ['providers', 'ACP and exec providers'],
+  ['providers', 'Which harness works where'],
   ['choose', 'Which one to use'],
 ];
 const snip1 = `const hits = await tools.grep({pattern: "func ParseHarness", path: "core"});
@@ -20,7 +20,7 @@ const issues = await mcp.github.search_issues({q: "harness"});
 const src = await tools.read({path: "core/server/harness.go"});
 const test = await $\`cd core && go test ./server/...\`;`;
 const snip2 = `# in the terminal UI
-/harness                 # harness: standard (default) ... available: standard, freehand, codemode
+/harness                 # opens the harness picker
 /harness freehand        # applies from the next message
 /harness reset
 
@@ -110,7 +110,7 @@ const snip3 = `{ "harness": "freehand" }`;
       <h2 id="select">Selecting a harness</h2>
       <p>Highest precedence first. A session override beats everything below it.</p>
       <ol class="steps">
-        <li><b>Per session, in the terminal UI.</b> <code>/harness standard|freehand|codemode|reset</code> (alias <code>/mode</code>). With no argument it prints the current harness and why. <code>reset</code> drops the override.</li>
+        <li><b>Per session, in the terminal UI.</b> <code>/harness standard|freehand|codemode|reset</code> (alias <code>/mode</code>). With no argument it opens a picker. <code>reset</code> drops the override.</li>
         <li><b>Per call, headless.</b> <code>karya -p --harness freehand "..."</code> or <code>karya ask --harness codemode "..."</code>. It applies to the new session that call starts; with <code>-c</code> it sets the folder server's default instead, until <code>/harness reset</code> or a restart.</li>
         <li><b>Per server.</b> <code>karya serve --harness freehand</code>.</li>
         <li><b>Environment.</b> <code>KARYA_HARNESS=freehand</code>, read by the folder's server process. A server that is already running keeps its value; restart it, or use <code>/harness</code>.</li>
@@ -123,8 +123,15 @@ const snip3 = `{ "harness": "freehand" }`;
       <h2 id="codemode-switch">/harness codemode vs /codemode on</h2>
       <p>Code Mode can also be turned on inside the <code>standard</code> harness, with <code>/codemode on</code>, <code>KARYA_CODE_MODE=on</code> or <code>"code_mode": &#123;"enabled": true&#125;</code> in <code>~/.karya/karya.json</code>, with per-model rules (<code>on</code>, <code>off</code>, <code>auto</code>). The harness decides first: the <code>codemode</code> harness always runs scripts, and <code>freehand</code> never does. A folder's own config can turn Code Mode off but never on, so a cloned repo cannot switch you into it.</p>
 
-      <h2 id="providers">ACP and exec providers keep their own loop</h2>
-      <p>Harnesses apply to HTTP API providers. When the model is an agent CLI reached over ACP (claude, codex, copilot, grok, kimi, devin, opencode) or an exec provider (such as <code>agy</code>), that agent brings its own tools, so Karya reports the harness as <code>standard</code> with the reason "provider brings its own tools", and Code Mode is always off.</p>
+      <h2 id="providers">Which harness works where</h2>
+      <table>
+        <thead><tr><th>What runs the session</th><th><code>standard</code></th><th><code>freehand</code></th><th><code>codemode</code></th></tr></thead>
+        <tbody>
+          <tr><td>Models Karya calls itself (API providers, Ollama, LM Studio)</td><td>yes</td><td>yes (macOS and Linux)</td><td>yes</td></tr>
+          <tr><td>Agent CLIs: <code>claude</code>, <code>codex</code>, <code>grok</code>, <code>copilot</code>, <code>kimi</code>, <code>opencode</code>, <code>devin</code>, <code>agy</code></td><td>no</td><td>no</td><td>no</td></tr>
+        </tbody>
+      </table>
+      <p>An agent CLI, reached over ACP or as an exec provider (yours included), brings its own tools and loop. No harness applies to it, Code Mode is off, and the status bar says <code>harness off</code>. A harness you pick is used when you switch to a model that Karya calls itself.</p>
 
       <h2 id="choose">Which one to use</h2>
       <div class="grid c3">
