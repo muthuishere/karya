@@ -1,0 +1,101 @@
+# Changelog
+
+What changed for people who use Karya, newest first. Each GitHub release shows its section of this file.
+
+## 0.2.0 - 2027-01-01
+
+### New: coordinator mode
+
+- `/coordinator on` makes the main thread a coordinator: it plans, hands work to threads, checks what they report and tells you. It has only the thread tools, so it cannot read or edit files or run commands itself; its threads keep their normal tools and permissions.
+- Off by default. `KARYA_COORDINATOR_MODE=1` starts new sessions in it, and `/coordinator off` goes back. The mode is kept when a session is resumed.
+- It needs a model that Karya drives: agents that bring their own tools (ACP, exec) are refused.
+- Details: [Coordinator mode](docs/usage.md#coordinator-mode-multi-agent).
+
+### npm
+
+- `npm install -g @muthuishere/karya`. The package has no install script, which npm 12, pnpm and bun do not run: the first start downloads the release and checks its SHA-256.
+- It also works when the package folder is not writable (`sudo npm install -g`): the binary then goes to your user cache folder.
+
+### Known
+
+- `--resume` and `-c` open an empty screen until your first message; the session is there (#18).
+- A failed turn of a thread that an ACP agent runs is not saved (#14).
+
+## 0.1.10 - 2026-12-29
+
+### External agents over ACP (opencode, claude, codex, ...)
+
+- **Security: an ACP agent running a thread now follows the thread's permissions.** Before, every permission it asked for was allowed, in any mode. A foreground thread now asks you; a background one is refused what needs asking, unless you use bypass mode.
+- A turn that fails or is cancelled is saved: your prompt, the text so far, the tool calls and the reason. The next prompt, to any model, sees it.
+- After a failure the agent is replaced, so the next prompt no longer ends in "Session already has an active ACP prompt".
+- An agent that goes quiet is pointed out after 2 minutes. It is not stopped.
+- An agent ends with its whole process tree when its session or the server ends, even a killed server (#13).
+
+### Usage
+
+- Failed model calls are written to the ledger with `"ok": false` and shown apart in `/usage`.
+- Prompts sent to ACP agents are written with unknown tokens, and `/usage` says "unknown" instead of 0.
+
+### Tools
+
+- `bash` runs for 120 seconds by default (was 60). The limit, and how to run longer or in the background, is in the tool's description and in the timeout error. In Code Mode, `$` follows the script's own limit.
+- A call whose arguments a model wrapped in an `arguments` field is unwrapped before you are asked, when it fits the tool. Anything else is refused with an explanation.
+- When a reply is cut off in the middle of a tool call, the model is told so, instead of only "not valid JSON".
+
+## 0.1.9 - 2026-12-21
+
+**Update if you use images or Windows.** In v0.1.8, any prompt with an image failed on Anthropic models with the default harness. On Windows, hooks that should block a command did not.
+
+**After updating, close and reopen every open Karya window** (`karya -c` continues the session). A v0.1.8 window cannot tell the new server which images you named, so they are left out with a notice.
+
+### Images
+- Images reach Anthropic models on the standard harness.
+- A pasted image shows as a short token, and the prompt stays editable. `@shot.png` sends the picture.
+- Only images you name are sent. A path in a reminder, a hook, or a message from another agent no longer attaches a file. When an image is left out, Karya says so.
+- Compaction counts an image as about 1,600 tokens, not as its base64 text, and says when one goes.
+
+### Sub-agents and threads
+- Write to a working thread or sub-agent: in its view, with `/tell <agent> <message>`, or with `karya thread send`. It reads the message before its next model call.
+- Threads and background sub-agents can write to their parent, or ask a question and wait for the answer.
+- Threads have `session_context`, to look things up in the parent session.
+- A sub-agent works up to 25 rounds (it was 6) and always hands back a report or its notes. `max_turns` per agent type and `KARYA_SUBAGENT_MAX_TURNS` change the limit.
+- A thread's token budget now really stops it.
+
+### Compaction, usage and the log
+- A summary that was cut off is never saved, and a compaction inside a long turn runs only when it frees at least a tenth of the context.
+- `/usage` counts sub-agents, threads and compaction, by role. ACP and exec agents make their own calls, which Karya does not see.
+- `karya usage clean` lists rows that Karya's own tests wrote into your ledger; `--apply` removes them after a backup. You only need it if you ran the tests from source.
+- The server log says why a provider refused a request, without repeating your prompt.
+
+### New: `karya doctor`
+- Checks the setup: macOS Full Disk Access, server version, keys, MCP servers, bash and sockets. `--open-settings` opens the macOS permission page.
+
+### Windows
+- A native `arm64` build.
+- Hooks that exit with 2 block the call. Quoted paths work in commands. Files with CRLF line ends can be edited. Pastes no longer carry stray NUL bytes.
+- Commands share one hidden console, where each used to open a new one.
+- An install line for PowerShell, in the README.
+- Tested in a Windows 11 ARM64 VM. The `amd64` build was tested only under emulation, not on a real x64 PC. Freehand still needs macOS or Linux.
+
+### `karya ctl` and the terminal
+- `wait` answers in a few milliseconds, and one hung window no longer holds up `list`.
+- One cursor in the prompt: your terminal's own, with its shape and blinking.
+- `edit` and `apply_patch` keep CRLF line ends on every system.
+
+### Known
+- Not on npm yet. Use the installers in the README.
+- ACP agents started through `npx` can keep running after the server ends (#13).
+- Scripts that read `--output-format stream-json` can now see `thread_status` lines.
+
+## 0.1.8 - 2026-12-20
+
+- MCP servers and hooks that come with a project start only after you trust them (`/mcp trust`, `/hooks trust`).
+- `freehand` reaches Karya's other tools and MCP servers from bash with `tn-tool`, so no MCP schema is sent to the model.
+- `standard` keeps its core tools when a large MCP server is connected.
+- `/context` shows where the context goes, and usage reports what the provider billed.
+- Threads refuse the `codemode` harness instead of quietly running another one.
+- The documentation site: https://muthuishere.github.io/karya/
+
+## 0.1.7 - 2026-12-20
+
+First public release. Earlier versions are listed in [docs/usage.md](docs/usage.md#releasing).

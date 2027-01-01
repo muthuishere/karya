@@ -24,13 +24,10 @@
   },
   "files": [
     "bin/karya.js",
-    "scripts/postinstall.js",
+    "scripts/install.js",
     "README.md",
     "LICENSE"
   ],
-  "scripts": {
-    "postinstall": "node scripts/postinstall.js"
-  },
   "engines": {
     "node": ">=18"
   },

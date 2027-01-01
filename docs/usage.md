@@ -412,6 +412,8 @@ Because `~/.local/bin/karya` is a symlink, every `task install` updates the bina
 
 ## Releasing
 
+Add a section `## <version> - <date>` to `CHANGELOG.md` first: it becomes the text of the GitHub release, and the release stops without it.
+
 Releases are built locally with goreleaser and published to [GitHub Releases](https://github.com/muthuishere/karya/releases).
 
 ```
@@ -436,6 +438,8 @@ The trust is set once for the package, and expires unless a publish uses it with
 | v0.1.4 | ToolNexus harnesses (`standard`, `freehand`, `codemode`) |
 | v0.1.5 | sub-agent `session_context`, file-restoring `/rewind`, `/compact`, `/export`, `@`-file mentions, extensions, fail-closed permission prompts |
 | v0.1.6 | signed macOS releases, default model context windows, configurable token pricing in `~/.karya/prices.json` & `/usage` ledger, `@`-mention & TUI polish |
+
+From v0.1.7 on, see [CHANGELOG.md](../CHANGELOG.md).
 
 ## Tests that flake
 

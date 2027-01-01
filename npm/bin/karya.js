@@ -3,27 +3,45 @@
 
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
-const binName = process.platform === "win32" ? "karya-bin.exe" : "karya-bin";
-const binPath = path.join(__dirname, binName);
-const postinstall = path.join(__dirname, "..", "scripts", "postinstall.js");
+const { version } = require("../package.json");
 
-// Package managers that skip lifecycle scripts (npm --ignore-scripts, pnpm 10,
-// bun) leave the binary missing; fetch it on first run instead of failing.
-if (!fs.existsSync(binPath)) {
-  const env = { ...process.env };
-  delete env.KARYA_SKIP_DOWNLOAD;
-  // stdout stays clean for the command being run; progress goes to stderr.
-  spawnSync(process.execPath, [postinstall], { stdio: ["ignore", 2, 2], env });
+const win = process.platform === "win32";
+const binName = win ? "karya-bin.exe" : "karya-bin";
+
+// The binary lives in the package, or in the user's cache folder when the
+// package was installed by someone else (sudo npm install -g).
+function cacheDir() {
+  if (win) return process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+  if (process.env.XDG_CACHE_HOME) return process.env.XDG_CACHE_HOME;
+  return path.join(os.homedir(), process.platform === "darwin" ? "Library/Caches" : ".cache");
+}
+const inPackage = path.join(__dirname, binName);
+const inCache = path.join(cacheDir(), "karya", "npm", version, binName);
+
+function writable(dir) {
+  try {
+    fs.accessSync(dir, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-if (!fs.existsSync(binPath)) {
-  console.error(
-    `karya: binary not found at ${binPath}.\n` +
-      `Reinstall @muthuishere/karya or run: node ${postinstall}`
-  );
-  process.exit(1);
+// There is no install script: npm 12, pnpm and bun do not run one. The first
+// start downloads the release and checks its SHA-256.
+let binPath = [inPackage, inCache].find((p) => fs.existsSync(p));
+if (!binPath) {
+  binPath = writable(__dirname) ? inPackage : inCache;
+  const installer = path.join(__dirname, "..", "scripts", "install.js");
+  // stdout stays clean for the command being run; progress goes to stderr.
+  const got = spawnSync(process.execPath, [installer, binPath], { stdio: ["ignore", 2, 2] });
+  if (got.status !== 0 || !fs.existsSync(binPath)) {
+    console.error("karya: could not get the binary; run karya again to retry, or see https://github.com/muthuishere/karya#install");
+    process.exit(1);
+  }
 }
 
 const result = spawnSync(binPath, process.argv.slice(2), {

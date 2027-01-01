@@ -5,12 +5,14 @@
 #   task release -- 0.1.0          (or: bash scripts/release-local.sh 0.1.0)
 #
 # 1. Preflight: goreleaser and gh present, gh/git identity, main checked out,
-#    tracked files clean, tag free, npm version free. No npm login is needed.
+#    tracked files clean, tag free, npm version free, and a section for the
+#    version in CHANGELOG.md. No npm login is needed.
 # 2. vet + tests for core and term (SKIP_TESTS=1 skips the tests, not vet).
 # 3. Set npm/package.json to <version> and commit it, so the tag carries it.
 # 4. Tag v<version> on HEAD, push main and the tag.
 # 5. goreleaser builds 5 targets in a clean worktree of the tag.
-# 6. gh release create with the archives and checksums.
+# 6. gh release create with the archives and checksums; the notes are the
+#    version's section of CHANGELOG.md.
 # 7. The release starts .github/workflows/npm-publish.yml, which publishes the
 #    @muthuishere/karya wrapper in npm/; npm-wait.sh waits for it to appear.
 #    SKIP_NPM=1 skips the npm check and the wait, not the workflow.
@@ -39,6 +41,11 @@ if [ "${SKIP_NPM:-}" != 1 ]; then
   [ -z "$(npm view "$NPM_PKG@$VERSION" version 2>/dev/null || true)" ] || { echo "$NPM_PKG@$VERSION is already on npm" >&2; exit 1; }
 fi
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "release from main" >&2; exit 1; }
+NOTES="$(mktemp)"
+awk -v v="$VERSION" '/^## /{on = ($2 == v); next} on' CHANGELOG.md >"$NOTES"
+grep -q '[^[:space:]]' "$NOTES" || { echo "CHANGELOG.md has no section '## $VERSION - <date>'" >&2; exit 1; }
+PREV="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+[ -z "$PREV" ] || printf '\n**Full Changelog**: https://github.com/muthuishere/karya/compare/%s...%s\n' "$PREV" "$TAG" >>"$NOTES"
 git diff --quiet && git diff --staged --quiet || { echo "tracked files have changes; commit first" >&2; exit 1; }
 git fetch -q --tags origin
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && { echo "tag $TAG already exists" >&2; exit 1; }
@@ -72,7 +79,7 @@ trap 'git worktree remove --force "$WT" >/dev/null 2>&1 || true' EXIT
 
 echo "== GitHub release"
 gh release create "$TAG" "$WT"/dist/*.tar.gz "$WT"/dist/*.zip "$WT"/dist/checksums.txt \
-  --title "karya $TAG" --generate-notes
+  --title "karya $TAG" --notes-file "$NOTES"
 
 echo "released $TAG: $(gh release view "$TAG" --json url -q .url)"
 

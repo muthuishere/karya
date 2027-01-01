@@ -47,11 +47,11 @@ Downloads the latest release for your machine (`arm64` or `amd64`), verifies SHA
 
 ### npm
 
-Not on npm yet: the package is not published, so this command fails today. Use the installer above until it is.
-
 ```sh
 npm install -g @muthuishere/karya
 ```
+
+The first time you run `karya`, it downloads the release for your machine and verifies its SHA-256.
 
 ### Agent skill
 
@@ -102,6 +102,10 @@ Switch harnesses per session (`/harness standard|freehand|codemode|reset`), per 
 - **`freehand`:** a short prompt and one tool, `bash`. Karya's other tools and connected MCP tools are reached from bash with `tn-tool list|help|call`, so no MCP schema is sent; the model edits its own context file (`transcript.json`).
 - **`codemode`:** embedded in-process JavaScript REPL & Poll engine (no Node/Bun subprocess) with static checks, auto-fallback, and full permission/hook enforcement.
 
+### Coordinator mode
+
+`/coordinator on` makes the main thread plan and delegate while persistent threads do the work. The coordinator has only the thread tools; its threads keep their normal tools and permissions. Off by default. See [Coordinator mode](docs/usage.md#coordinator-mode-multi-agent).
+
 ### Session control & editing
 
 - **File-restoring `/rewind` (and `karya rewind`):** rolls back the last `N` prompts, puts the dropped prompt back in the input box, and restores files changed by `edit`, `write`, `apply_patch`, or `notebook_edit` from `.karya/file-history/` without requiring Git.
@@ -132,6 +136,7 @@ Run `/usage` in the terminal to inspect session token usage and estimated costs.
 
 ## Documentation
 
+- [Changelog](CHANGELOG.md) — what changed in each version
 - [Using Karya](docs/usage.md) — commands, models, harnesses, `/usage` & `prices.json`, rewind, compact, export, extensions, hooks, install, and release
 - [Code Mode](docs/code-mode.md) — in-process JS scripting harness
 - [Controlling the UI](docs/ctl.md) — driving a running terminal from scripts and tests

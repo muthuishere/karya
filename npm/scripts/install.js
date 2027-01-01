@@ -8,9 +8,12 @@ const https = require("node:https");
 const os = require("node:os");
 const path = require("node:path");
 
-if (process.env.KARYA_SKIP_DOWNLOAD === "1") {
-  console.log("karya: KARYA_SKIP_DOWNLOAD=1 set, skipping binary download.");
-  process.exit(0);
+// Run by bin/karya.js on the first start: node install.js <where the binary goes>.
+// Everything it says goes to stderr: stdout belongs to the command being run.
+const destBin = process.argv[2];
+if (!destBin) {
+  console.error("usage: node install.js <destination file>");
+  process.exit(2);
 }
 
 const pkg = JSON.parse(
@@ -98,7 +101,7 @@ function parseChecksum(checksumsText, filename) {
 }
 
 async function main() {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "karya-postinstall-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "karya-install-"));
   try {
     const archivePath = path.join(tmpDir, archive);
     const checksumsPath = path.join(tmpDir, "checksums.txt");
@@ -128,28 +131,37 @@ async function main() {
       execFileSync(
         "powershell",
         ["-NoProfile", "-NonInteractive", "-Command", psCmd],
-        { stdio: "inherit" }
+        { stdio: ["ignore", 2, 2] }
       );
     } else {
       execFileSync("tar", ["-xzf", archivePath, "-C", extractDir], {
-        stdio: "inherit",
+        stdio: ["ignore", 2, 2],
       });
     }
 
     const extractedName = isWin ? "karya.exe" : "karya";
-    const destName = isWin ? "karya-bin.exe" : "karya-bin";
     const srcBin = path.join(extractDir, extractedName);
-    const destBin = path.join(__dirname, "..", "bin", destName);
 
     if (!fs.existsSync(srcBin)) {
       throw new Error(`${extractedName} not found in ${archive}`);
     }
 
-    fs.copyFileSync(srcBin, destBin);
-    if (!isWin) {
-      fs.chmodSync(destBin, 0o755);
+    // Copy beside the destination, then rename: two first starts at once never
+    // see half a file.
+    fs.mkdirSync(path.dirname(destBin), { recursive: true });
+    const part = `${destBin}.${process.pid}.part`;
+    try {
+      fs.copyFileSync(srcBin, part);
+      if (!isWin) fs.chmodSync(part, 0o755);
+      try {
+        fs.renameSync(part, destBin);
+      } catch (err) {
+        if (!fs.existsSync(destBin)) throw err; // Windows: another start put it there and runs it
+      }
+    } finally {
+      fs.rmSync(part, { force: true });
     }
-    console.log(
+    console.error(
       `karya: installed ${archive} from ${tag} (${key}), sha256 verified`
     );
   } finally {
@@ -158,6 +170,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(`karya postinstall failed: ${err.message}`);
+  console.error(`karya: download failed: ${err.message}`);
   process.exit(1);
 });

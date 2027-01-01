@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Cmd from '../components/Cmd.astro';
 import { u, REPO, RELEASES, VERSION } from '../lib/site';
-const snip1 = `curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | KARYA_VERSION=0.1.9 sh
+const snip1 = `curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | KARYA_VERSION=0.2.0 sh
 curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | KARYA_INSTALL_DIR=/usr/local/bin sh`;
 const snipPs = `irm https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -OutFile install.cmd; .\\install.cmd`;
 const snip2 = `npm install -g @muthuishere/karya
@@ -66,9 +66,8 @@ task install   # builds bin/karya (signed on macOS) and links ~/.local/bin/karya
       <p>Downloads the latest release for your machine (<code>arm64</code> or <code>amd64</code>), verifies SHA-256, installs to <code>%LOCALAPPDATA%\karya\bin\karya.exe</code> and adds it to your user <code>PATH</code>. <code>KARYA_VERSION</code> and <code>KARYA_INSTALL_DIR</code> work here too.</p>
 
       <h2 id="npm">npm</h2>
-      <div class="note"><b>Not on npm yet.</b> The package is not published, so this command fails today. Use the installer above until it is.</div>
       <Cmd code={snip2} />
-      <p>During <code>postinstall</code> the package downloads the matching prebuilt binary and <code>checksums.txt</code> from GitHub Releases and verifies the checksum. Supported: macOS and Linux (<code>arm64</code>, <code>x64</code>), Windows (<code>arm64</code>, <code>x64</code>). <code>KARYA_SKIP_DOWNLOAD=1</code> skips the download.</p>
+      <p>The first time you run <code>karya</code>, the package downloads the matching prebuilt binary and <code>checksums.txt</code> from GitHub Releases and verifies the checksum. Supported: macOS and Linux (<code>arm64</code>, <code>x64</code>), Windows (<code>arm64</code>, <code>x64</code>).</p>
 
       <h2 id="skill">Agent skill</h2>
       <p>Install the Karya skill so your coding agents know how Karya is configured: providers, keys, models, memory, and how to report a bug.</p>
