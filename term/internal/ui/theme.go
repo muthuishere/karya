@@ -26,8 +26,10 @@ type theme struct {
 	Select     string // mouse selection background
 }
 
-// themes: Karya first (the default, in the logo's orange), then the alternatives.
+// themes: mono first (the default), then the alternatives.
 var themes = []theme{
+	{Name: "mono", Desc: "Mono: greys only, no colour",
+		Accent: "#D0D0D0", Glow: "#FFFFFF", Soft: "#5A5A5A", Panel: "#262626", Footer: "#1C1C1C", UserBg: "#303030", Sub: "#BBBBBB", Mode: "#E0E0E0", Select: "#444444"},
 	{Name: "karya", Desc: "Karya: the logo's orange on warm dark",
 		Accent: logoColor, Glow: "#FFE0BF", Soft: "#7A3D14", Panel: "#1B1814", Footer: "#16130F", UserBg: "#2E2924", Sub: "#E8B86A", Mode: "#F3B75A", Select: "#4A3420"},
 	{Name: "calm", Desc: "Calm: soft teal with a warm amber glow",
@@ -44,8 +46,6 @@ var themes = []theme{
 		Accent: "#6CB6FF", Glow: "#DDF0FF", Soft: "#2E4F73", Panel: "#1C2430", Footer: "#151C26", UserBg: "#223047", Sub: "#F0B866", Mode: "#9CCBFF", Select: "#2B4466"},
 	{Name: "forest", Desc: "Forest: moss green and sand",
 		Accent: "#8CC084", Glow: "#F1F5D8", Soft: "#3D5C3A", Panel: "#1F261F", Footer: "#181E18", UserBg: "#28362A", Sub: "#E0B97A", Mode: "#B5D9A7", Select: "#33503A"},
-	{Name: "mono", Desc: "Mono: greys only, no colour",
-		Accent: "#D0D0D0", Glow: "#FFFFFF", Soft: "#5A5A5A", Panel: "#262626", Footer: "#1C1C1C", UserBg: "#303030", Sub: "#BBBBBB", Mode: "#E0E0E0", Select: "#444444"},
 }
 
 var (

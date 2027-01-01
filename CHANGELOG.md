@@ -4,6 +4,10 @@ What changed for people who use Karya, newest first. Each GitHub release shows i
 
 ## Unreleased
 
+### Changed
+
+- The default theme is `mono`: greys only. The orange one is `karya` in `/theme`. A theme you picked before stays.
+
 ### Fixed
 
 - `karya providers test` works for a local provider with `noKey: true`. It failed with "no API key", although sessions worked (#19).

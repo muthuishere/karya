@@ -569,28 +569,28 @@ func TestThemePreviewAndCancel(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	m := New(Config{})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
-	if cur.Name != "karya" {
+	if cur.Name != "mono" {
 		t.Fatalf("default theme %q", cur.Name)
 	}
 	m.openThemes()
 	m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
-	if cur.Name != "calm" {
+	if cur.Name != "karya" {
 		t.Fatalf("preview %q", cur.Name)
 	}
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if cur.Name != "karya" {
+	if cur.Name != "mono" {
 		t.Fatal("esc did not restore")
 	}
 	m.openThemes()
 	m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if cur.Name != "claude" {
+	if cur.Name != "calm" {
 		t.Fatalf("pick %q", cur.Name)
 	}
 	applyTheme(themes[0])
 	LoadTheme()
-	if cur.Name != "claude" {
+	if cur.Name != "calm" {
 		t.Fatal("not saved")
 	}
 	applyTheme(themes[0])
