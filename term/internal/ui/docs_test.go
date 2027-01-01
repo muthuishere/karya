@@ -64,16 +64,16 @@ func TestSiteVersionMatchesChangelog(t *testing.T) {
 	}
 }
 
-// The README table of which harness works where names every agent CLI.
-func TestReadmeHarnessTable(t *testing.T) {
+// The reference table of which harness works where names every agent CLI.
+func TestReferenceHarnessTable(t *testing.T) {
 	var row string
-	for _, line := range strings.Split(repoFile(t, "README.md"), "\n") {
+	for _, line := range strings.Split(repoFile(t, "docs/reference.md"), "\n") {
 		if strings.HasPrefix(line, "|") && strings.Contains(line, "harness off") {
 			row = line
 		}
 	}
 	if row == "" {
-		t.Fatal("README.md has no table row for the agent CLIs (\"harness off\")")
+		t.Fatal("docs/reference.md has no table row for the agent CLIs (\"harness off\")")
 	}
 	reg, err := providers.Load(t.TempDir(), t.TempDir())
 	if err != nil {
@@ -81,7 +81,7 @@ func TestReadmeHarnessTable(t *testing.T) {
 	}
 	for id, p := range reg.P {
 		if (p.Kind == providers.KindACP || p.Kind == providers.KindExec) && !strings.Contains(row, "`"+id+"`") {
-			t.Errorf("README harness table does not name %s", id)
+			t.Errorf("the harness table does not name %s", id)
 		}
 	}
 }
@@ -103,9 +103,9 @@ func TestUsageListsSubcommands(t *testing.T) {
 	}
 }
 
-// Karya has no web UI; both front pages point to Klark for a browser or phone.
+// Karya has no web UI; the docs point to Klark for a browser or phone.
 func TestBrowserAndPhoneSection(t *testing.T) {
-	for _, f := range []string{"README.md", "site/src/pages/features.astro"} {
+	for _, f := range []string{"docs/reference.md", "site/src/pages/features.astro"} {
 		text := repoFile(t, f)
 		for _, want := range []string{"In a browser or on your phone", "https://github.com/muthuishere/klark", "https://muthuishere.github.io/klark/hub/anywhere/", "klark hub serve"} {
 			if !strings.Contains(text, want) {
