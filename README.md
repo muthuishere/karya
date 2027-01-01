@@ -52,15 +52,28 @@ Claude Code, Codex, OpenCode, Pi and T3 Code are good tools, and several of them
 
 The session, the permissions and the hooks stay the same. You can also put a team of agents on a task: with `/coordinator on` the main thread plans and hands the work to threads.
 
+Karya is the agent; [Klark](https://github.com/muthuishere/klark) is the screen and the sharing.
+
 We have not measured whether this makes Karya better or faster than the others. Try it on your own code.
 
 Use something else if:
 
 - you work mostly with one vendor's models and want that vendor's own agent: [Claude Code](https://code.claude.com/docs/en/cli-reference) or [Codex](https://learn.chatgpt.com/docs/config-file/config-reference);
 - you want to shape the agent yourself with extensions: [Pi](https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent);
-- you want one app over the coding agents already on your machine: [T3 Code](https://github.com/pingdotgg/t3code);
+- you want a graphical app over Claude Code or Codex: [T3 Code](https://github.com/pingdotgg/t3code) or [Klark](https://github.com/muthuishere/klark);
 - you want an open-source agent with custom agents and a code mode, and have no need to switch harnesses: [OpenCode](https://opencode.ai/docs/agents/);
 - you need a long-settled tool: Karya is young and changes fast.
+
+## In a browser or on your phone
+
+Karya is a terminal agent. Want it in a browser or on your phone? Run it in [Klark](https://github.com/muthuishere/klark) and share the pane. Karya has no web UI, and none is planned.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/muthuishere/klark/master/install.sh | sh   # macOS, Linux
+npm i -g @muthuishere/klark                                                             # or npm, also on Windows
+```
+
+What you get is Karya's terminal, shown through a Klark hub (`klark hub serve`), which you need for this. For an agent it does not know, the hub opens the pane as a chat built from the screen; the terminal icon shows the live terminal. [Klark's guide](https://muthuishere.github.io/klark/hub/anywhere/) has the steps for reaching the hub from your phone. Whoever signs in to the hub can type to your agents. We have not tested Karya through a Klark link.
 
 ## Which harness works where
 

@@ -25,6 +25,7 @@ const toc: [string, string, boolean?][] = [
   ['huddle', 'Huddle'],
   ['ctl', 'karya ctl and the wire protocol'],
   ['acp', 'karya acp for editors'],
+  ['browser', 'In a browser or on your phone'],
 ];
 const snip1 = `karya -p "explain the changes in this repository"
 karya ask --json "summarize the failing tests" | jq -r .final_output
@@ -62,6 +63,8 @@ const snip4 = `{
     "my-local-provider/\x2a": { "na": true }
   }
 }`;
+const snipKlark = `curl -fsSL https://raw.githubusercontent.com/muthuishere/klark/master/install.sh | sh   # macOS, Linux
+npm i -g @muthuishere/klark                                                             # or npm, also on Windows`;
 const snip5 = `karya ctl list
 karya ctl send "/harness freehand"
 karya ctl send "run the tests"
@@ -222,6 +225,12 @@ karya ctl read --lines 40`;
 
       <h2 id="acp">karya acp for editors</h2>
       <p><code>karya acp</code> speaks the Agent Client Protocol on stdio, so an editor that supports ACP can use Karya as its agent, including <code>session/set_model</code>.</p>
+
+      <h2 id="browser">In a browser or on your phone</h2>
+      <p>Karya is a terminal agent. Want it in a browser or on your phone? Run it in <a href="https://github.com/muthuishere/klark">Klark</a> and share the pane. Karya is the agent; Klark is the screen and the sharing. Karya has no web UI, and none is planned.</p>
+      <Cmd code={snipKlark} />
+      <p>What you get is Karya's terminal, shown through a Klark hub (<code>klark hub serve</code>), which you need for this. For an agent it does not know, the hub opens the pane as a chat built from the screen; the terminal icon shows the live terminal. <a href="https://muthuishere.github.io/klark/hub/anywhere/">Klark's guide</a> has the steps for reaching the hub from your phone. Whoever signs in to the hub can type to your agents. We have not tested Karya through a Klark link.</p>
+      <p>If you want a graphical app over Claude Code or Codex rather than another agent, look at <a href="https://github.com/pingdotgg/t3code">T3 Code</a> or Klark.</p>
 
       <p class="src-link">Something here out of date? The code is the source of truth: <a href={REPO}>github.com/muthuishere/karya</a>.</p>
     </article>

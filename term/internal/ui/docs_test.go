@@ -102,3 +102,15 @@ func TestUsageListsSubcommands(t *testing.T) {
 		}
 	}
 }
+
+// Karya has no web UI; both front pages point to Klark for a browser or phone.
+func TestBrowserAndPhoneSection(t *testing.T) {
+	for _, f := range []string{"README.md", "site/src/pages/features.astro"} {
+		text := repoFile(t, f)
+		for _, want := range []string{"In a browser or on your phone", "https://github.com/muthuishere/klark", "https://muthuishere.github.io/klark/hub/anywhere/", "klark hub serve"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s does not mention %q", f, want)
+			}
+		}
+	}
+}
