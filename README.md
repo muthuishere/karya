@@ -61,7 +61,7 @@ Use something else if:
 - you work mostly with one vendor's models and want that vendor's own agent: [Claude Code](https://code.claude.com/docs/en/cli-reference) or [Codex](https://learn.chatgpt.com/docs/config-file/config-reference);
 - you want to shape the agent yourself with extensions: [Pi](https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent);
 - you want a graphical app over Claude Code or Codex: [T3 Code](https://github.com/pingdotgg/t3code) or [Klark](https://github.com/muthuishere/klark);
-- you want an open-source agent with custom agents and a code mode, and have no need to switch harnesses: [OpenCode](https://opencode.ai/docs/agents/);
+- you want an open-source agent with your own custom agents and a code mode: [OpenCode](https://opencode.ai/docs/agents/);
 - you need a long-settled tool: Karya is young and changes fast.
 
 ## In a browser or on your phone
@@ -149,7 +149,8 @@ cd term && GOWORK=off go build -o ../bin/karya ./cmd/karya
 
 ```bash
 # Option A: configure an API provider key (writes an env:/sec: reference, never a literal secret)
-karya connect
+karya connect              # lists providers, ready or not
+karya connect anthropic    # adds a key
 
 # Option B: use a local Ollama model with no API key
 karya --model ollama/qwen3:30b
