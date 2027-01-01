@@ -479,7 +479,11 @@ func (m *Model) handleIn(in wire.In) {
 		}
 		if !v.Replay {
 			m.toolRuns++
-			m.toolUse[name]++
+			short := name // an agent CLI names a call by its whole command line
+			if f := strings.Fields(name); len(f) > 0 {
+				short = ansi.Truncate(f[0], 20, "…")
+			}
+			m.toolUse[short]++
 		}
 		m.stats.toolResult(v)
 	case wire.Ask:
@@ -1174,7 +1178,7 @@ func (m *Model) statusLine() string {
 	if m.invSkills >= 0 {
 		right = append(right, hi.Render(fmt.Sprint(m.invMCP))+d.Render(" mcp"), hi.Render(fmt.Sprint(m.invSkills))+d.Render(" skills"))
 	}
-	if m.cmState != "" {
+	if m.cmState != "" && m.harnessMode != "off" { // an agent CLI has no Code Mode
 		if m.cmState == "on" {
 			right = append(right, d.Render("code ")+okStyle.Background(footerBg).Render("on"))
 		} else {

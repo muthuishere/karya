@@ -26,6 +26,19 @@ func TestHarnessIsAskedAgainAfterTheModelFlag(t *testing.T) {
 	}
 }
 
+// An agent CLI names a call by its whole command line, which pushed
+// everything else off the bar, and the bar said "code off" for it.
+func TestBarStaysShortForAnAgentCLI(t *testing.T) {
+	m, _ := newM(t, Config{}, 140, 30)
+	m.Init()
+	m.Update(InMsg{wire.Result{Query: "codemode", Output: "code mode: off (x)"}})
+	m.Update(InMsg{wire.Result{Query: "harness", Output: "harness: standard (provider brings its own tools)"}})
+	m.Update(InMsg{wire.ToolResult{ID: "1", Name: "cd /tmp/demo; cat -n shop.py test_shop.py README.md; python3 -m pytest -q"}})
+	if f := footer(m); !strings.Contains(f, "1 tools (cd×1)") || strings.Contains(f, "shop.py") || strings.Contains(f, "code off") {
+		t.Fatalf("footer: %q", f)
+	}
+}
+
 // The footer said codemode for an agent that runs its own tools.
 func TestHarnessIsAskedAgainWhenTheModelChanges(t *testing.T) {
 	m, r := newM(t, Config{}, 140, 30)

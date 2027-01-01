@@ -2,10 +2,9 @@
 
 Karya is an open-source coding agent for your terminal, in one Go binary: it reads your code, runs commands and edits files with the model you pick.
 
-<!-- Screenshots: when both files exist in docs/images/, take these lines out of this comment.
-![Karya's terminal UI in a project folder: a turn with its tool calls, the input box, and the status line with the permission mode, model and folder.](docs/images/ui.png)
-![The model picker opened with /models, listing models from several providers with a search line.](docs/images/models.png)
--->
+![Karya running Claude Code in a project folder. It asks before running a command, and the bar shows the permission mode, the model and the harness.](docs/images/ui.png)
+
+![The model picker, opened with /models, listing the Claude Code models by name.](docs/images/models.png)
 
 ## Install
 
