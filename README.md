@@ -1,6 +1,77 @@
 # Karya
 
-Karya is a Go CLI coding agent runtime shipped as a single binary (`karya`):
+Karya is an open-source coding agent for your terminal, in one Go binary: it reads your code, runs commands and edits files with the model you pick.
+
+<!-- Screenshots: when the three files exist in docs/images/, take these lines out of this comment.
+![Karya's terminal UI in a project folder: a turn with its tool calls, the input box, and the status line with the permission mode, model and folder.](docs/images/ui.png)
+![The model picker opened with /models, listing models from several providers with a search line.](docs/images/models.png)
+![Karya in coordinator mode: the main thread hands parts of a task to several threads and shows what each one is doing.](docs/images/team.png)
+-->
+
+## Install
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -OutFile install.cmd; .\install.cmd
+```
+
+npm:
+
+```sh
+npm install -g @muthuishere/karya
+```
+
+## Quick start
+
+In your project folder:
+
+```sh
+karya connect anthropic               # asks for your API key; other providers work too
+karya                                 # the terminal UI for this folder
+karya -p "explain this repository"    # or one prompt, printed
+```
+
+No API key? With [Ollama](https://ollama.com) running, skip the first line and start with `karya --model ollama/qwen3:30b`.
+
+## Why another coding agent?
+
+<!-- Draft reason: the owner has not agreed to this wording yet. -->
+
+Claude Code, Codex, OpenCode, Pi and T3 Code are good tools, and several of them let you change how the model works as well as which model it is: its tools, its prompt, its extensions. Karya makes one part of that a plain setting. Three harnesses come built in, and you switch between them in a session with `/harness`:
+
+- `standard`: Karya's own tools, skills, MCP servers and sub-agents.
+- `freehand`: just `bash`.
+- `codemode`: the model writes JavaScript that calls the tools.
+
+The session, the permissions and the hooks stay the same. You can also put a team of agents on a task: with `/coordinator on` the main thread plans and hands the work to threads.
+
+We have not measured whether this makes Karya better or faster than the others. Try it on your own code.
+
+Use something else if:
+
+- you work mostly with one vendor's models and want that vendor's own agent: [Claude Code](https://code.claude.com/docs/en/cli-reference) or [Codex](https://learn.chatgpt.com/docs/config-file/config-reference);
+- you want to shape the agent yourself with extensions: [Pi](https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent);
+- you want one app over the coding agents already on your machine: [T3 Code](https://github.com/pingdotgg/t3code);
+- you want an open-source agent with custom agents and a code mode, and have no need to switch harnesses: [OpenCode](https://opencode.ai/docs/agents/);
+- you need a long-settled tool: Karya is young and changes fast.
+
+## Which harness works where
+
+| What runs the session | `standard` | `freehand` | `codemode` |
+|---|---|---|---|
+| Models Karya calls itself (API providers, Ollama, LM Studio) | yes | yes (macOS and Linux) | yes |
+| Agent CLIs: `claude`, `codex`, `grok`, `copilot`, `kimi`, `opencode`, `devin`, `agy`. They run their own tools, and the bar says `harness off` | no | no | no |
+
+An exec provider you add yourself is an agent CLI in this table. Coordinator mode needs a model Karya calls itself, and uses `standard`.
+
+## How it runs
 
 - `karya` opens the terminal UI for the current folder.
 - `karya -p "…"` or `karya ask "…"` runs one prompt and prints the result.
@@ -10,46 +81,32 @@ Each folder gets its own background server (`karya serve`), started automaticall
 
 ## Requirements
 
-- **OS:** macOS (`arm64`, `amd64` — signed release binaries), Linux (`amd64`, `arm64`), or Windows (`amd64`, `arm64`).
+- **OS:** macOS (`arm64`, `amd64` — release binaries are ad-hoc signed, not notarized), Linux (`amd64`, `arm64`), or Windows (`amd64`, `arm64`).
 - **Model access (either works):**
   - **Local, no API key:** [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) running locally.
   - **API provider:** an API key for Anthropic, OpenAI, Google, OpenRouter, or another supported provider. Keys are stored as references (`env:NAME` or `sec:NAME`); literal keys in config files are refused.
-  - **Existing agent CLI:** Codex, OpenCode, Devin, or a custom CLI via ACP or the exec-provider protocol.
+  - **Existing agent CLI:** Claude Code, Codex, Grok, Copilot, Kimi, OpenCode, Devin or agy, or a custom CLI via ACP or the exec-provider protocol.
 - **Caveats:**
   - macOS is the primary tested platform; Linux and Windows see less daily testing. The end-to-end tests run on Windows 11 too, except those of the `freehand` harness.
   - The `freehand` harness requires `bash` on `PATH` and macOS or Linux (it is refused on Windows).
   - Cross-agent session import (`--resume-global`) requires `crossmem` on `PATH`.
   - Building from source requires Go 1.26+.
 
-## Install
+## More ways to install
 
-### macOS & Linux
+The three commands are [above](#install).
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | sh
-```
+On macOS and Linux, `install.sh` installs the latest release (verified with SHA-256) to `~/.local/bin/karya`. Set `KARYA_VERSION` or `KARYA_INSTALL_DIR` to override.
 
-Installs the latest release (verified with SHA-256) to `~/.local/bin/karya`. Set `KARYA_VERSION` or `KARYA_INSTALL_DIR` to override.
-
-### Windows
+### Windows (Command Prompt)
 
 ```cmd
 curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -o install.cmd && install.cmd
 ```
 
-In PowerShell:
-
-```powershell
-irm https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -OutFile install.cmd; .\install.cmd
-```
-
 Downloads the latest release for your machine (`arm64` or `amd64`), verifies SHA-256, installs to `%LOCALAPPDATA%\karya\bin\karya.exe`, and adds it to your user `PATH`.
 
 ### npm
-
-```sh
-npm install -g @muthuishere/karya
-```
 
 The first time you run `karya`, it downloads the release for your machine and verifies its SHA-256.
 
@@ -75,7 +132,7 @@ cd karya
 cd term && GOWORK=off go build -o ../bin/karya ./cmd/karya
 ```
 
-## Quick start
+## More commands
 
 ```bash
 # Option A: configure an API provider key (writes an env:/sec: reference, never a literal secret)
