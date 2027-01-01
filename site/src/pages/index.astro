@@ -57,7 +57,22 @@ const daily = [
     </div>
   </section>
 
-  <section class="section" id="your-setup">
+  <section class="section" id="modes">
+    <div class="container">
+      <div class="section-head">
+        <h2>Starts fast. Keeps prompts small.</h2>
+        <p class="lead">Karya starts in under half a second. You choose how the model works with <code>/harness</code>.</p>
+      </div>
+      <div class="grid c3">
+        <div class="card"><h3>standard</h3><p>The default: Karya's tools, your skills and MCP servers.</p><p><strong>First request: about 15 KB</strong></p></div>
+        <div class="card"><h3>freehand</h3><p>Only <code>bash</code>. The smallest prompt. macOS and Linux.</p><p><strong>First request: about 2 KB</strong></p></div>
+        <div class="card"><h3>codemode</h3><p>The model writes JavaScript that calls the tools.</p><p><strong>First request: about 13 KB</strong></p></div>
+      </div>
+      <p class="muted" style="margin-top:16px">Measured with Karya 0.2.0 on an Apple M5 Pro, in a small project with no skills or MCP servers. The modes work with API and local models; an agent CLI uses its own tools. <a href={u('/harnesses/')}>More about the modes</a></p>
+    </div>
+  </section>
+
+  <section class="section alt" id="your-setup">
     <div class="container">
       <div class="section-head">
         <h2>It fits your setup</h2>
@@ -73,7 +88,7 @@ const daily = [
     </div>
   </section>
 
-  <section class="section alt" id="what">
+  <section class="section" id="what">
     <div class="container">
       <div class="grid c2">
         <div class="card">

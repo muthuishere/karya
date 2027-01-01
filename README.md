@@ -55,6 +55,18 @@ You can close the terminal while Karya works. It keeps going, and `karya continu
 - **API keys:** Anthropic, OpenAI, Google, OpenRouter and more. `karya connect` lists them.
 - **Local models:** Ollama and LM Studio.
 
+## Fast start, small prompts, three ways to work
+
+Karya starts in under half a second and sends the model little. You choose how the model works with `/harness`:
+
+| Mode | What the model gets | First request |
+|---|---|---|
+| `standard` (default) | Karya's tools, your skills and MCP servers | about 15 KB |
+| `freehand` | only `bash` (macOS and Linux) | about 2 KB |
+| `codemode` | JavaScript that calls the tools | about 13 KB |
+
+Measured with Karya 0.2.0 on an Apple M5 Pro, in a small project with no skills or MCP servers. Yours grows with your rules and skills. The modes work with API and local models; an agent CLI uses its own tools.
+
 ## It fits your setup
 
 Nothing to move or rewrite. Karya uses what you already have:
