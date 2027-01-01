@@ -334,7 +334,10 @@ func queryHarness(s *Server, ctx context.Context, session, arg string) (string, 
 		fmt.Fprintf(&b, "engine: karya clicodemode (in-process, no Node/Bun required)\n")
 	}
 	fmt.Fprintf(&b, "available: standard, freehand, codemode")
-	if arg != "" {
+	switch {
+	case ownTools(p):
+		fmt.Fprintf(&b, "\n%s runs its own tools and loop, so no harness applies to it; one you pick is used when you switch to a model that Karya drives", p.label())
+	case arg != "":
 		fmt.Fprintf(&b, "\napplies from the next message")
 	}
 	return b.String(), nil

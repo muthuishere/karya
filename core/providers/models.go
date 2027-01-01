@@ -61,6 +61,7 @@ func (r *Registry) AutoModel() string {
 // Listed is one model from a provider's live list, joined with config metadata.
 type Listed struct {
 	ID      string `json:"id"`
+	Name    string `json:"name,omitempty"` // the agent's own name for it, when it differs from ID
 	Context int    `json:"context,omitempty"`
 }
 
@@ -74,6 +75,7 @@ const CacheTTL = 7 * 24 * time.Hour
 type cached struct {
 	At     time.Time `json:"at"`
 	Models []Listed  `json:"models"`
+	From   string    `json:"from,omitempty"` // the ACP command that gave the list
 }
 
 func cachePath(cacheDir, id string) string { return filepath.Join(cacheDir, "models", id+".json") }
@@ -116,6 +118,7 @@ func (r *Registry) Models(ctx context.Context, p *Provider, key KeyFunc, cacheDi
 		}
 	}
 	var liveErr error
+	order := map[string]int{} // an agent lists its best models first
 	if p.Kind == KindHTTP || p.Kind == KindACP || (p.Kind == KindExec && len(p.ModelsCmd) > 0) {
 		var live []Listed
 		var err error
@@ -127,7 +130,10 @@ func (r *Registry) Models(ctx context.Context, p *Provider, key KeyFunc, cacheDi
 			live, err = r.acpLive(ctx, p, cacheDir, refresh)
 		}
 		liveErr = err
-		for _, l := range live {
+		for i, l := range live {
+			if p.Kind == KindACP {
+				order[l.ID] = i + 1
+			}
 			if m, ok := seen[l.ID]; ok && m.Context > 0 {
 				l.Context = m.Context // config wins
 			}
@@ -138,7 +144,12 @@ func (r *Registry) Models(ctx context.Context, p *Provider, key KeyFunc, cacheDi
 	for _, l := range seen {
 		out = append(out, l)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		if a, b := order[out[i].ID], order[out[j].ID]; a != b {
+			return a < b
+		}
+		return out[i].ID < out[j].ID
+	})
 	if len(out) == 0 && liveErr != nil {
 		return nil, liveErr
 	}
@@ -230,17 +241,18 @@ func (r *Registry) live(ctx context.Context, p *Provider, key KeyFunc, cacheDir 
 // reads the models it offers, then stops it. Cached like the HTTP lists.
 func (r *Registry) acpLive(ctx context.Context, p *Provider, cacheDir string, refresh bool) ([]Listed, error) {
 	cp := cachePath(cacheDir, p.ID)
-	if !refresh && cacheDir != "" {
-		if b, err := os.ReadFile(cp); err == nil {
-			var c cached
-			if json.Unmarshal(b, &c) == nil && time.Since(c.At) < CacheTTL {
-				return c.Models, nil
-			}
-		}
-	}
 	argv, err := r.Argv(p)
 	if err != nil {
 		return nil, err
+	}
+	from := strings.Join(argv, " ")
+	if !refresh && cacheDir != "" {
+		if b, err := os.ReadFile(cp); err == nil {
+			var c cached
+			if json.Unmarshal(b, &c) == nil && time.Since(c.At) < CacheTTL && c.From == from {
+				return c.Models, nil
+			}
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
@@ -297,32 +309,39 @@ func (r *Registry) acpLive(ctx context.Context, p *Provider, cacheDir string, re
 	var sn struct {
 		Models struct {
 			Available []struct {
-				ID string `json:"modelId"`
+				ID   string `json:"modelId"`
+				Name string `json:"name"`
 			} `json:"availableModels"`
 		} `json:"models"`
 		ConfigOptions []struct {
 			ID      string `json:"id"`
 			Options []struct {
 				Value string `json:"value"`
+				Name  string `json:"name"`
 			} `json:"options"`
 		} `json:"configOptions"`
 	}
 	json.Unmarshal(res, &sn)
 	var out []Listed
 	for _, m := range sn.Models.Available {
-		out = append(out, Listed{ID: m.ID})
+		out = append(out, Listed{ID: m.ID, Name: m.Name})
 	}
 	if len(out) == 0 {
 		for _, o := range sn.ConfigOptions {
 			if strings.EqualFold(o.ID, "model") {
 				for _, v := range o.Options {
-					out = append(out, Listed{ID: v.Value})
+					out = append(out, Listed{ID: v.Value, Name: v.Name})
 				}
 			}
 		}
 	}
+	for i, m := range out {
+		if strings.EqualFold(m.Name, m.ID) {
+			out[i].Name = ""
+		}
+	}
 	if cacheDir != "" && len(out) > 0 {
-		if b, err := json.Marshal(cached{At: time.Now(), Models: out}); err == nil {
+		if b, err := json.Marshal(cached{At: time.Now(), Models: out, From: from}); err == nil {
 			os.MkdirAll(filepath.Dir(cp), 0o700)
 			os.WriteFile(cp, b, 0o600)
 		}

@@ -38,7 +38,11 @@ func explainProviderErr(err error, p Provider) string {
 		if ref == "" {
 			ref = "its key reference"
 		}
-		return fmt.Sprintf("%s rejected the key (%d). It is read from %s (for example env:MYBOX_TOKEN); check it, then run /reload.", name, pe.Status, ref)
+		msg := fmt.Sprintf("%s rejected the key (%d). It is read from %s (for example env:MYBOX_TOKEN); check it, then run /reload.", name, pe.Status, ref)
+		if name == "anthropic" {
+			msg += " To run your installed Claude Code instead: /model claude/default."
+		}
+		return msg
 	case 402:
 		body := pe.Body
 		if p.KeyValue != "" {

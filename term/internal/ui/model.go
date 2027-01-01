@@ -678,6 +678,7 @@ func (m *Model) handleIn(in wire.In) {
 			m.setModel(cur)
 			if strings.Contains(v.Output, "→ ") { // the user's own pick ends the fallback
 				m.fellFrom = ""
+				m.askHarness() // --model shows its model before the server has switched: setModel sees no change
 			}
 		}
 	case wire.Queued:
@@ -1073,7 +1074,13 @@ func (m *Model) infoLine() string {
 	if prov != "" {
 		s += d.Render(" " + prov)
 	}
-	if m.harnessMode == "freehand" || m.harnessMode == "codemode" {
+	if m.harnessMode == "off" {
+		own := "its own tools"
+		if prov != "" {
+			own = prov + "'s own tools"
+		}
+		s += d.Render(" · harness off (" + own + ")")
+	} else if m.harnessMode == "freehand" || m.harnessMode == "codemode" {
 		s += d.Render(" · ") + on(lipgloss.NewStyle().Foreground(accent).Bold(true)).Render(m.harnessLabel())
 	}
 	if m.cfg.Folder != "" {
@@ -1253,6 +1260,7 @@ func fallbackNotice(s string) (from, to string, ok bool) {
 func (m *Model) setModel(cur string) {
 	if cur != m.usage.Model {
 		m.usage.Context, m.usage.Window = 0, 0
+		m.askHarness() // an agent (ACP, exec) runs its own tools, whatever harness is set
 	}
 	m.usage.Model = cur
 }
@@ -1272,6 +1280,8 @@ func (m *Model) askHarness() {
 func (m *Model) setHarnessMode(out string) {
 	first, _, _ := strings.Cut(out, "\n")
 	switch {
+	case strings.Contains(first, "brings its own tools"): // ACP, exec: no harness applies
+		m.harnessMode = "off"
 	case strings.HasPrefix(first, "harness: freehand"):
 		m.harnessMode = "freehand"
 	case strings.HasPrefix(first, "harness: codemode"):
@@ -1353,6 +1363,8 @@ func (m *Model) setThinkLevel(out string) {
 
 func (m *Model) harnessLabel() string {
 	switch m.harnessMode {
+	case "off":
+		return "harness off"
 	case "freehand":
 		return "freehand"
 	case "codemode":

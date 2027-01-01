@@ -442,8 +442,13 @@ func modelItems(out string) []pickItem {
 		}
 		cur := strings.HasPrefix(t, "▶")
 		t = strings.TrimSpace(strings.TrimPrefix(t, "▶"))
-		f := strings.Fields(t)
 		var detail []string
+		if a, rest, ok := strings.Cut(t, "  ["); ok { // the agent's own name for the model
+			if name, b, ok := strings.Cut(rest, "]"); ok {
+				detail, t = append(detail, name), a+" "+b
+			}
+		}
+		f := strings.Fields(t)
 		for _, x := range f[1:] {
 			detail = append(detail, strings.Trim(x, "()"))
 		}

@@ -276,11 +276,15 @@ func queryModels(s *Server, ctx context.Context, session, arg string) (string, e
 			if m.ID == p.Default {
 				def = "  (default)"
 			}
+			name := ""
+			if m.Name != "" {
+				name = "  [" + strings.Join(strings.Fields(strings.NewReplacer("[", "(", "]", ")").Replace(m.Name)), " ") + "]"
+			}
 			ctxs := ""
 			if m.Context > 0 {
 				ctxs = fmt.Sprintf("  %dk", m.Context/1000)
 			}
-			fmt.Fprintf(&b, "\n%s%s/%s%s%s", mark, id, m.ID, ctxs, def)
+			fmt.Fprintf(&b, "\n%s%s/%s%s%s%s", mark, id, m.ID, name, ctxs, def)
 		}
 		if l.err != nil {
 			fmt.Fprintf(&b, "\n  (live list failed, showing configured models: %v)", l.err)

@@ -11,6 +11,14 @@ What changed for people who use Karya, newest first. Each GitHub release shows i
 - It needs a model that Karya drives: agents that bring their own tools (ACP, exec) are refused.
 - Details: [Coordinator mode](docs/usage.md#coordinator-mode-multi-agent).
 
+### Claude Code, Codex and other agent CLIs
+
+- **Current models.** Karya started Claude Code and Codex through packages that were renamed, so it offered old models. It now uses the current ones: Claude Code lists Opus 5.6, Fable 5.2, Sonnet 5.6, Haiku 5.5 and the earlier ones, and Codex its newest models. An old adapter still installed on your machine is skipped when `npx` is there.
+- `/models` shows each agent's own model names, in the agent's order.
+- Bypass mode works with the current Codex adapter.
+- The bar says `harness off (claude's own tools)` when an agent CLI runs the session. `freehand` and `codemode` apply only to models that Karya calls itself; before, the bar could show one that was not in use.
+- When Anthropic rejects your key, the message says how to use your installed Claude Code.
+
 ### npm
 
 - `npm install -g @muthuishere/karya`. The package has no install script, which npm 12, pnpm and bun do not run: the first start downloads the release and checks its SHA-256.
