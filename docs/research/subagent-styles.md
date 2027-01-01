@@ -101,7 +101,9 @@ spec can choose deliberately instead of growing a second runtime.
 - The main thread may run as a coordinator: it plans, delegates, synthesizes, and verifies;
   workers do the work.
 - In this mode the main thread's system prompt is replaced and the tool surface is narrowed
-  to worker spawn/send/stop/list, workflow, and the user-comms tools.
+  to the worker coordination tools (`thread_spawn`, `thread_send`, `thread_list`,
+  `thread_read`, `thread_interrupt`, `thread_archive`, plus `task_stop` and any tools named
+  in `KARYA_COORDINATOR_EXTRA_TOOLS`).
 - Workers are always async. The coordinator must not thank or acknowledge worker results;
   it turns them into user-facing progress.
 - The coordinator must synthesize before directing follow-up: never "based on your findings,
@@ -109,7 +111,8 @@ spec can choose deliberately instead of growing a second runtime.
 - When a worker stops at a permission gate and the user approves, the coordinator spawns a
   **fresh** worker with the literal approved command; it must not relay the approval to the
   preparing worker. Agent messages are never user consent.
-- This mode is optional and gated; the default single-agent loop stays.
+- This mode is optional and gated; the default single-agent loop stays. In Karya it is
+  `/coordinator on|off|status`, or `KARYA_COORDINATOR_MODE=1` for new sessions.
 
 ## Limits and definitions
 
@@ -126,15 +129,15 @@ spec can choose deliberately instead of growing a second runtime.
 
 | Capability | Karya now | Next |
 |---|---|---|
-| fresh worker | `task` subagent, `thread_spawn` | keep |
-| persistent/resumable | Phase 1 threads | Phase 2 CLI/API/MCP |
-| background notification | `runThreadTurn` injects `[thread … finished]` | pin statuses, usage, and a no-poll rule |
-| fork | none | add `style: fork` to thread spawn |
-| observer | none | add observer pairing + digest + report tool |
-| coordinator mode | none | optional prompt/tool profile; no new runtime |
-| workflow | none | host recipe over threads; not a Karya subsystem |
-| worktree isolation | planned Phase 3 | keep |
-| limits | thread status only | add live concurrency/depth/budget |
+| fresh worker | `task` subagent, `thread_spawn` (style fresh default) | keep |
+| persistent/resumable | thread manifest/JSONL store, `thread_op` CLI/API/MCP | keep |
+| background notification | `runThreadTurn` injects `[thread … finished]` with status, summary, result, usage; no-poll rule | keep |
+| fork | `thread_spawn style=fork`; inherits conversation, tools, model; nested fork refused | keep |
+| observer | agent definition observer fields, nonce digest, `observer_arm`, report to observed/coordinator, no chaining | keep |
+| coordinator mode | `/coordinator on/off/status`, `KARYA_COORDINATOR_MODE=1`, `KARYA_COORDINATOR_EXTRA_TOOLS`; coordinator prompt replaces main prompt; toolkit narrowed to thread tools + `task_stop` extras; worker threads keep full tools; snapshot restores mode | keep |
+| workflow | host cookbook recipe over spawn/send/read (`docs/cookbook/multiagent-workflows.md`); not a Karya subsystem | keep as host recipe |
+| worktree isolation | `thread_spawn isolation=worktree` via `core/worktree` | keep |
+| limits | `ThreadLimits` live concurrency/depth caps + `ThreadBudget` wall-time/limit stops with loud `limit_hit` | keep |
 
 ## What not to copy
 

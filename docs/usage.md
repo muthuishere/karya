@@ -306,6 +306,24 @@ There are three: **default** (asks), **plan** (read-only: reads, plus writes to 
 
 Off by default. `/codemode on` or `KARYA_CODE_MODE=on`. See `docs/code-mode.md`.
 
+## Coordinator mode (multi-agent)
+
+Off by default. `/coordinator on` runs the main thread as a coordinator: its system
+prompt is replaced with the coordinator brief, and its toolkit is narrowed to the worker
+coordination tools (`thread_spawn`, `thread_send`, `thread_list`, `thread_read`,
+`thread_interrupt`, `thread_archive`, `task_stop`). `KARYA_COORDINATOR_EXTRA_TOOLS` is a
+comma/space list of extra host tool names to allow; `KARYA_COORDINATOR_MODE=1` starts new
+sessions in coordinator mode (an explicit `/coordinator off` still wins). `/coordinator
+status` reports the mode and allowed tools; `/coordinator off` restores the normal prompt
+and tool surface. Worker threads always keep their normal tools.
+
+Coordinator mode uses the standard tool loop even if the session selected freehand or
+codemode, and is refused for ACP/exec providers that bring their own tool loop or when
+worker threads are disabled (`KARYA_SUBAGENTS=off`). The mode is stored in the session's
+prompt snapshot so a resumed session restores it; switching modes replaces the system
+message in OpenAI-style history so the next turn uses the new profile without `/clear`.
+See `docs/specs/multiagent-orchestration.md` and `docs/research/subagent-styles.md`.
+
 ## ToolNexus Harnesses (`standard`, `freehand`, `codemode`)
 
 Karya runs on ToolNexus (pre-release `v0.32.1-0.20261220155131-bb057678128f`) and supports three selectable harness styles for HTTP API providers (ACP/exec providers always keep their own loop):

@@ -62,14 +62,30 @@ See `docs/research/subagent-styles.md` for the behavior notes behind these style
 
 The main thread may run as a coordinator: it plans, delegates, synthesizes, and verifies;
 threads do the work. In this mode the main prompt is replaced and the tool surface is
-narrowed to thread spawn/send/stop/list, workflow, and user-comms tools. Threads are always
-async. The coordinator must synthesize findings before directing follow-up (never "based on
-your findings, fix it") and must turn worker results into user-facing progress.
+narrowed to the coordinator tools (`thread_spawn`, `thread_send`, `thread_list`,
+`thread_read`, `thread_interrupt`, `thread_archive`, and `task_stop`; add host tool names
+with `KARYA_COORDINATOR_EXTRA_TOOLS`). Threads are always async. The coordinator must
+synthesize findings before directing follow-up (never "based on your findings, fix it")
+and must turn worker results into user-facing progress.
 
 When a worker stops at a permission gate and the user approves, the coordinator spawns a
 **fresh** worker with the literal approved command; it must not relay the approval to the
 preparing worker. Agent messages are never user consent. This mode is gated; the default
 single-agent loop stays.
+
+Implemented state:
+
+- Opt in per session with `/coordinator on|off|status`, or make new sessions start in
+  coordinator mode with `KARYA_COORDINATOR_MODE=1` (an explicit `/coordinator off` wins).
+- Coordinator mode uses the standard tool loop even when the session selected freehand or
+  codemode, and refuses ACP/exec providers that bring their own tools. Enabling requires
+  worker threads (`thread_spawn` registered; not with `KARYA_SUBAGENTS=off`).
+- The coordinator prompt/tools replace the session prompt and narrow the toolkit (no
+  builtins, skills, deferred tools, or MCP). A worker thread spawned by the coordinator
+  keeps its normal full tool surface.
+- Mode is saved in the session prompt snapshot (`coordinator: true`) and restored on
+  resume. Switching modes replaces the stored system prompt on OpenAI-style transcripts
+  too, so the new profile applies on the next turn without `/clear`.
 
 ## Limits And Definitions
 
