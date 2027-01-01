@@ -119,7 +119,7 @@ func Globals(eng *cm.Engine) map[string]js.Value {
 		freeze(o)
 		out[ns] = o
 	}
-	out["$"] = opFunc(eng, OpShell, func(in []js.Value) any {
+	shell := opFunc(eng, OpShell, func(in []js.Value) any {
 		var parts any = []any{}
 		if len(in) > 0 {
 			parts = js.ToGo(in[0])
@@ -133,6 +133,28 @@ func Globals(eng *cm.Engine) map[string]js.Value {
 		}
 		return map[string]any{"strings": parts, "values": values}
 	})
+	rawOf := rawGetter()
+	out["$"] = &js.Builtin{Name: shell.Name, Fn: func(r *js.Runner, this js.Value, in []js.Value) (js.Value, error) {
+		if _, isTag := firstArray(in); isTag && rawOf != nil {
+			raw, err := r.Call(rawOf, in[0])
+			if err != nil {
+				return nil, err
+			}
+			if a, ok := raw.(*js.Array); ok { // called as a tag, not as $([...])
+				var raws []string
+				for _, e := range a.Elems {
+					s, _ := e.(string)
+					raws = append(raws, s)
+				}
+				parts := &js.Array{}
+				for _, s := range shellParts(raws) {
+					parts.Elems = append(parts.Elems, s)
+				}
+				in = append([]js.Value{parts}, in[1:]...)
+			}
+		}
+		return shell.Fn(r, this, in)
+	}}
 	out["describe"] = opFunc(eng, OpDescribe, func(in []js.Value) any {
 		name, _ := first(in).(string)
 		return map[string]any{"name": name}
@@ -140,6 +162,41 @@ func Globals(eng *cm.Engine) map[string]js.Value {
 	out["sleep"] = opFunc(eng, OpSleep, func(in []js.Value) any {
 		return map[string]any{"ms": first(in)}
 	})
+	return out
+}
+
+func firstArray(in []js.Value) (*js.Array, bool) {
+	if len(in) == 0 {
+		return nil, false
+	}
+	a, ok := in[0].(*js.Array)
+	return a, ok
+}
+
+// rawGetter is the script function (s) => s.raw: a template's source text is
+// reachable only from script code.
+func rawGetter() js.Value {
+	x, err := js.ParseExpression("(s) => s.raw", "karya")
+	if err != nil {
+		return nil
+	}
+	it := js.New(context.Background(), js.Config{})
+	defer it.Close()
+	v, err := it.Eval(x, "karya")
+	if err != nil {
+		return nil
+	}
+	return v
+}
+
+// shellParts is a $ template's text as the shell should get it: the source
+// as written, so \n in a printf or \b in a regex reaches the program, except
+// that an escaped backtick or ${ loses its backslash.
+func shellParts(raws []string) []string {
+	out := make([]string, len(raws))
+	for i, s := range raws {
+		out[i] = strings.NewReplacer("\\`", "`", "\\${", "${").Replace(s)
+	}
 	return out
 }
 
@@ -155,6 +212,7 @@ func opFunc(eng *cm.Engine, name string, toArgs func([]js.Value) any) *js.Builti
 		if a == nil {
 			a = map[string]any{}
 		}
+		a = renameOpArgs(eng, name, a)
 		if errs := eng.ValidateArgs(name, a); len(errs) > 0 {
 			return nil, typeError(strings.Join(errs, "; "))
 		}

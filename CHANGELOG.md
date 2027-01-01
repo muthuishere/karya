@@ -2,6 +2,14 @@
 
 What changed for people who use Karya, newest first. Each GitHub release shows its section of this file.
 
+## Unreleased
+
+### Codemode is faster
+
+- The model now sees the whole result of a script. Karya cut it at about 2,000 characters, because it took the result for one long line, so the model read the same files again.
+- Scripts may use the argument names other agents use (`file_path`, `old_string`, `new_string`, `replace_all`), as direct calls already could. Before, the whole script was refused.
+- A backslash in a `$` command reaches the shell as written, so `\n` in a `printf` and `\b` in a regular expression work.
+
 ## 0.2.0 - 2027-01-01
 
 ### Claude Code, Codex and other agent CLIs

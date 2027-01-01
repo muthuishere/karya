@@ -13,6 +13,7 @@ import (
 	tn "github.com/muthuishere/toolnexus/golang"
 	"github.com/muthuishere/toolnexus/golang/agents"
 
+	"github.com/muthuishere/karya/core/codemode"
 	"github.com/muthuishere/karya/core/hooks"
 	"github.com/muthuishere/karya/core/keys"
 	"github.com/muthuishere/karya/core/providers"
@@ -184,16 +185,6 @@ func (e *Toolnexus) toolGate(session string, p Provider, h TurnHooks) func(conte
 	}
 }
 
-// argAliases maps the argument names other agents' tools use to Karya's own,
-// per tool. A model trained on those sends file_path to write and the call
-// fails with "path is required"; the meaning is clear, so Karya accepts it.
-var argAliases = map[string]map[string]string{
-	"write": {"file_path": "path", "filePath": "path", "filepath": "path"},
-	"edit": {"file_path": "path", "filePath": "path", "filepath": "path",
-		"old_string": "oldString", "old_str": "oldString", "new_string": "newString", "new_str": "newString"},
-	"read": {"file_path": "path", "filePath": "path", "filepath": "path"},
-}
-
 // normalizeArgs returns a copy of args with aliased names renamed, or nil when
 // nothing needed renaming. A name the tool really has always wins. A call_tool
 // wrapper is looked into.
@@ -212,28 +203,7 @@ func normalizeArgs(name string, args map[string]any) map[string]any {
 		cp["arguments"] = fixed
 		return cp
 	}
-	al := argAliases[name]
-	if al == nil {
-		return nil
-	}
-	var cp map[string]any
-	for from, to := range al {
-		v, has := args[from]
-		if !has {
-			continue
-		}
-		if cp == nil {
-			cp = make(map[string]any, len(args))
-			for k, v := range args {
-				cp[k] = v
-			}
-		}
-		delete(cp, from)
-		if _, exists := args[to]; !exists {
-			cp[to] = v
-		}
-	}
-	return cp
+	return codemode.RenameArgs(name, args)
 }
 
 func (e *Toolnexus) toolGateBase(session string, p Provider, h TurnHooks) func(context.Context, tn.BeforeToolEvent) (*tn.ToolOverride, error) {

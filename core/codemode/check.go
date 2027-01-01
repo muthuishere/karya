@@ -85,6 +85,9 @@ func Analyze(eng *cm.Engine, src string, lenient func(op string) bool) ([]Call, 
 		if args == nil {
 			args = map[string]any{}
 		}
+		if ours {
+			args = renameOpArgs(eng, op, args)
+		}
 		calls = append(calls, newCall(op, sc.Line, sc.Col, args))
 		if !ours || lenient != nil && lenient(op) {
 			continue // the engine checked ops.* and call() itself
@@ -116,7 +119,7 @@ func Analyze(eng *cm.Engine, src string, lenient func(op string) bool) ([]Call, 
 				if id, ok := x.Tag.(*js.Ident); ok && id.Name == "$" {
 					c := Call{Op: OpShell, Line: x.P().Line, Col: x.P().Col, Literal: len(x.Tpl.Exprs) == 0}
 					if c.Literal {
-						c.Args = map[string]any{"command": strings.Join(x.Tpl.Quasis, "")}
+						c.Args = map[string]any{"command": strings.Join(shellParts(x.Tpl.Raws), "")}
 					}
 					calls = append(calls, c)
 				}

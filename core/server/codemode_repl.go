@@ -126,7 +126,7 @@ What a program can call:
 - skills.search(args), skills.load(args): find and load skills.
 - agent.run(args): start a sub-agent.
 - web.fetch(args), web.search(args).
-- $` + "`cmd ${value}`" + `: run a shell command and resolve to its output; each ${value} becomes one quoted argument (an array: one per item; {raw: "..."} goes in unquoted). It runs until the program's own limit (timeout_ms), so raise that for longer work; tools.bash takes its own timeout and run_in_background.
+- $` + "`cmd ${value}`" + `: run a shell command and resolve to its output, a string (a command that fails throws); backslashes reach the shell as written; each ${value} becomes one quoted argument (an array: one per item; {raw: "..."} goes in unquoted). It runs until the program's own limit (timeout_ms), so raise that for longer work; tools.bash takes its own timeout and run_in_background.
 - describe(name): with no name the namespaces; with "tools" or "mcp.<server>" the ops in it; with an op name its argument schema.
 - sleep(ms), console.log(...).
 There are no imports, timers, files or network except through these functions.
@@ -178,6 +178,9 @@ func (cs *cmSession) poll(ctx context.Context, handle int64, wait time.Duration)
 	}
 	if events == nil {
 		events = []cm.Event{}
+	}
+	for i := range events {
+		events[i].Text, _ = clipLines(events[i].Text)
 	}
 	return tn.ToolResult{Output: cmJSON(map[string]any{"events": events, "done": done})}
 }
@@ -664,23 +667,82 @@ func (e *Toolnexus) cmFinish(ctx context.Context, cs *cmSession, out replOut, fa
 // under the tool output cap with its handle, error and notes intact (the
 // cap on the whole text would cut through the JSON).
 func capParts(out replOut) replOut {
-	part := maxToolBytes / 2
+	// The value may take half the cap; the console gets what the value left.
+	part, room := maxToolBytes/2, maxToolBytes*3/4
 	if out.Value != nil {
-		if b, err := json.Marshal(out.Value); err == nil && len(b) > part {
-			cut, _ := capOutput(string(b), part)
-			out.Value = cut
+		v, clipped := clipStrings(out.Value)
+		out.Value = v
+		b, err := json.Marshal(v)
+		if err == nil && len(b) > part {
+			s, isText := v.(string)
+			if !isText {
+				s = string(b)
+			}
+			// Escaping can double a text's size; cut by its size as JSON.
+			v = capTotal(s, max(maxToolLine, min(len(s), part)*part/len(b)))
+			out.Value = v
+			clipped = true
 			out.Notes = append(out.Notes, fmt.Sprintf("the value was %d bytes as JSON and is cut to the cap; return less (or a summary) to see it all", len(b)))
+		} else if clipped {
+			out.Notes = append(out.Notes, "a very long line in the value is cut")
 		}
+		b, _ = json.Marshal(v)
+		room -= len(b)
 	}
-	total := 0
-	for i, line := range out.Console {
-		if total+len(line) > maxToolBytes/4 {
-			out.Console = append(out.Console[:i], fmt.Sprintf("[%d more console lines cut]", len(out.Console)-i))
+	for i, text := range out.Console {
+		text, _ = clipLines(text)
+		size := len(cmJSON(text))
+		if size > room {
+			rest := len(out.Console) - i
+			out.Console = out.Console[:i]
+			if room > 2*maxToolLine { // part of it is worth having
+				out.Console = append(out.Console, capTotal(text, min(len(text), room)*room/size))
+				rest--
+			}
+			if rest > 0 {
+				out.Console = append(out.Console, fmt.Sprintf("[%d more console lines cut]", rest))
+			}
 			break
 		}
-		total += len(line)
+		out.Console[i] = text
+		room -= size
 	}
 	return out
+}
+
+// clipStrings clips the very long lines of every text in a script's value,
+// as capOutput does for a tool's output.
+func clipStrings(v any) (any, bool) {
+	switch x := v.(type) {
+	case string:
+		return clipLines(x)
+	case []any:
+		out, cut := make([]any, len(x)), false
+		for i, e := range x {
+			c, ok := clipStrings(e)
+			out[i], cut = c, cut || ok
+		}
+		return out, cut
+	case map[string]any:
+		out, cut := make(map[string]any, len(x)), false
+		for k, e := range x {
+			c, ok := clipStrings(e)
+			out[k], cut = c, cut || ok
+		}
+		return out, cut
+	}
+	return v, false
+}
+
+// isCodeModeResult: s is what REPL or Poll returned, one line of JSON whose
+// texts are already clipped line by line.
+func isCodeModeResult(s string) bool {
+	for _, p := range []string{`{"ok":true,"phase":"`, `{"ok":false,"phase":"`, `{"done":true,"events":[`, `{"done":false,"events":[`} {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // cmFallBack moves the session to normal tools: from the model's next step

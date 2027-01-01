@@ -24,23 +24,39 @@ const (
 // so capping twice changes nothing.
 func capOutput(s string, limit int) (string, bool) {
 	clipped := false
-	if len(s) > maxToolLine {
-		lines := strings.Split(s, "\n")
-		for i, l := range lines {
-			if len(l) <= maxToolLine {
-				continue
-			}
-			mark := fmt.Sprintf("…[line clipped, %d chars]", utf8.RuneCountInString(l))
-			lines[i] = cutAt(l, maxToolLine-len(mark)) + mark
-			clipped = true
-		}
-		if clipped {
-			s = strings.Join(lines, "\n")
-		}
+	if !isCodeModeResult(s) { // one line of JSON; capParts clipped the lines inside it
+		s, clipped = clipLines(s)
 	}
 	if len(s) <= limit {
 		return s, clipped
 	}
+	return capTotal(s, limit), true
+}
+
+// clipLines clips each line longer than maxToolLine; ok=false: none was.
+func clipLines(s string) (string, bool) {
+	if len(s) <= maxToolLine {
+		return s, false
+	}
+	clipped := false
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		if len(l) <= maxToolLine {
+			continue
+		}
+		mark := fmt.Sprintf("…[line clipped, %d chars]", utf8.RuneCountInString(l))
+		lines[i] = cutAt(l, maxToolLine-len(mark)) + mark
+		clipped = true
+	}
+	if !clipped {
+		return s, false
+	}
+	return strings.Join(lines, "\n"), true
+}
+
+// capTotal keeps the head and a short tail of s, within limit bytes, with a
+// note on what was dropped.
+func capTotal(s string, limit int) string {
 	tailLen := min(2_000, limit/10)
 	headLen := limit - tailLen - capNoteRoom
 	head := cutAt(s, headLen)
@@ -54,7 +70,7 @@ func capOutput(s string, limit int) (string, bool) {
 	tail := s[t:]
 	note := fmt.Sprintf("\n…[output clipped: %d of %d bytes dropped. Narrow the call to see the rest: a smaller limit, an include or path filter, or an offset.]\n",
 		len(s)-len(head)-len(tail), len(s))
-	return head + note + tail, true
+	return head + note + tail
 }
 
 // cutAt is s cut to at most n bytes, never inside a character.
