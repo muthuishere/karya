@@ -529,6 +529,9 @@ func (m *Model) handleIn(in wire.In) {
 		m.tr.addNote("context compacted")
 		m.usage.Context = 0 // the old size no longer holds; the turn's usage reports the new one
 	case wire.Notice:
+		if v.AskID != "" && m.ask != nil && m.ask.ID == v.AskID {
+			m.ask = nil
+		}
 		m.tr.addNote(v.Text)
 		if m.focusThreadTr != nil { // it covers the main transcript
 			m.focusThreadTr.addNote(v.Text)
@@ -1010,14 +1013,22 @@ func short(n int) string {
 // Version is shown in the header (set by the binary from its build info).
 var Version = "dev"
 
-// logo is Karya's mark: a little pixel agent (antenna, eyes, arms, legs),
-// two pixel rows per text row in half blocks.
-var logo = []string{" ▄▄▄█▄▄▄ ", "▀█ ███ █▀", " █▀▀▀▀▀█ "}
+// logo is the word kARya, two pixel rows per text row in half blocks: small
+// letters around a big orange AR, the A an open curve. A narrow screen shows
+// the AR alone.
+var logo = [][3]string{
+	{"▄   ", "▄█▀▀█▄ █▀▀▀▄", "        "},
+	{"█▄▀ ", "▀█  █▀ █▄▄▄▀", " █ █ ▄▀█"},
+	{"█ █ ", "▄█  █▄ █  ▀▄", " ▄▀  ▀▄█"},
+}
+
+// logoColor is the AR's orange, the same in every theme.
+const logoColor = "#F97316"
 
 // header is the top of the conversation: logo, name and version, model and
 // mode, folder. It scrolls away with the conversation, like Claude Code's.
 func (m *Model) header() []string {
-	lg := lipgloss.NewStyle().Foreground(accent)
+	ar := lipgloss.NewStyle().Foreground(lipgloss.Color(logoColor))
 	model := m.usage.Model
 	if model == "" {
 		model = "auto"
@@ -1040,7 +1051,11 @@ func (m *Model) header() []string {
 	}
 	out := []string{""}
 	for i := range logo {
-		out = append(out, " "+lg.Render(logo[i])+"  "+ansi.Truncate(right[i], m.w-10, "…"))
+		mark := ar.Render(logo[i][1])
+		if m.w >= 72 {
+			mark = logo[i][0] + mark + logo[i][2]
+		}
+		out = append(out, " "+mark+"  "+ansi.Truncate(right[i], m.w-ansi.StringWidth(mark)-3-margin, "…"))
 	}
 	if m.invSkills >= 0 {
 		out = append(out, "", dim.Render(fmt.Sprintf(" %d skills · %d MCP servers · %d tools  ·  ctrl+p commands · /mode · /usage · /context", m.invSkills, m.invMCP, m.invTools)))
@@ -2062,6 +2077,9 @@ func answerNote(prompt, ans string, approval bool) string {
 	what := prompt
 	if _, after, ok := strings.Cut(prompt, "wants to: "); ok {
 		what = strings.TrimSuffix(strings.TrimSpace(after), ". Allow?")
+	}
+	if after, ok := strings.CutPrefix(what, "Allow "); ok { // "Allow bash? ls": "bash: ls"
+		what = strings.Replace(after, "? ", ": ", 1)
 	}
 	what = ansi.Truncate(what, 80, "…")
 	switch strings.ToLower(ans) {

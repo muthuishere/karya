@@ -160,6 +160,11 @@ func (e *Toolnexus) toolGate(session string, p Provider, h TurnHooks) func(conte
 		var fixed map[string]any
 		if t, ok := e.sessionTool(session, ev.Name); ok {
 			inner, refuse := unwrapArguments(t, ev.Args)
+			if id, _ := agentIdentityFrom(ctx); refuse != nil && id != "" {
+				// A sub-agent or thread may have been given another tool of
+				// this name: its own tool judges the arguments.
+				inner, refuse = wrappedObject(ev.Args), nil
+			}
 			if refuse != nil {
 				return refuse, nil
 			}
@@ -357,11 +362,11 @@ func argsOverride(args map[string]any) *tn.ToolOverride {
 
 // askOnce asks the user about one call (a PreToolUse hook answered "ask").
 func askOnce(ev tn.BeforeToolEvent, waitFor func(tn.Request) (tn.Answer, error), why string) (*tn.ToolOverride, error) {
-	q := fmt.Sprintf("A hook asks you to confirm: %s %s", ev.Name, clip(argsText(ev.Args), 300))
+	q := "A hook asks you to confirm. " + allowPrompt(ev.Name, ev.Args)
 	if why != "" {
 		q += " (" + why + ")"
 	}
-	a, err := waitFor(tn.Request{ID: "perm-" + ev.ID, Kind: "approval", Prompt: q + "?",
+	a, err := waitFor(tn.Request{ID: "perm-" + ev.ID, Kind: "approval", Prompt: q,
 		Data: map[string]any{"options": []any{AllowOnce, Deny}, "tool": ev.Name}})
 	if err != nil {
 		return nil, err

@@ -76,7 +76,7 @@ karya ctl read --lines 40`;
     <div class="container">
       <div class="eyebrow">Features</div>
       <h1>Everything in the box</h1>
-      <p class="lead">Each item below exists in v0.2.0 and links to where it is documented. For the harnesses, see <a href={u('/harnesses/')}>Harnesses</a>.</p>
+      <p class="lead">Each item below exists in v0.2.1 and links to where it is documented. For the harnesses, see <a href={u('/harnesses/')}>Harnesses</a>.</p>
     </div>
   </div>
   <div class="container page">
@@ -110,7 +110,7 @@ karya ctl read --lines 40`;
       <p>The JSON object has <code>session</code>, <code>turn</code>, <code>status</code>, <code>error</code>, <code>text</code>, <code>final_output</code>, <code>tool_calls</code> and <code>usage</code>. The session id also goes to stderr, so a pipe gets clean JSON. Other subcommands: <code>karya rewind</code>, <code>karya export</code>, <code>karya providers test</code>, <code>karya usage clean</code>, <code>karya doctor</code>, <code>karya code check|ops</code>, <code>karya thread ...</code>, <code>karya ctl ...</code>, <code>karya connect</code>, <code>karya acp</code>, <code>karya mcp</code>, <code>karya serve</code>.</p>
 
       <h2 id="providers">Providers and models</h2>
-      <p>Model ids are <code>provider/model</code>. The model list comes live from each provider's <code>/models</code> endpoint (cached for a week; "Reload models" asks again).</p>
+      <p>Model ids are <code>provider/model</code>. The model list comes live from each provider's <code>/models</code> endpoint (updated once a day; "Reload models" asks again).</p>
       <div class="grid c2">
         <div class="card"><h3>Built-in API presets</h3><p><code>anthropic</code>, <code>openai</code>, <code>google</code> (Gemini API key), <code>openrouter</code>, <code>moonshot</code> (Kimi), <code>deepseek</code>, <code>groq</code>, <code>xai</code>, <code>mistral</code>. Only a key is needed.</p></div>
         <div class="card"><h3>Local, no key</h3><p><code>ollama</code> (port 11434) and <code>lmstudio</code> (port 1234), found automatically when they are running. Or any OpenAI-compatible server with <code>noKey: true</code>.</p></div>

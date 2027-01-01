@@ -443,7 +443,7 @@ func translate(f cw.Frame, mine, replay bool) wire.In {
 	case cw.KindCompacted:
 		return wire.Compacted{Header: h, Summary: f.Summary}
 	case cw.KindNotice:
-		return wire.Notice{Header: h, Text: f.Text}
+		return wire.Notice{Header: h, Text: f.Text, AskID: f.ID}
 	case cw.KindQueued:
 		return wire.Queued{Header: h, Position: f.Position, Prompt: f.Text, Mine: mine}
 	}

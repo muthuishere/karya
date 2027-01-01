@@ -2,7 +2,27 @@
 
 What changed for people who use Karya, newest first. Each GitHub release shows its section of this file.
 
-## Unreleased
+## 0.2.1 - 2027-01-02
+
+### Cheaper
+
+- **Claude models on OpenRouter cost less.** Karya now reuses its prompt between sessions and folders, and each step of a turn reuses the steps before it. In our test (4 small coding tasks, 3 runs each, Claude Sonnet 5.6) the standard harness went from $0.43 to $0.24.
+
+### New
+
+- `karya init` looks at what this machine has (agent CLIs, keys by name, local models, MCP servers, skills), writes a default model into `~/.karya/karya.json` when you have none, and imports Codex MCP servers, Claude Code and opencode agents and commands, and unread skills. It asks first and copies no literal key.
+- A new logo, in the terminal and on the site, and a default theme in its orange. `/theme` still has the old teal, now called `calm`.
+
+- The default Anthropic model is Claude Sonnet 5.6.
+- The system prompt settings (`KARYA_SYSTEM_PROMPT`, `KARYA_APPEND_SYSTEM_PROMPT`) are now in the docs.
+
+### Fixed
+
+- `/models` opens at once. The list is updated once a day in the background, and an agent that fails or lists nothing is not started again each time. "Reload models" asks every provider now.
+- Permission questions are plain text (`Allow bash? ls -la`), not JSON, and show more of a long command.
+- Git no longer lists Karya's own files in `.karya/`. Files you share there still show.
+- A permission question from an agent CLI that nobody answers closes after 30 minutes and says so (#15).
+- A sub-agent's wrapped tool call is no longer checked against the main agent's tools (#17).
 
 ### Codemode is faster
 

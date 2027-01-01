@@ -750,7 +750,29 @@ func (s *Server) waitFor(ss *session, t *turn) func(tn.Request) (tn.Answer, erro
 		ss.mu.Unlock()
 		s.notifyInput(t.ctx, ss.id, r.Prompt)
 		defer s.askDone(ss, t)
+		var expired <-chan time.Time
+		if d, ok := r.Data[askExpires].(time.Duration); ok && d > 0 {
+			timer := time.NewTimer(d)
+			defer timer.Stop()
+			expired = timer.C
+		}
 		select {
+		case <-expired:
+			t.mu.Lock()
+			_, open := t.asks[r.ID]
+			delete(t.asks, r.ID)
+			t.mu.Unlock()
+			if !open { // answered at the last moment
+				a := <-ch
+				if r.Kind == "approval" || r.Kind == "permission" {
+					a = approvalAnswer(a)
+				}
+				return a, nil
+			}
+			ss.mu.Lock()
+			s.emitLocked(ss, wire.Frame{Kind: wire.KindNotice, Turn: t.no, ID: r.ID, Text: "the question was not answered in time, so it was refused: " + clip(r.Prompt, 200)})
+			ss.mu.Unlock()
+			return tn.Answer{ID: r.ID, Ok: false, Reason: "not answered"}, nil
 		case a := <-ch:
 			if r.Kind == "approval" || r.Kind == "permission" {
 				a = approvalAnswer(a) // only an explicit allow approves

@@ -202,7 +202,7 @@ func TestResolveTable(t *testing.T) {
 		{"", "openrouter/anthropic/claude-x", 200000, ""},
 		{"  openrouter/anthropic/claude-x  ", "openrouter/anthropic/claude-x", 200000, ""},
 		{"openrouter/other/model", "openrouter/other/model", 0, ""},
-		{"anthropic", "anthropic/claude-sonnet-5-5", 0, ""},
+		{"anthropic", "anthropic/claude-sonnet-5-6", 0, ""},
 		{"nope/m", "", 0, "unknown provider"},
 		{"off/m", "", 0, "disabled"},
 		{"nodef", "", 0, "no default model"},
@@ -306,8 +306,14 @@ func TestModelsLiveCacheLifecycle(t *testing.T) {
 	stale, _ := json.Marshal(cached{At: time.Now().Add(-CacheTTL - time.Hour), Models: []Listed{{ID: "old"}}})
 	os.WriteFile(filepath.Join(cache, "models", "o.json"), stale, 0o600)
 	ls, _ = r.Models(context.Background(), p, key, cache, false)
-	if hits.Load() != 3 || len(ls) != 2 {
-		t.Errorf("stale cache: hits %d list %+v", hits.Load(), ls)
+	if len(ls) != 2 || ls[1].ID != "old" {
+		t.Errorf("a stale list was not shown at once: %+v", ls)
+	}
+	for i := 0; i < 200 && CachedContext(cache, "o", "m1") != 4096; i++ { // the background refresh writes it
+		time.Sleep(10 * time.Millisecond)
+	}
+	if hits.Load() != 3 || CachedContext(cache, "o", "m1") != 4096 {
+		t.Errorf("stale cache was not refreshed: hits %d", hits.Load())
 	}
 	os.WriteFile(filepath.Join(cache, "models", "o.json"), []byte("{not json"), 0o600)
 	r.Models(context.Background(), p, key, cache, false)
@@ -386,5 +392,23 @@ func TestReadyTable(t *testing.T) {
 		if got, why := r.Ready(&c.p); got != c.want {
 			t.Errorf("%+v: ready %v (%s), want %v", c.p, got, why, c.want)
 		}
+	}
+}
+
+// A key that is a command (gcloud) which fails is not run again by each /models.
+func TestFailedKeyCommandIsRemembered(t *testing.T) {
+	r := &Registry{}
+	p := &Provider{ID: "cloudy", Kind: KindHTTP, Style: "openai", BaseURL: "http://127.0.0.1:1/v1", Key: "${gcloud auth print-access-token}"}
+	dir, n := t.TempDir(), 0
+	key := func(string) (string, error) { n++; return "", errors.New("not signed in") }
+	for range 3 {
+		r.Models(context.Background(), p, key, dir, false)
+	}
+	if n != 1 {
+		t.Fatalf("the key command ran %d times", n)
+	}
+	r.Models(context.Background(), p, key, dir, true)
+	if n != 2 {
+		t.Fatal("reload did not ask again")
 	}
 }

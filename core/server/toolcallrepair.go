@@ -62,6 +62,15 @@ func unwrapArguments(t tn.Tool, args map[string]any) (map[string]any, *tn.ToolOv
 			"Call %s with its own fields at the top level, as a JSON object: {%s}.", t.Name, t.Name, strings.Join(example, ", "))}}
 }
 
+// wrappedObject is the JSON object inside an "arguments" wrapper, or nil.
+func wrappedObject(args map[string]any) map[string]any {
+	inner, _ := args["arguments"].(map[string]any)
+	if s, ok := args["arguments"].(string); ok {
+		_ = json.Unmarshal([]byte(s), &inner)
+	}
+	return maps.Clone(inner)
+}
+
 func requiredArgs(t tn.Tool) []string {
 	switch r := t.InputSchema["required"].(type) {
 	case []string:

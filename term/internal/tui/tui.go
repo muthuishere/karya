@@ -73,6 +73,8 @@ func run(sub string, args []string) int {
 		return 2
 	}
 	wd, _ := os.Getwd()
+	home, _ := os.UserHomeDir()
+	hint := firstStartHint(home, wd, *model, os.Getenv) // before anything creates ~/.karya
 	ux := ui.LoadUX(name)
 	if len(files) > 0 {
 		notes, err := stageFiles(context.Background(), wd, files)
@@ -81,6 +83,9 @@ func run(sub string, args []string) int {
 			return 2
 		}
 		ux.Notes = notes
+	}
+	if hint != "" {
+		ux.Notes = append(ux.Notes, hint)
 	}
 	var p *tea.Program
 	ctx, cancel := context.WithCancel(context.Background())

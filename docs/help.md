@@ -48,7 +48,7 @@ Karya starts Codex and Claude Code through `npx`. Install [Node.js](https://node
 Run that CLI by itself once and sign in, for example `codex login`. Then start Karya again.
 
 **A new model is missing from the list**
-Open `/models` and choose **Reload models**. The list is kept for a week.
+Open `/models` and choose **Reload models**. Karya updates the list once a day by itself.
 
 ## While you work
 

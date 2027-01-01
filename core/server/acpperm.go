@@ -103,7 +103,7 @@ func (e *Toolnexus) acpPermission(sc *sessClient, session string) func(context.C
 			ID:     fmt.Sprintf("acp-perm-%d", acpAskSeq.Add(1)),
 			Kind:   "approval",
 			Prompt: fmt.Sprintf("%s wants to: %s. Allow?", sc.p.label(), what),
-			Data:   map[string]any{"options": offer, "tool": tool},
+			Data:   map[string]any{"options": offer, "tool": tool, askExpires: acpPermissionTimeout},
 		})
 		if err != nil {
 			return "", err
@@ -147,10 +147,14 @@ func (sc *sessClient) askAgent(ask func(tn.Request) (tn.Answer, error), r tn.Req
 	select {
 	case v := <-got:
 		return v.a, v.err
-	case <-time.After(acpPermissionTimeout):
+	case <-time.After(acpPermissionTimeout + 5*time.Second): // the ask itself expires first
 		return tn.Answer{ID: r.ID, Ok: false, Reason: "not answered"}, nil
 	}
 }
+
+// askExpires is the key in a request's Data for how long its question may
+// stay open (a time.Duration); the server then closes it in the UI.
+const askExpires = "expires"
 
 // acpPermissionTimeout bounds how long an ACP agent's permission request may
 // wait for the user; toolnexus' 30s default is too short for a human.

@@ -118,7 +118,7 @@ func (e *Toolnexus) permitHook(session, mode string, waitFor func(tn.Request) (t
 		a, err := waitFor(tn.Request{
 			ID:     "perm-" + ev.ID,
 			Kind:   "approval",
-			Prompt: fmt.Sprintf("Allow %s %s?", ev.Name, clip(argsText(ev.Args), 300)),
+			Prompt: allowPrompt(ev.Name, ev.Args),
 			Data:   map[string]any{"options": []any{AllowOnce, AllowAlways, Deny}, "tool": ev.Name, "rule": grantKey(ev)},
 		})
 		resume()

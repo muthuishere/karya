@@ -22,8 +22,11 @@ func cacheMark(ttl string) map[string]any {
 
 // markOpenAIBreakpoints puts explicit breakpoints (the documented form for
 // system and user content) on the system message, which with the tools is
-// what every request shares, and on the latest user message, which caches
-// the history up to the current prompt.
+// what every request shares, on the latest user message, which caches the
+// history up to the current prompt, and on the last tool result after it, so
+// a turn's next step reads what the earlier steps sent. That last mark takes
+// the 5-minute lifetime: the next step follows at once, and a 1-hour write
+// costs more.
 func markOpenAIBreakpoints(body map[string]any, sysTTL string, sys bool, msgTTL string, msg bool) {
 	msgs, ok := body["messages"].([]any)
 	if !ok || len(msgs) == 0 {
@@ -47,6 +50,11 @@ func markOpenAIBreakpoints(body map[string]any, sysTTL string, sys bool, msgTTL 
 		if r, _ := roleOf(msgs[i]); r == "user" {
 			mark(i, msgTTL)
 			break
+		}
+	}
+	if last := len(msgs) - 1; msg && last > 0 {
+		if r, _ := roleOf(msgs[last]); r == "tool" {
+			mark(last, "")
 		}
 	}
 	if out != nil {

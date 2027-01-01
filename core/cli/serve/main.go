@@ -95,6 +95,9 @@ func run(args []string) error {
 	if err := os.MkdirAll(sessDir, 0o700); err != nil {
 		return fmt.Errorf("transcripts: %w", err)
 	}
+	if err := ignoreState(root); err != nil {
+		log.Printf("karyad: .karya/.gitignore: %v", err) // not worth failing the start
+	}
 	store, err := transcript.Open(sessDir, transcript.Options{Lock: true})
 	if errors.Is(err, transcript.ErrLocked) {
 		return fmt.Errorf("another karyad already serves %s", root)

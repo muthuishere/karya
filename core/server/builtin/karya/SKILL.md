@@ -25,7 +25,7 @@ Skills are read from `.claude/skills`, `.agents/skills`, `.opencode/skills` in t
 ## providers.yaml
 
 ```yaml
-model: anthropic/claude-sonnet-5-5        # default "provider/model" for TUI, karya -p, karya acp
+model: anthropic/claude-sonnet-5-6        # default "provider/model" for TUI, karya -p, karya acp
 smallModel: anthropic/claude-haiku-5-5    # cheap jobs (optional)
 
 secrets:                                  # alias NAME -> where its value comes from

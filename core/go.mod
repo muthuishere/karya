@@ -12,6 +12,8 @@ require (
 
 require github.com/muthuishere/clicodemode v0.8.0
 
+require github.com/pelletier/go-toml/v2 v2.4.3
+
 require (
 	filippo.io/age v1.3.1 // indirect
 	filippo.io/hpke v0.4.0 // indirect

@@ -39,7 +39,7 @@ func TestLoadMergesPresetsMachineAndFolder(t *testing.T) {
 	if err != nil || res.P.Style != "openai" || res.P.BaseURL != "https://api.groq.com/openai/v1" || res.Context != 131072 {
 		t.Fatalf("resolve = %+v %v", res, err)
 	}
-	if res, _ := r.Resolve("anthropic"); res.Model != "claude-sonnet-5-5" {
+	if res, _ := r.Resolve("anthropic"); res.Model != "claude-sonnet-5-6" {
 		t.Fatalf("default model = %q", res.Model)
 	}
 	if res, _ := r.Resolve("openrouter/anthropic/claude-x"); res.Model != "anthropic/claude-x" {

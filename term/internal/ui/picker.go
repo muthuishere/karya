@@ -298,14 +298,14 @@ func (m *Model) openModels() { m.openModelsWith("", "") }
 // filter pre-fills the search line. The reload row keeps the same scope.
 func (m *Model) openModelsWith(provider, filter string) { m.loadModels(provider, filter, false) }
 
-// loadModels opens the model picker; refresh skips the week-long cache.
+// loadModels opens the model picker; refresh skips the cache.
 func (m *Model) loadModels(provider, filter string, refresh bool) {
 	title := "Models"
 	if provider != "" {
 		title = "Models · " + provider
 	}
 	m.pick = &picker{title: title, loading: true, filter: filter, onPick: func(m *Model, it pickItem) tea.Cmd {
-		if it.value == reloadModels { // re-ask the providers, skipping the week-long cache
+		if it.value == reloadModels { // ask the providers now
 			m.loadModels(provider, filter, true)
 			return nil
 		}
@@ -423,7 +423,7 @@ const reloadModels = ":reload"
 // modelItems parses the /models listing: "Title  (id, n models)" headers
 // and "  provider/model [(default)] [▶]" rows.
 func modelItems(out string) []pickItem {
-	items := []pickItem{{label: "↻ Reload models", detail: "re-ask every provider (list is cached a week)", value: reloadModels}}
+	items := []pickItem{{label: "↻ Reload models", detail: "ask every provider now (the list updates once a day)", value: reloadModels}}
 	group := ""
 	for _, l := range strings.Split(out, "\n") {
 		t := strings.TrimSpace(l)

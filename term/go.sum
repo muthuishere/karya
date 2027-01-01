@@ -94,6 +94,8 @@ github.com/muthuishere/secure-agent v0.1.0 h1:b577m1rRJnltWrQY/ApDOqh3CUUODXUMHI
 github.com/muthuishere/secure-agent v0.1.0/go.mod h1:MiJuF4TiAlf9V/vTN5ArY9WYcffLjpjDK/fvlUnNEKQ=
 github.com/muthuishere/toolnexus/golang v0.32.1-0.20261220155131-bb057678128f h1:jNtdcjRpg0uAo75mZ9B9HfUw1wBFqntE7vR/gwaRnyM=
 github.com/muthuishere/toolnexus/golang v0.32.1-0.20261220155131-bb057678128f/go.mod h1:pZkMvKsq6vVF2UjUpZTeudgLjxavoPE9QRDHNt4hJQw=
+github.com/pelletier/go-toml/v2 v2.4.3 h1:GTRvJQutkOSftxIFD5xw9aepkYNuPWmVJpffdDPYVpY=
+github.com/pelletier/go-toml/v2 v2.4.3/go.mod h1:2gIqNv+qfxSVS7cM2xJQKtLSTLUE9V8t9Stt+h56mCY=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=

@@ -21,6 +21,7 @@ import (
 	"github.com/muthuishere/karya/core/cli/code"
 	"github.com/muthuishere/karya/core/cli/connect"
 	"github.com/muthuishere/karya/core/cli/doctor"
+	"github.com/muthuishere/karya/core/cli/initcmd"
 	"github.com/muthuishere/karya/core/cli/mcp"
 	"github.com/muthuishere/karya/core/cli/memsettings"
 	"github.com/muthuishere/karya/core/cli/prompt"
@@ -59,6 +60,8 @@ func run(args []string) int {
 			return thread.Main(args[1:])
 		case "mcp":
 			return mcp.Main(args[1:])
+		case "init": // karya init: reuse what other agents have set up
+			return initcmd.Main(args[1:])
 		case "ctl":
 			return ctl.Main(args[1:])
 		case "doctor":
@@ -123,6 +126,10 @@ karya rewind [N]      go back N prompts (default 1) in the newest session, or --
                       without a terminal; --json for scripts (files the edit tools changed are put back; bash changes are not)
 karya export [path]   write the newest session (or --session ID) as Markdown;
                       default karya-session-<short id>.md in the folder
+karya init            show what Karya already uses from other agents (rules, skills, MCP servers,
+                      agent CLIs, key names, local models) and import the rest (Codex MCP servers,
+                      Claude Code and opencode agents and commands, unread skills) into
+                      ~/.karya/extensions/imported; asks first (--yes, --dry-run, --json)
 karya connect [id]    add or check a provider key
 karya providers test <id[/model]> [--json]
                       check a provider: list models, send one tiny request (exit 0 ok, 1 failed)

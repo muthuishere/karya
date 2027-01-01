@@ -600,7 +600,7 @@ func TestPermissionPromptShowsArgsAsTyped(t *testing.T) {
 		t.Fatalf("prompts %q", prompts)
 	}
 	for _, p := range prompts {
-		if !strings.Contains(p, want) || strings.Contains(p, `\u00`) {
+		if !strings.Contains(p, "make fake && cat <in.txt >out.txt") || strings.Contains(p, `\u00`) {
 			t.Fatalf("prompt %q", p)
 		}
 	}

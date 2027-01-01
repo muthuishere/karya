@@ -1,12 +1,13 @@
 ---
+import Logo from '../components/Logo.astro';
 import '../styles/global.css';
 import { u, NAV, REPO, RELEASES, VERSION, AUTHOR, AUTHOR_URL } from '../lib/site';
 import CopyCode from '../islands/CopyCode';
 import ThemeToggle from '../islands/ThemeToggle';
 
 interface Props { title?: string; description?: string; wide?: boolean }
-const { title, description = 'A coding agent runtime for every subscription: use the agent CLI you are already signed in to, an API key, or a local model. Open source, one binary.', wide = false } = Astro.props;
-const fullTitle = title ? `${title} · Karya` : 'Karya · a coding agent runtime for every subscription';
+const { title, description = 'A coding agent with a configurable harness. Use the agent CLI you are already signed in to, an API key, or a local model. Open source, one binary.', wide = false } = Astro.props;
+const fullTitle = title ? `${title} · Karya` : 'Karya · a coding agent with a configurable harness';
 const path = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/+$/, ''), '') || '/';
 const active = (href: string) => (href !== '/' && path.startsWith(href.replace(/\/$/, ''))) ? 'active' : '';
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -40,8 +41,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <header class="site-header">
       <div class="container header-row">
         <a class="brand" href={u('/')} aria-label="Karya home">
-          <img src={u('/favicon.svg')} alt="" width="28" height="28" />
-          <span>Karya</span>
+          <Logo />
           <span class="badge">v{VERSION}</span>
         </a>
         <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" />
@@ -59,7 +59,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <footer class="site-footer">
       <div class="container footer-grid">
         <div>
-          <div class="brand small"><img src={u('/favicon.svg')} alt="" width="22" height="22" /><span>Karya</span></div>
+          <div class="brand small"><Logo /></div>
           <p class="muted">A coding agent runtime in one Go binary. MIT licensed.</p>
           <p class="muted">&copy; 2026 <a href={AUTHOR_URL}>{AUTHOR}</a></p>
         </div>

@@ -1,6 +1,10 @@
 # @muthuishere/karya
 
-npm installer wrapper for [Karya](https://github.com/muthuishere/karya), a Go CLI coding agent runtime shipped as a single binary.
+**A coding agent with a configurable harness.** Website: <https://muthuishere.github.io/karya/>
+
+![Karya finds and fixes a failing test. It asks before it runs a command.](https://raw.githubusercontent.com/muthuishere/karya/main/docs/images/demo.gif)
+
+Karya is a coding agent for your terminal. Use the agent CLI you already pay for, an API key, or a free local model. This package installs its single binary.
 
 ## Install
 
@@ -21,4 +25,4 @@ There is no install script, so npm, pnpm and bun need no extra flag. If the pack
 
 ## Documentation
 
-See the main repository at <https://github.com/muthuishere/karya>.
+Guide and help: <https://muthuishere.github.io/karya/docs/>. Source: <https://github.com/muthuishere/karya>.

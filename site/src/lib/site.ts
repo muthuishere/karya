@@ -7,7 +7,7 @@ export function u(path = '/'): string {
   return BASE + p;
 }
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const REPO = 'https://github.com/muthuishere/karya';
 export const RELEASES = REPO + '/releases';
 export const ISSUES = REPO + '/issues';

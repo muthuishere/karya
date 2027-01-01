@@ -104,7 +104,11 @@ func TestAdapterMarks(t *testing.T) {
 			if ttlOfMark(lastOf(msgs[0].(map[string]any)["content"])) != "1h" || ttlOfMark(lastOf(msgs[3].(map[string]any)["content"])) != "1h" {
 				t.Errorf("marks: %s", js(msgs))
 			}
-			if countMarks(b) != 2 || b["prompt_cache_key"] != "s1" || marked(lastOf(b["tools"])) {
+			sys := msgs[0].(map[string]any)["content"].([]any)
+			if len(sys) != 2 || sys[0].(map[string]any)["text"] != "STATIC" || ttlOfMark(sys[0]) != "1h" {
+				t.Errorf("system = %s", js(sys))
+			}
+			if countMarks(b) != 3 || b["prompt_cache_key"] != "s1" || marked(lastOf(b["tools"])) {
 				t.Errorf("marks %d key %v", countMarks(b), b["prompt_cache_key"])
 			}
 		}},
@@ -274,7 +278,7 @@ func TestChildOpenRouterMarks(t *testing.T) {
 	bodies := rec.get()
 	for i, b := range bodies {
 		msgs := b["messages"].([]any)
-		if ttlOfMark(lastOf(msgs[0].(map[string]any)["content"])) != "5m" || countMarks(b) != 2 {
+		if ttlOfMark(lastOf(msgs[0].(map[string]any)["content"])) != "5m" || countMarks(b) != 2+i { // the second ends with a tool result
 			t.Errorf("child request %d: %s", i+1, rec.raws[i][:min(400, len(rec.raws[i]))])
 		}
 	}

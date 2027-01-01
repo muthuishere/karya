@@ -129,7 +129,7 @@ func (s *session) query(ctx context.Context, name, arg string) (string, error) {
 }
 
 // models is the ACP "models" block for session/new: every provider/model
-// the server lists (cached a week server-side) and the session's current.
+// the server lists (cached server-side) and the session's current.
 func (s *session) models(ctx context.Context) map[string]any {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()

@@ -167,16 +167,14 @@ func (openAIBreakpointAdapter) Name() string    { return adapterOpenAIBreakpoint
 func (a openAIBreakpointAdapter) Reports() bool { return a.reports }
 func (openAIBreakpointAdapter) MinPrefix() int  { return 4096 }
 
-// Layout: the system message (tools travel in front of it, so its mark
-// covers them) and the latest user message. The documented form is marks on
-// system and user content; OpenRouter's top-level automatic breakpoint would
-// also cover a turn's tool exchanges, but its docs do not say what happens
-// on an upstream without it, so it is not used.
+// Layout: the system message, as its static and session blocks (tools travel
+// in front of it, so the static mark covers them and sessions in any folder
+// share that part), the latest user message, and the tool result after it.
 func (openAIBreakpointAdapter) Layout(p *CachePlan) {
 	for i := range p.Segments {
 		s := &p.Segments[i]
 		switch s.ID {
-		case segTools, segSystemStatic, segContext:
+		case segTools, segContext:
 			s.Breakpoint = false
 		}
 	}
@@ -190,6 +188,9 @@ func (openAIBreakpointAdapter) Apply(body map[string]any, p *CachePlan) {
 	sysTTL, sysOK := p.ttlOf(segSystem)
 	if !sysOK {
 		sysTTL, sysOK = p.ttlOf(segSystemSession)
+	}
+	if p.split() && p.sp != nil && splitSystemMessage(body, p.sp, planMark(p, segSystemStatic), planMark(p, segSystemSession)) {
+		sysOK = false // marked
 	}
 	msgTTL, msgOK := p.ttlOf(segTranscript)
 	markOpenAIBreakpoints(body, sysTTL, sysOK, msgTTL, msgOK)

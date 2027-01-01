@@ -11,6 +11,7 @@ karya ask "prompt"            same as -p
 karya ask --json "prompt"     one JSON object; .final_output is the answer
 karya code check|ops          Code Mode script checks (docs/code-mode.md)
 karya ctl ...                 drive a running UI from scripts (docs/ctl.md)
+karya init                    find what this machine has, write a default model, import the rest (--yes, --dry-run, --json)
 karya connect                 add a provider key
 karya providers test <id[/model]>   check a provider with one tiny request (--json)
 karya rewind [N]              go back N prompts in the newest session (--resume ID, --json)
@@ -40,7 +41,7 @@ The JSON object has `session`, `turn`, `status`, `error`, `text`, `final_output`
   ```json
   {"model":"openrouter/x-ai/grok-4.7","provider":{"openrouter":{"key":"sec:OPENROUTER_API_KEY"}}}
   ```
-- **Picker:** `/models` opens it. The list is cached for a week; "Reload models" asks every provider again.
+- **Picker:** `/models` opens it. The list is kept for a day: an older one is shown at once and updated in the background. "Reload models" asks every provider now.
 - **A pick sticks.** The model you pick becomes this folder's default for new sessions, and survives a server restart. A continued session keeps the model it ran on. It is stored in `<folder>/.karya/session-models.json` (the key `@last` is the folder default).
 - **Text CLIs** (exec providers such as `agy`) list their models through `modelsCmd` and get the chosen one through `modelArgs`. `agy` uses `agy models` and `--model {model}`. See `docs/exec-provider.md`.
 - **Check a provider:** `karya providers test <id|id/model> [--json]` lists its models, sends one `max_tokens: 1` request through the same URL, headers and key a session uses, and prints `status`, `latency_ms` and the model's `window`. Exit 0 ok, 1 failed (a 401, 402 or 429 says what to do), 2 usage or not an http provider.
@@ -65,6 +66,29 @@ Unknown models report `unknown` (never `$0` estimated), and local or subscriptio
 The ledger is `~/.karya/usage/YYYY-MM.jsonl`, one line per model call whose provider reports usage or that failed, with the provider and model the call really used and what it was for. `/usage` splits its totals by that role: `main`, `child` (sub-agents and hook agents), `thread`, `observer`, `summary` (compaction and handover), `hook`, `web` (`web_fetch` reading a page), `huddle` and `dream`. Up to v0.1.8 only `main` calls were written, so older periods show too little. A call that got no response, was refused, carried an error, broke off or was interrupted is written with `"ok": false`; `/usage` shows these as failed, apart from the calls that completed, and adds only the tokens the provider reported for them. Each retry or fallback attempt is its own line. ACP agents make their own model calls and Karya cannot read their token counts yet, so each prompt sent to one is written with `"unknown": true`: `/usage` counts them as calls with unknown tokens and leaves them out of the token and cost totals (a total of nothing else reads as unknown). Exec agents' calls are not written.
 
 Up to v0.1.8, running Karya's own tests added fake calls to it. `karya usage clean` shows how many there are and changes nothing; `karya usage clean --apply` removes them. It only takes rows whose folder is one `go test` makes (`/tmp/TestName123/001`), moves each changed file to `~/.karya/usage/backup` first, and is safe while servers are running.
+
+## karya init: reuse what other agents have set up
+
+`karya init` first shows what Karya already reads: rules files, skills, MCP servers, installed agent CLIs, provider keys by name (ready or missing), Ollama and LM Studio, and crossmem. Then it lists what it would write, asks, and writes two things:
+
+- **A default model** in `~/.karya/karya.json`, when no config names one: the first provider that is ready. Your other settings in that file stay. A file with comments is left alone, and you get the line to add.
+- **One extension folder**, `~/.karya/extensions/imported/`, with:
+  - MCP servers from Codex (`~/.codex/config.toml`).
+  - Agents and commands from Claude Code (`~/.claude/agents`, `~/.claude/commands`) and opencode (`~/.config/opencode/agent`, `command`).
+  - Skills in `~/.agents/skills`, `~/.claude/skills`, `~/.config/opencode/skills` and `~/.codex/skills` that are not read, because Karya uses one folder per scope.
+
+Rules of the import:
+
+- It reads your home folder only. A project's MCP servers and hooks stay behind `/mcp trust` and `/hooks trust`. Foreign hooks are not copied.
+- No literal secret is copied. A server whose env, headers, arguments or URL hold what looks like one is left out, and the report names the field, never the value. Environment references are kept. The check errs towards leaving out; add such a server by hand.
+- Conversion drops what Karya cannot honour, such as model aliases. An agent's tool limits are kept or made narrower, never wider.
+- `imported` has the lowest precedence. Delete the folder to undo. Run `karya init` again to refresh it; a `disabled` file in it is kept. Restart the folder's server to load new MCP servers and skills.
+
+`--yes` writes without asking, `--dry-run` and `--json` only report. Without a terminal nothing is written unless you pass `--yes`.
+
+## Karya's files in your project
+
+Karya keeps its sessions, log and prompts in `<folder>/.karya/`. It writes a `.gitignore` there once, so git does not list them. Files you share on purpose still show: `karya.json`, `settings.json`, `models.json`, `skills.json`, `agents/`, `commands/`, `extensions/` and `output-styles/`. Change that `.gitignore` as you like; Karya does not touch it again.
 
 ## The server's log
 
@@ -200,6 +224,19 @@ Where to read it:
 - `karya ctl status` shows the terminal's state (`--json` for scripts).
 - Hooks: `UserPromptSubmit` (working), `Notification` (input needed; its input has `notification_type: "input_needed"` and the question in `message`) and `Stop` (idle). A `Notification` hook that plays a sound or posts a message is the way to be called back to a waiting session.
 - Over the wire protocol: the `state` event, `attached.state`, and the `state` query (`core/wire/PROTOCOL.md`).
+
+## Your own system prompt
+
+Set these before the folder's server starts. Each takes the text, or a file with `_FILE` added to the name (not both):
+
+- `KARYA_APPEND_SYSTEM_PROMPT` adds your text at the end of Karya's prompt.
+- `KARYA_SYSTEM_PROMPT` replaces Karya's instructions and the project rules with yours.
+
+```sh
+KARYA_APPEND_SYSTEM_PROMPT_FILE=~/my-rules.md karya
+```
+
+A session keeps the prompt it started with. An agent CLI uses its own prompt, so these do not apply to it.
 
 ## Hooks: what a hook can change
 

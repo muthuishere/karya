@@ -218,8 +218,16 @@ func TestOpenRouterAnthropicCacheMarks(t *testing.T) {
 		if p, _ := lastOf(lastUser["content"]).(map[string]any); !marked(p) || p["cache_control"].(map[string]any)["ttl"] != "1h" {
 			t.Errorf("request %d: latest user message not marked 1h", i+1)
 		}
-		if n := countMarks(b); n != 2 {
-			t.Errorf("request %d: %d breakpoints, want 2", i+1, n)
+		// the system prompt's two blocks, the prompt, and a tool result after it
+		want := 3
+		if m, _ := lastOf(b["messages"]).(map[string]any); m["role"] == "tool" && m["content"] != "" { // an empty result cannot carry a mark
+			want = 4
+			if p, _ := lastOf(m["content"]).(map[string]any); ttlOfMark(p) != "5m" {
+				t.Errorf("request %d: tool result not marked 5m: %s", i+1, js(m))
+			}
+		}
+		if n := countMarks(b); n != want {
+			t.Errorf("request %d: %d breakpoints, want %d", i+1, n, want)
 		}
 		if b["prompt_cache_key"] != "s1" {
 			t.Errorf("request %d: prompt_cache_key = %v, want the session id", i+1, b["prompt_cache_key"])

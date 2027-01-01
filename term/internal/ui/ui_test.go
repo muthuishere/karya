@@ -574,7 +574,7 @@ func TestThemePreviewAndCancel(t *testing.T) {
 	}
 	m.openThemes()
 	m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
-	if cur.Name != "claude" {
+	if cur.Name != "calm" {
 		t.Fatalf("preview %q", cur.Name)
 	}
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
@@ -585,12 +585,12 @@ func TestThemePreviewAndCancel(t *testing.T) {
 	m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if cur.Name != "opencode" {
+	if cur.Name != "claude" {
 		t.Fatalf("pick %q", cur.Name)
 	}
 	applyTheme(themes[0])
 	LoadTheme()
-	if cur.Name != "opencode" {
+	if cur.Name != "claude" {
 		t.Fatal("not saved")
 	}
 	applyTheme(themes[0])

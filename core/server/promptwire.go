@@ -1,5 +1,7 @@
 package server
 
+import "strings"
+
 // Wire shaping from the session's pinned prompt, used by the cache adapters
 // (cacheadapter.go), which own the order and the marks (CachePlan,
 // cacheplan.go). On the wire only: stored history is never touched.
@@ -74,9 +76,16 @@ func splitSystem(body map[string]any, sp *sessPrompt, staticMark, sessMark any) 
 	default:
 		return false
 	}
-	if text != sp.System || sp.Static <= 0 || sp.Static >= len(sp.System) {
+	if !strings.HasPrefix(text, sp.System) || sp.Static <= 0 || sp.Static >= len(sp.System) {
 		return false // not the pinned prompt (a summary call, say): leave it
 	}
+	body["system"] = systemBlocks(text, sp.Static, staticMark, sessMark)
+	return true
+}
+
+// systemBlocks is the system prompt as its first static bytes and the rest: the
+// pinned session part, and what a harness adds after it (Code Mode's note).
+func systemBlocks(text string, static int, staticMark, sessMark any) []any {
 	block := func(s string, mark any) map[string]any {
 		b := map[string]any{"type": "text", "text": s}
 		if mark != nil {
@@ -84,6 +93,27 @@ func splitSystem(body map[string]any, sp *sessPrompt, staticMark, sessMark any) 
 		}
 		return b
 	}
-	body["system"] = []any{block(sp.System[:sp.Static], staticMark), block(sp.System[sp.Static:], sessMark)}
+	return []any{block(text[:static], staticMark), block(text[static:], sessMark)}
+}
+
+// splitSystemMessage is splitSystem for a style that carries the system
+// prompt as the first message.
+func splitSystemMessage(body map[string]any, sp *sessPrompt, staticMark, sessMark any) bool {
+	msgs, ok := body["messages"].([]any)
+	if !ok || len(msgs) == 0 || sp.Static <= 0 || sp.Static >= len(sp.System) {
+		return false
+	}
+	m, ok := asMap(msgs[0])
+	if !ok || m["role"] != "system" {
+		return false
+	}
+	text, _ := m["content"].(string)
+	if !strings.HasPrefix(text, sp.System) {
+		return false
+	}
+	m["content"] = systemBlocks(text, sp.Static, staticMark, sessMark)
+	out := append([]any(nil), msgs...)
+	out[0] = m
+	body["messages"] = out
 	return true
 }

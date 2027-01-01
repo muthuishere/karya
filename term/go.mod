@@ -40,6 +40,7 @@ require (
 	github.com/muthuishere/huddle-next v0.1.0 // indirect
 	github.com/muthuishere/secure-agent v0.1.0 // indirect
 	github.com/muthuishere/toolnexus/golang v0.32.1-0.20261220155131-bb057678128f // indirect
+	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/spf13/cast v1.7.1 // indirect
 	github.com/xo/terminfo v1.0.0 // indirect

@@ -694,6 +694,21 @@ func TestCancelDuringAskClearsIt(t *testing.T) {
 	}
 }
 
+// A question that expired on the server closes here; another one stays (#15).
+func TestExpiredQuestionCloses(t *testing.T) {
+	m := New(Config{})
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m.Update(InMsg{wire.Ask{ID: "q", Prompt: "Allow bash? ls"}})
+	m.Update(InMsg{wire.Notice{Text: "other", AskID: "x"}})
+	if m.ask == nil {
+		t.Fatal("another question's notice closed this one")
+	}
+	m.Update(InMsg{wire.Notice{Text: "not answered in time", AskID: "q"}})
+	if m.ask != nil {
+		t.Fatal("the expired question is still open")
+	}
+}
+
 // On Windows the console reports the Shift key of each capital in a paste as a
 // NUL of its own. None of them may stay: not in a path, which would then name
 // no file, nor in a long paste, which shows as a token and is sent as it is.

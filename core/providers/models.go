@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/muthuishere/karya/core/proctree"
@@ -69,8 +70,95 @@ type Listed struct {
 // the caller's (core/keys); this package never sees the vault.
 type KeyFunc func(ref string) (string, error)
 
-// CacheTTL is how long a live list is reused.
-const CacheTTL = 7 * 24 * time.Hour
+// CacheTTL is how long a live list counts as new. An older one is still
+// shown at once, and is asked for again in the background.
+const CacheTTL = 24 * time.Hour
+
+// runsCommand: the key reference is a command, like ${gcloud auth print-access-token}.
+func runsCommand(ref string) bool {
+	return strings.HasPrefix(ref, "${") && strings.ContainsAny(ref, " \t")
+}
+
+// failTTL is how long an agent that failed, or listed nothing, is left
+// alone: starting it takes seconds, and /models asks every provider.
+const failTTL = 10 * time.Minute
+
+type failure struct {
+	at  time.Time
+	err error // nil: it answered, with no models
+}
+
+var (
+	listMu     sync.Mutex
+	failed     = map[string]failure{} // by cache file
+	refreshing = map[string]bool{}    // a background fetch is running
+)
+
+// cachedList answers from cacheDir when it can, else from fetch, whose list
+// it keeps. from names what gave the list: a list from another command is
+// not used. starts: fetch starts a program, so a failure is remembered too.
+func cachedList(ctx context.Context, cacheDir, id, from string, refresh, starts bool, fetch func(context.Context) ([]Listed, error)) ([]Listed, error) {
+	if cacheDir == "" {
+		return fetch(ctx)
+	}
+	cp := cachePath(cacheDir, id)
+	get := func(ctx context.Context) ([]Listed, error) {
+		out, err := fetch(ctx)
+		listMu.Lock()
+		delete(failed, cp)
+		if starts && len(out) == 0 && ctx.Err() == nil {
+			failed[cp] = failure{time.Now(), err}
+		}
+		listMu.Unlock()
+		if err == nil && len(out) > 0 {
+			if b, err := json.Marshal(cached{At: time.Now(), Models: out, From: from}); err == nil {
+				os.MkdirAll(filepath.Dir(cp), 0o700)
+				os.WriteFile(cp, b, 0o600)
+			}
+		}
+		return out, err
+	}
+	var c cached
+	b, err := os.ReadFile(cp)
+	have := err == nil && json.Unmarshal(b, &c) == nil && c.From == from && len(c.Models) > 0
+	if refresh {
+		out, err := get(ctx)
+		if err != nil && have {
+			return c.Models, err
+		}
+		return out, err
+	}
+	if have && time.Since(c.At) < CacheTTL {
+		return c.Models, nil
+	}
+	listMu.Lock()
+	f, bad := failed[cp]
+	bad = bad && time.Since(f.at) < failTTL
+	start := have && !bad && !refreshing[cp]
+	if start {
+		refreshing[cp] = true
+	}
+	listMu.Unlock()
+	if start {
+		go func() {
+			defer func() {
+				listMu.Lock()
+				delete(refreshing, cp)
+				listMu.Unlock()
+			}()
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 60*time.Second)
+			defer cancel()
+			_, _ = get(ctx)
+		}()
+	}
+	if have {
+		return c.Models, nil
+	}
+	if bad {
+		return nil, f.err
+	}
+	return get(ctx)
+}
 
 type cached struct {
 	At     time.Time `json:"at"`
@@ -104,9 +192,8 @@ func CachedContext(cacheDir, id, model string) int {
 }
 
 // Models lists p's models: config models, plus the live list for HTTP
-// providers (cached CacheTTL in cacheDir unless refresh). ACP agents report
-// their models when a session opens, so Karya opens one (acpLive) and keeps
-// the list for CacheTTL too.
+// providers (kept in cacheDir, see cachedList; refresh asks now). ACP agents
+// report their models when a session opens, so Karya opens one (acpLive).
 func (r *Registry) Models(ctx context.Context, p *Provider, key KeyFunc, cacheDir string, refresh bool) ([]Listed, error) {
 	seen := map[string]Listed{}
 	for id, m := range p.Models {
@@ -123,11 +210,14 @@ func (r *Registry) Models(ctx context.Context, p *Provider, key KeyFunc, cacheDi
 		var live []Listed
 		var err error
 		if p.Kind == KindHTTP {
-			live, err = r.live(ctx, p, key, cacheDir, refresh)
+			live, err = cachedList(ctx, cacheDir, p.ID, "", refresh, runsCommand(p.Key), func(ctx context.Context) ([]Listed, error) { return r.live(ctx, p, key) })
 		} else if p.Kind == KindExec {
-			live, err = execLive(ctx, p, cacheDir, refresh)
+			live, err = cachedList(ctx, cacheDir, p.ID, "", refresh, true, func(ctx context.Context) ([]Listed, error) { return execLive(ctx, p) })
 		} else {
-			live, err = r.acpLive(ctx, p, cacheDir, refresh)
+			var argv []string
+			if argv, err = r.Argv(p); err == nil {
+				live, err = cachedList(ctx, cacheDir, p.ID, strings.Join(argv, " "), refresh, true, func(ctx context.Context) ([]Listed, error) { return acpLive(ctx, p, argv) })
+			}
 		}
 		liveErr = err
 		for i, l := range live {
@@ -156,16 +246,7 @@ func (r *Registry) Models(ctx context.Context, p *Provider, key KeyFunc, cacheDi
 	return out, liveErr
 }
 
-func (r *Registry) live(ctx context.Context, p *Provider, key KeyFunc, cacheDir string, refresh bool) ([]Listed, error) {
-	cp := cachePath(cacheDir, p.ID)
-	if !refresh && cacheDir != "" {
-		if b, err := os.ReadFile(cp); err == nil {
-			var c cached
-			if json.Unmarshal(b, &c) == nil && time.Since(c.At) < CacheTTL {
-				return c.Models, nil
-			}
-		}
-	}
+func (r *Registry) live(ctx context.Context, p *Provider, key KeyFunc) ([]Listed, error) {
 	base, err := p.ResolvedBaseURL(key)
 	if err != nil {
 		return nil, err
@@ -228,32 +309,12 @@ func (r *Registry) live(ctx context.Context, p *Provider, key KeyFunc, cacheDir 
 	for _, m := range body.Models {
 		out = append(out, Listed{ID: m.Name})
 	}
-	if cacheDir != "" {
-		if b, err := json.Marshal(cached{At: time.Now(), Models: out}); err == nil {
-			os.MkdirAll(filepath.Dir(cp), 0o700)
-			os.WriteFile(cp, b, 0o600)
-		}
-	}
 	return out, nil
 }
 
 // acpLive opens one session with the agent (initialize, session/new) and
-// reads the models it offers, then stops it. Cached like the HTTP lists.
-func (r *Registry) acpLive(ctx context.Context, p *Provider, cacheDir string, refresh bool) ([]Listed, error) {
-	cp := cachePath(cacheDir, p.ID)
-	argv, err := r.Argv(p)
-	if err != nil {
-		return nil, err
-	}
-	from := strings.Join(argv, " ")
-	if !refresh && cacheDir != "" {
-		if b, err := os.ReadFile(cp); err == nil {
-			var c cached
-			if json.Unmarshal(b, &c) == nil && time.Since(c.At) < CacheTTL && c.From == from {
-				return c.Models, nil
-			}
-		}
-	}
+// reads the models it offers, then stops it.
+func acpLive(ctx context.Context, p *Provider, argv []string) ([]Listed, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	argv = proctree.Guard(argv)
@@ -340,27 +401,12 @@ func (r *Registry) acpLive(ctx context.Context, p *Provider, cacheDir string, re
 			out[i].Name = ""
 		}
 	}
-	if cacheDir != "" && len(out) > 0 {
-		if b, err := json.Marshal(cached{At: time.Now(), Models: out, From: from}); err == nil {
-			os.MkdirAll(filepath.Dir(cp), 0o700)
-			os.WriteFile(cp, b, 0o600)
-		}
-	}
 	return out, nil
 }
 
 // execLive runs an exec provider's ModelsCmd and reads its "<id>  <name>"
-// lines. Cached like the HTTP lists.
-func execLive(ctx context.Context, p *Provider, cacheDir string, refresh bool) ([]Listed, error) {
-	cp := cachePath(cacheDir, p.ID)
-	if !refresh && cacheDir != "" {
-		if b, err := os.ReadFile(cp); err == nil {
-			var c cached
-			if json.Unmarshal(b, &c) == nil && time.Since(c.At) < CacheTTL {
-				return c.Models, nil
-			}
-		}
-	}
+// lines.
+func execLive(ctx context.Context, p *Provider) ([]Listed, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, p.ModelsCmd[0], p.ModelsCmd[1:]...)
@@ -372,12 +418,6 @@ func execLive(ctx context.Context, p *Provider, cacheDir string, refresh bool) (
 	out := ParseModelLines(string(b))
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%s: %s: no models listed", p.ID, strings.Join(p.ModelsCmd, " "))
-	}
-	if cacheDir != "" {
-		if b, err := json.Marshal(cached{At: time.Now(), Models: out}); err == nil {
-			os.MkdirAll(filepath.Dir(cp), 0o700)
-			os.WriteFile(cp, b, 0o600)
-		}
 	}
 	return out, nil
 }

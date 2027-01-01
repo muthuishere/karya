@@ -140,7 +140,8 @@ type Compacted struct {
 // Notice is a one-line status from the server: a retry, a model fallback.
 type Notice struct {
 	Header
-	Text string `json:"text"`
+	Text  string `json:"text"`
+	AskID string `json:"ask_id,omitempty"` // the question this closes: it expired
 }
 
 func (Notice) InKind() Kind { return KindNotice }

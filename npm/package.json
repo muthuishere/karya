@@ -1,14 +1,14 @@
 {
   "name": "@muthuishere/karya",
   "version": "0.2.0",
-  "description": "Karya — Go CLI coding agent runtime",
+  "description": "Karya: a coding agent for your terminal, with a configurable harness",
   "license": "MIT",
   "author": "Muthukumaran Navaneethakrishnan (https://github.com/muthuishere)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/muthuishere/karya.git"
   },
-  "homepage": "https://github.com/muthuishere/karya#readme",
+  "homepage": "https://muthuishere.github.io/karya/",
   "bugs": {
     "url": "https://github.com/muthuishere/karya/issues"
   },

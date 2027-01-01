@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Cmd from '../components/Cmd.astro';
 import { u, REPO, RELEASES, VERSION } from '../lib/site';
-const snip1 = `curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | KARYA_VERSION=0.2.0 sh
+const snip1 = `curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | KARYA_VERSION=0.2.1 sh
 curl -fsSL https://raw.githubusercontent.com/muthuishere/karya/main/install.sh | KARYA_INSTALL_DIR=/usr/local/bin sh`;
 const snipPs = `irm https://raw.githubusercontent.com/muthuishere/karya/main/install.cmd -OutFile install.cmd; .\\install.cmd`;
 const snip2 = `npm install -g @muthuishere/karya

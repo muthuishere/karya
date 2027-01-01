@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 )
 
@@ -19,6 +20,10 @@ const (
 	ScopeUser    = "user"
 	ScopeProject = "project"
 )
+
+// Imported is the user extension "karya init" writes. It is listed last, so
+// every other definition of a name wins over it.
+const Imported = "imported"
 
 // Ext is one extension folder.
 type Ext struct {
@@ -66,7 +71,15 @@ func List(home, root string) []Ext {
 	if root != "" && (home == "" || filepath.Clean(root) != filepath.Clean(home)) {
 		scan(ScopeProject, root)
 	}
+	slices.SortStableFunc(out, func(a, b Ext) int { return last(a) - last(b) })
 	return out
+}
+
+func last(x Ext) int {
+	if x.Scope == ScopeUser && x.Name == Imported {
+		return 1
+	}
+	return 0
 }
 
 func read(scope, dir, name string) Ext {

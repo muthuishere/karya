@@ -16,8 +16,8 @@ const daily = [
     <div class="container hero-grid">
       <div>
         <div class="eyebrow">Open source · MIT · Go</div>
-        <h1>A coding agent runtime for <span class="hl">every subscription</span>.</h1>
-        <p class="lead">Karya is a coding agent for your terminal. It reads your code, runs commands and edits files. Use the agent CLI you already pay for, an API key, or a free local model.</p>
+        <h1>A coding agent with a <span class="hl">configurable harness</span>.</h1>
+        <p class="lead">Karya runs in your terminal. It reads your code, runs commands and edits files. Use the agent CLI you already pay for, an API key, or a free local model. You choose how the model works: standard tools, only bash, or code.</p>
         <div class="cta-row">
           <a class="btn primary" href={u('/install/')}>Install Karya</a>
           <a class="btn" href={u('/docs/usage/')}>Read the guide</a>
@@ -33,12 +33,26 @@ const daily = [
 <span class="p">$</span> npm install -g @muthuishere/karya
 
 <span class="c"># 2. pick one</span>
-<span class="p">$</span> karya --model codex/default      <span class="c"># a CLI you are signed in to</span>
-<span class="p">$</span> karya connect openai             <span class="c"># an API key, then: karya</span>
+<span class="p">$</span> karya --model codex/default      <span class="c"># your agent CLI</span>
+<span class="p">$</span> karya connect openai             <span class="c"># or an API key</span>
 <span class="p">$</span> karya --model ollama/qwen3:30b   <span class="c"># a local model</span>
 
 <span class="c"># 3. say what you want</span>
 <span class="p">&rsaquo;</span> fix the failing test</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="see-it">
+    <div class="container">
+      <div class="section-head">
+        <h2>See it work</h2>
+        <p class="lead">A test fails. Karya finds the bug, asks before it runs a command, and fixes it. This is a real session, not a mock-up.</p>
+      </div>
+      <video class="shot" src={u('/images/demo.webm')} poster={u('/images/done.png')} width="1400" height="860" controls muted loop autoplay playsinline aria-label="Karya fixing a failing test in the terminal"></video>
+      <div class="grid c2 shots">
+        <figure><img class="shot" src={u('/images/ask.png')} width="1400" height="860" loading="lazy" alt="Karya asks: Allow bash? with the choices yes, always and no." /><figcaption>It asks first: yes, always, or no.</figcaption></figure>
+        <figure><img class="shot" src={u('/images/done.png')} width="1400" height="860" loading="lazy" alt="Karya explains the bug it found in shop.py and shows the fixed line." /><figcaption>Then it says what was wrong and what it changed.</figcaption></figure>
       </div>
     </div>
   </section>

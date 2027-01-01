@@ -11,7 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// theme is one colour set for the whole screen. Accent drives the logo, the
+// theme is one colour set for the whole screen. Accent drives the
 // input bar, highlights and the working shimmer; the rest are surfaces.
 type theme struct {
 	Name, Desc string
@@ -26,9 +26,11 @@ type theme struct {
 	Select     string // mouse selection background
 }
 
-// themes: Karya Calm first (the default), then the alternatives.
+// themes: Karya first (the default, in the logo's orange), then the alternatives.
 var themes = []theme{
-	{Name: "karya", Desc: "Karya Calm: soft teal with a warm amber glow",
+	{Name: "karya", Desc: "Karya: the logo's orange on warm dark",
+		Accent: logoColor, Glow: "#FFE0BF", Soft: "#7A3D14", Panel: "#1B1814", Footer: "#16130F", UserBg: "#2E2924", Sub: "#E8B86A", Mode: "#F3B75A", Select: "#4A3420"},
+	{Name: "calm", Desc: "Calm: soft teal with a warm amber glow",
 		Accent: "#5EC4B6", Glow: "#FFD9A0", Soft: "#2F6B64", Panel: "#1F272B", Footer: "#182024", UserBg: "#22323A", Sub: "#E8B86A", Mode: "#8FD3C8", Select: "#2C4A52"},
 	{Name: "claude", Desc: "Terracotta, like Claude Code",
 		Accent: "#D97757", Glow: "#FFE3D6", Soft: "#6B4538", Panel: "#262626", Footer: "#1C1C1C", UserBg: "#303030", Sub: "#C792EA", Mode: "#6A9BCC", Select: "#3E4A6B"},

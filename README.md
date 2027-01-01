@@ -1,10 +1,10 @@
-# Karya
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg"><img src="docs/images/logo-light.svg" alt="Karya" height="90"></picture></h1>
 
-**A coding agent runtime for every subscription.**
+**A coding agent with a configurable harness.**
 
 Karya is a coding agent for your terminal. It reads your code, runs commands and edits files. Use the agent CLI you already pay for, an API key, or a free local model.
 
-![Karya in a project folder, asking before it runs a command.](docs/images/ui.png)
+![Karya finds and fixes a failing test. It asks before it runs a command.](docs/images/demo.gif)
 
 ## Install
 

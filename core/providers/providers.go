@@ -123,7 +123,7 @@ type Config struct {
 // presets are the built-ins. A config entry with the same id refines one.
 func presets() map[string]*Provider {
 	return map[string]*Provider{
-		"anthropic":  {Name: "Anthropic", Style: "anthropic", BaseURL: "https://api.anthropic.com/v1", Key: "env:ANTHROPIC_API_KEY", Default: "claude-sonnet-5-5"},
+		"anthropic":  {Name: "Anthropic", Style: "anthropic", BaseURL: "https://api.anthropic.com/v1", Key: "env:ANTHROPIC_API_KEY", Default: "claude-sonnet-5-6"},
 		"openai":     {Name: "OpenAI", Style: "openai", BaseURL: "https://api.openai.com/v1", Key: "env:OPENAI_API_KEY"},
 		"google":     {Name: "Google Gemini", Style: "openai", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai", Key: "env:GEMINI_API_KEY"},
 		"openrouter": {Name: "OpenRouter", Style: "openai", BaseURL: "https://openrouter.ai/api/v1", Key: "env:OPENROUTER_API_KEY"},
