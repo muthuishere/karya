@@ -79,6 +79,12 @@ Nothing to move or rewrite. Karya uses what you already have:
 
 An agent CLI such as Codex keeps using its own tools and settings.
 
+## Built with
+
+- **[ToolNexus](https://github.com/muthuishere/toolnexus)**: the open-source agent SDK inside Karya. It runs the models, tools, skills and MCP servers. [Docs](https://muthuishere.github.io/toolnexus/)
+- **Works better with [Klark](https://github.com/muthuishere/klark)**: a terminal for coding agents. It shows which Karya is working and which is done, and can show it in your browser or on your phone. [Docs](https://muthuishere.github.io/klark/)
+- **No terminal at all? Use [Askx](https://github.com/muthuishere/askx)**: one call in, one result out, for scripts, cron and CI, with a budget and a record of each call. [Docs](https://muthuishere.github.io/askx/)
+
 ## What it is not
 
 - **Not a model.** You bring your own.
