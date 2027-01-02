@@ -20,7 +20,7 @@ Every frame:
 | `kind` | string | see below. Required. |
 | `session` | string | session id, assigned by the server. |
 | `turn` | int | turn number within the session, assigned by the server. |
-| `seq` | uint | **Server events:** strictly increasing per session, and it keeps counting across reconnects, so a client can drop replays (`wire.SeqTracker`). **Client frames:** increasing per connection. `0` means unset. |
+| `seq` | uint | **Server events:** strictly increasing per session, across reconnects and server restarts (a new server process starts from the clock in microseconds, not from 1), so a client can drop replays (`wire.SeqTracker`). **Client frames:** increasing per connection, from a random start below 2^51: `reply_to` goes to every watcher, and clients that all counted from 1 could not tell their submits apart. `0` means unset. |
 | `token` | string | client frames only: the attach token from the port file. Secret, never logged. |
 
 Each kind uses some of the remaining fields. Empty fields are left out.

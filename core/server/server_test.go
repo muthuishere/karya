@@ -837,3 +837,21 @@ func TestPermissionTypedTextDeniesAndReachesModel(t *testing.T) {
 		})
 	}
 }
+
+// A restarted server numbers a session's events above the ones before it, or
+// an open terminal drops the next answer as already seen.
+func TestSeqGoesOnAfterRestart(t *testing.T) {
+	run := func(events int) (first, last uint64) {
+		s := New("tok", nil)
+		ss := s.sessionFor("s1")
+		for range events {
+			s.emit(ss, wire.Frame{Kind: wire.KindText, Text: "x"})
+		}
+		return ss.buf[0].Seq, ss.seq
+	}
+	_, last := run(50)
+	time.Sleep(20 * time.Millisecond) // a restart takes longer than this
+	if first, _ := run(1); first <= last {
+		t.Fatalf("the new server starts at %d, clients already saw %d", first, last)
+	}
+}

@@ -2,7 +2,7 @@
 
 What changed for people who use Karya, newest first. Each GitHub release shows its section of this file.
 
-## Unreleased
+## 0.2.2 - 2027-01-02
 
 ### Changed
 
@@ -11,6 +11,8 @@ What changed for people who use Karya, newest first. Each GitHub release shows i
 ### Fixed
 
 - `karya providers test` works for a local provider with `noKey: true`. It failed with "no API key", although sessions worked (#19).
+- An open terminal shows the next answer after Karya's server restarts. It stayed on "Working..." and the answer never appeared.
+- With two terminals in one session, each knows its own prompts again. One could take the other's prompt for its own and leave it out.
 
 ## 0.2.1 - 2027-01-02
 

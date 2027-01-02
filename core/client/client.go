@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"os"
 	"os/exec"
@@ -189,9 +190,11 @@ type Conn struct {
 	seen  wire.SeqTracker
 }
 
-// NewConn wraps an established connection.
+// NewConn wraps an established connection. Its numbers start at a random place:
+// every client of a session sees reply_to, and two that both counted from 1
+// would take each other's turns for their own.
 func NewConn(c net.Conn, token string) *Conn {
-	return &Conn{c: c, token: token, enc: wire.NewEncoder(c), dec: wire.NewDecoder(c)}
+	return &Conn{c: c, token: token, enc: wire.NewEncoder(c), dec: wire.NewDecoder(c), seq: rand.Uint64N(1 << 51)}
 }
 
 // Send stamps v, token and the next client seq, then writes f. Returns the

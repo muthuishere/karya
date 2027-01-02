@@ -340,6 +340,12 @@ type session struct {
 	evicted  uint64
 }
 
+// firstSeq is where a session's event numbers start in this process. Clients
+// drop numbers they have already seen, so a restarted server must go on above
+// every number the one before it used. The clock does that with nothing saved,
+// and stays exact in a JSON number.
+func firstSeq() uint64 { return uint64(time.Now().UnixMicro()) }
+
 // Replay limits per session.
 const (
 	replayFrames = 2048 // below the default outbound queue (4096)
@@ -401,7 +407,7 @@ func (s *Server) sessionFor(id string) *session {
 	defer s.mu.Unlock()
 	ss := s.sessions[id]
 	if ss == nil {
-		ss = &session{id: id, subs: map[*conn]struct{}{}}
+		ss = &session{id: id, subs: map[*conn]struct{}{}, seq: firstSeq()}
 		s.sessions[id] = ss
 	}
 	return ss

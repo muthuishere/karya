@@ -61,19 +61,40 @@ func TestEnsureSpawnsAndStampsFrames(t *testing.T) {
 	}
 	defer c.Close()
 	srv := <-srvc
+	var last uint64
 	for i := 1; i <= 2; i++ {
 		seq, err := c.Send(wire.Frame{Kind: wire.KindSubmit, Prompt: "x"})
-		if err != nil || seq != uint64(i) {
+		if err != nil || seq == 0 || i > 1 && seq != last+1 {
 			t.Fatal(seq, err)
 		}
 		f := <-got
-		if f.Token != srv.Token || f.Seq != uint64(i) || f.V != wire.Version {
+		if f.Token != srv.Token || f.Seq != seq || f.V != wire.Version {
 			t.Fatalf("bad stamp %+v", f)
 		}
+		last = seq
 		r, err := c.Recv()
 		if err != nil || r.Kind != wire.KindDone {
 			t.Fatal(r, err)
 		}
+	}
+}
+
+// Every client of a session sees reply_to, so two of them must not use the
+// same numbers.
+func TestClientsNumberApart(t *testing.T) {
+	first := func() uint64 {
+		a, b := net.Pipe()
+		defer a.Close()
+		defer b.Close()
+		go wire.NewDecoder(b).Decode()
+		seq, err := NewConn(a, "tok").Send(wire.Frame{Kind: wire.KindQuery, Query: "x"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return seq
+	}
+	if a, b := first(), first(); a == b {
+		t.Fatalf("two clients both start at %d", a)
 	}
 }
 
